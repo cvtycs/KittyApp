@@ -31,6 +31,13 @@ jobs:
           }
           $hash = (Get-FileHash ./BowCursor.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  BowCursor.exe" | Set-Content -Encoding ascii SHA256SUMS.txt
+          @{
+            repository = $env:GITHUB_REPOSITORY
+            tag = "v$version"
+            name = 'BowCursor.exe'
+            digest = "sha256:$hash"
+            size = (Get-Item ./BowCursor.exe).Length
+          } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM update.json
           $summary = git log -1 --format=%s
           @(
             "## Что нового"
@@ -54,5 +61,5 @@ jobs:
           if ($latest -match '^v\d+\.\d+\.\d+$' -and [version]$latest.Substring(1) -gt [version]$tag.Substring(1)) {
             $flag = '--latest=false'
           }
-          gh release create $tag ./BowCursor.exe ./Hello-Kitty.zip ./SHA256SUMS.txt --target $env:GITHUB_SHA --title "BowCursor $tag" --notes-file notes.md $flag
+          gh release create $tag ./BowCursor.exe ./Hello-Kitty.zip ./SHA256SUMS.txt ./update.json --target $env:GITHUB_SHA --title "BowCursor $tag" --notes-file notes.md $flag
           if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed' }

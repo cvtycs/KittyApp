@@ -13,36 +13,22 @@ namespace BowCursor
 {
     internal static class Releases
     {
-        public const string Repo = "https://github.com/cvtycs/cursor_win";
-        const string Feed = "https://api.github.com/repositories/1519029461/releases/latest";
+        const string Repository = "cvtycs/cursor_win";
+        public const string Repo = "https://github.com/" + Repository;
+        // A public release asset scales independently of GitHub's shared REST rate limit.
+        const string Feed = Repo + "/releases/latest/download/update.json";
         const int MaxSize = 32 * 1024 * 1024;
         static readonly HttpClient http = new HttpClient(new HttpClientHandler
         { AllowAutoRedirect = false, UseCookies = false, UseDefaultCredentials = false });
 
         [DataContract]
-        internal sealed class Release
-        {
-            [DataMember] public string tag_name { get; set; }
-            [DataMember] public bool draft { get; set; }
-            [DataMember] public bool prerelease { get; set; }
-            [DataMember] public Asset[] assets { get; set; }
-            [DataMember] public Author author { get; set; }
-        }
-
-        [DataContract]
-        internal sealed class Author
-        {
-            [DataMember] public string login { get; set; }
-        }
-
-        [DataContract]
         internal sealed class Asset
         {
+            [DataMember] public string repository { get; set; }
+            [DataMember] public string tag { get; set; }
             [DataMember] public string name { get; set; }
-            [DataMember] public string browser_download_url { get; set; }
             [DataMember] public string digest { get; set; }
             [DataMember] public int size { get; set; }
-            [DataMember] public string state { get; set; }
         }
 
         public static string Digest(byte[] bytes)
@@ -58,18 +44,15 @@ namespace BowCursor
 
         internal static Asset Parse(byte[] data, out Version version)
         {
-            Release release;
+            Asset asset;
             using (var input = new MemoryStream(data))
-                release = (Release)new DataContractJsonSerializer(typeof(Release)).ReadObject(input);
-            if (release == null || release.draft || release.prerelease || release.author?.login != "github-actions[bot]"
-                || release.tag_name == null || !release.tag_name.StartsWith("v", StringComparison.Ordinal)
-                || !ValidVersion(release.tag_name.Substring(1), out version))
+                asset = (Asset)new DataContractJsonSerializer(typeof(Asset)).ReadObject(input);
+            if (asset == null || asset.repository != Repository || asset.tag == null ||
+                !asset.tag.StartsWith("v", StringComparison.Ordinal) || !ValidVersion(asset.tag.Substring(1), out version))
                 throw new InvalidDataException("Не удалось подтвердить источник и версию релиза.");
-            string expected = Repo + "/releases/download/" + release.tag_name + "/BowCursor.exe";
-            var asset = release.assets?.SingleOrDefault(a => a.name == "BowCursor.exe");
-            if (asset == null || asset.state != "uploaded" || asset.browser_download_url != expected ||
-                asset.size < 1024 || asset.size > MaxSize || asset.digest?.Length != 71 ||
-                !asset.digest.StartsWith("sha256:", StringComparison.Ordinal))
+            if (asset.name != "BowCursor.exe" || asset.size < 1024 || asset.size > MaxSize ||
+                asset.digest?.Length != 71 || !asset.digest.StartsWith("sha256:", StringComparison.Ordinal) ||
+                !asset.digest.Skip(7).All(Uri.IsHexDigit))
                 throw new InvalidDataException("В релизе нет проверяемого файла BowCursor.exe.");
             return asset;
         }
@@ -77,7 +60,7 @@ namespace BowCursor
         internal static bool ValidDestination(Uri uri)
         {
             return uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort &&
-                uri.UserInfo.Length == 0 && (uri.Host == "github.com" || uri.Host == "api.github.com"
+                uri.UserInfo.Length == 0 && ((uri.Host == "github.com" && uri.AbsolutePath.StartsWith("/"+Repository+"/releases/",StringComparison.Ordinal))
                 || uri.Host == "release-assets.githubusercontent.com" || uri.Host == "objects.githubusercontent.com");
         }
 
@@ -90,7 +73,7 @@ namespace BowCursor
                 using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
                 {
                     request.Headers.UserAgent.ParseAdd("BowCursor/" + UpdateStore.Current);
-                    request.Headers.Accept.ParseAdd(url == Feed ? "application/vnd.github+json" : "application/octet-stream");
+                    request.Headers.Accept.ParseAdd("application/octet-stream");
                     using (var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false))
                     {
                         if ((int)response.StatusCode >= 300 && (int)response.StatusCode < 400 && response.Headers.Location != null)
@@ -126,15 +109,18 @@ namespace BowCursor
             using (var gate = store.TryLock())
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55)))
             {
-                if (gate == null || (!force && !store.Due)) return null;
-                var meta = await Download(Feed, 1024 * 1024, timeout.Token).ConfigureAwait(false);
+                if (gate == null) throw new InvalidDataException("Проверка уже запущена в другом окне.");
+                if (!force && !store.Due) return null;
+                var meta = await Download(Feed, 16384, timeout.Token).ConfigureAwait(false);
                 if (meta == null) throw new InvalidDataException("Пока нет опубликованных версий на GitHub.");
                 Version latest;
                 var asset = Parse(meta, out latest);
                 bool newer = latest > UpdateStore.Current && latest > (store.Installed() ?? UpdateStore.Current);
                 if (newer)
                 {
-                    var bytes = await Download(asset.browser_download_url, asset.size, timeout.Token).ConfigureAwait(false);
+                    // Version is numeric and the origin and filename are fixed in the client.
+                    string url = Repo + "/releases/download/v" + latest.ToString(3) + "/BowCursor.exe";
+                    var bytes = await Download(url, asset.size, timeout.Token).ConfigureAwait(false);
                     if (!force && !store.Enabled) return null;
                     store.Install(latest, asset, bytes);
                 }

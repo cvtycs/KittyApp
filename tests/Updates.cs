@@ -18,15 +18,14 @@ static partial class Checks
             store.Enabled = true;
             var v = UpdateStore.Current;
             var binary = File.ReadAllBytes(UpdateStore.Executable);
-            var json = "{\"tag_name\":\"v" + v + "\",\"author\":{\"login\":\"github-actions[bot]\"}," +
-                "\"assets\":[{\"name\":\"BowCursor.exe\",\"state\":\"uploaded\",\"size\":" + binary.Length +
-                ",\"digest\":\"" + Releases.Digest(binary) + "\",\"browser_download_url\":\"" +
-                Releases.Repo + "/releases/download/v" + v + "/BowCursor.exe\"}]}";
+            var json = "{\"tag\":\"v" + v + "\",\"repository\":\"cvtycs/cursor_win\"," +
+                "\"name\":\"BowCursor.exe\",\"size\":" + binary.Length +
+                ",\"digest\":\"" + Releases.Digest(binary) + "\"}";
             var asset = Releases.Parse(Encoding.UTF8.GetBytes(json), out var version);
             Check(version == v, "Release version");
-            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("github-actions[bot]", "unknown")), out _));
-            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace(Releases.Repo, "https://example.com")), out _));
-            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("tag_name", "prerelease\":true,\"tag_name")), out _));
+            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("BowCursor.exe", "unknown.exe")), out _));
+            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("cvtycs/cursor_win", "other/repo")), out _));
+            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("v"+v, "v"+v+"-beta")), out _));
             Check(!Releases.ValidDestination(new Uri("http://github.com/x")) &&
                 !Releases.ValidDestination(new Uri("https://github.com.example.com/x")) &&
                 Releases.ValidDestination(new Uri("https://release-assets.githubusercontent.com/someasset")), "Redirect restrictions");
