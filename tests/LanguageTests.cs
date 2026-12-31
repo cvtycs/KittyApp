@@ -42,6 +42,12 @@ static partial class Checks
                 w.SettingsVersion.Text == "KittyApp " + Releases.Display(UpdateStore.Current) &&
                 Selector.GetIsSelected(w.EnglishLanguage), "Immediate language switch preserves pending options");
             Shot("settings");
+            Press(w.SettingsTaskbar);
+            Check(w.TaskbarPanel.IsVisible && w.DialogTitle.Text == "Taskbar" && w.TaskbarStatus.Text == "Lace is off" &&
+                (string)w.RepairTaskbar.Content == "Turn on and start at sign-in", "English taskbar recovery");
+            Shot("taskbar");
+            Press(w.TaskbarBack);
+            Check(w.ShowHotspot.IsChecked == true && w.SettingsPanel.IsVisible, "Recovery preserves pending options");
             Press(w.CleanupButton);
             Shot("cleanup");
             Press(w.CancelCleanup);
@@ -104,7 +110,8 @@ static partial class Checks
             Press(w.DialogClose);
             Press(w.UpdatesButton);
             Check(w.DialogTitle.Text == "Updates" && (string)w.CheckNow.Content == "Check now", "English updates panel");
-            var popup = new UpdateNotice(UpdateStore.Current, () => false) { Opacity = 0 };
+            var popup = new UpdateNotice(UpdateStore.Current, () => false);
+            PrepareTestWindow(popup);
             popup.Show();
             ProcessUi();
             Check((string)popup.OpenButton.Content == "Restart" && popup.Status.Text == "Your update is ready", "English update notice");

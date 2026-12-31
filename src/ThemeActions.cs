@@ -186,7 +186,8 @@ namespace BowCursor
 
         void DisplayIconStatus()
         {
-            var active = icons.Active ?? companion.IconColor ?? icons.FolderDefault;
+            var decor = companion.DisplayChoice;
+            var active = icons.Active ?? decor.Icons ?? icons.FolderDefault;
             string current = active?.Label ?? (icons.CanRestore ? Strings.RestoreAvailable : Strings.YourIcons);
             if (WithCursors)
             {
@@ -195,12 +196,12 @@ namespace BowCursor
                     active != null && active == pointer
                     ? active.Label + "  ·  " + desktop.Size + " px"
                     : (pointer?.Name ?? Strings.YourCursors) + "  +  " + (active?.Name ?? Strings.YourIconsLower);
-                if (companion.Active != null) current += Strings.DecorSuffix;
+                if (decor.Color != null) current += companion.Running ? Strings.DecorSuffix : Strings.DecorPausedSuffix;
             }
             CurrentTheme.Text = current;
             CurrentTheme.ToolTip = current;
-            RestoreButton.IsEnabled = icons.CanRestore || icons.HasFolderDefault || companion.IconColor != null ||
-                (WithCursors && (desktop?.CanRestore == true || companion.Active != null));
+            RestoreButton.IsEnabled = icons.CanRestore || icons.HasFolderDefault || decor.Icons != null ||
+                (WithCursors && (desktop?.CanRestore == true || decor.Color != null));
             RestoreButton.ToolTip = WithCursors ? Strings.RestoreAll : Strings.RestoreIcons;
             ApplyButton.IsEnabled = !WithCursors || (picked.Any(x => x) && (!picked[0] || desktop != null));
             ApplyLabel.Text = WithCursors ? Strings.ApplyTheme : Strings.ApplyIcons;
@@ -276,7 +277,7 @@ namespace BowCursor
             CompanionNote.Visibility = enable || updating ? Visibility.Visible : Visibility.Collapsed;
             var parts = string.Join(", ", choices.Where(c => c.option != 0 && windows.HasFlag(c.option)).Select(c => c.name.Text));
             CompanionNote.Text = !enable ? (WithCursors ? Strings.CompanionOff : Strings.HideCompanionIcons) :
-                (parts.Length > 0 ? parts + ". " : "") + Strings.CompanionStart +
+                (parts.Length > 0 ? parts + ". " : "") + (LoginWarning() ?? Strings.CompanionStart) +
                 (surfaces == 0 ? "" : Strings.CompanionOverlay);
             ConfirmApply.Content = enable ? Strings.ApplyWithCompanion : Strings.ApplySelected;
         }
@@ -309,29 +310,33 @@ namespace BowCursor
             Dismiss(sender, e);
             bool success = await Perform(Strings.Applying, () =>
             {
-                if (changeDefault) icons.SetFolderDefault(applyDefault ? palette : null);
+                // Save the explicit sign-in choice before slow shortcut writes.
+                // The all-users prompt is a separate, final step below.
+                void UpdateDecorations()
+                {
+                    if (!theme) companion.SetIcons(palette, surfaces);
+                    else if (windows != 0) companion.Enable(palette, windows);
+                    else if (companion.Selection().Color != null) companion.Disable();
+                }
+                if (windows != 0) UpdateDecorations();
                 void ApplyIcons() { if (include.Count > 0) count = icons.ApplySelected(palette, include); }
                 try
                 {
                     if (pointers) manager.Apply(palette, size, CursorFiles.Pack(palette), ApplyIcons);
                     else ApplyIcons();
                 }
-                catch (Exception ex) when (changeDefault)
+                catch (Exception ex) when (windows != 0)
                 {
-                    throw new InvalidOperationException(ex.Message + (applyDefault
-                        ? Strings.FolderChanged
-                        : Strings.FolderRestored), ex);
+                    throw new InvalidOperationException(ex.Message + Strings.DecorSaved, ex);
                 }
                 try
                 {
-                    if (!theme) companion.SetIcons(palette, surfaces);
-                    else if (windows != 0) companion.Enable(palette, windows);
-                    else if (companion.Active != null) companion.Disable();
+                    if (windows == 0) UpdateDecorations();
                 }
                 catch (Exception ex)
                 {
                     throw new InvalidOperationException(Strings.DecorFailed + ex.Message +
-                        (pointers || count > 0 || changeDefault ? Strings.OtherChanges : ""), ex);
+                        (pointers || count > 0 ? Strings.OtherChanges : ""), ex);
                 }
             }, null);
             if (!success) return;
@@ -347,11 +352,24 @@ namespace BowCursor
                 if (item.IsChecked == true) skippedIcons.Remove(key);
                 else skippedIcons.Add(key);
             }
-            SavePreferences();
-            if (SaveSelection() && !Overlay.IsVisible)
-                Notify(changeDefault ? Strings.FolderSuccess :
-                    Strings.Applied + palette.Name + (count > 0 ? Strings.IconCount + count : "") +
-                    (include.Count > count ? Strings.Skipped + (include.Count - count) : ""));
+            bool saved = SavePreferences();
+            if (!SaveSelection() || !saved || Overlay.IsVisible) return;
+            if (changeDefault)
+            {
+                // People often restart at the UAC prompt. No per-user commit
+                // (including the color and exclusions) may depend on its return.
+                if (!await Perform(Strings.UpdatingFolders, () =>
+                {
+                    try { icons.SetFolderDefault(applyDefault ? palette : null); }
+                    catch (Exception ex) when (pointers || count > 0 || windows != 0)
+                    {
+                        throw new InvalidOperationException(ex.Message + Strings.OtherChanges, ex);
+                    }
+                }, Strings.FolderSuccess)) return;
+            }
+            else Notify(Strings.Applied + palette.Name + (count > 0 ? Strings.IconCount + count : "") +
+                (include.Count > count ? Strings.Skipped + (include.Count - count) : ""));
+            if (windows != 0 && LoginWarning() is string warning) Info(Strings.Taskbar.Text, warning);
         }
 
         async void StopDecorations(object sender, RoutedEventArgs e)

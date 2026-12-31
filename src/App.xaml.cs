@@ -38,6 +38,7 @@ namespace BowCursor
                     MainWindow = window;
                     ShutdownMode = ShutdownMode.OnMainWindowClose;
                     window.Show();
+                    window.ResumeDecorations();
                     window.StartUpdates(store);
                     return true;
                 })) Shutdown();

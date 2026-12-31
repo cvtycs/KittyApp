@@ -57,9 +57,15 @@ For a matching cursor and folder set, open **Customize theme**, click **Deselect
 
 - **Window companion.** Enable it for File Explorer, Windows Settings, or Microsoft Store. Click Hello Kitty to [open the companion menu](docs/screenshots/en/companion.png), move her to another corner, or hide her until you switch windows.
 - **Taskbar.** Add lace to a horizontal taskbar and choose which pinned shortcuts to customize. The [extra icon overlays](docs/screenshots/en/surfaces.png) for Start and the taskbar are off by default. Windows may show its own icons while Start is open.
-- **Ordinary folders.** The optional **Standard folders on this PC** setting changes the default folder icon for every account. New folders use it too. Windows asks for confirmation. Folders with custom icons or thumbnails may still look different.
+- **Ordinary folders.** The optional **Standard folders on this PC** setting changes the default folder icon for every account. New folders use it too. Windows asks for confirmation after KittyApp saves your personal theme. Canceling keeps your other changes. Folders with custom icons or thumbnails may still look different.
 
 The companion runs at sign-in when you enable decorations. Applied cursor sets and regular icon changes work with the app closed.
+
+### If the lace is missing after sign-in
+
+Open [**Settings → Taskbar**](docs/screenshots/en/taskbar.png). If lace is off, choose **Turn on and start at sign-in**. If the companion has stopped, choose **Restore decorations**. You can also refresh the lace without changing your icons or cursors.
+
+If Windows has disabled startup for KittyApp, use **Open Windows Startup apps** to turn it on, then return to KittyApp. Decorations pause in full screen and while a Windows contrast theme is active. If you hide the taskbar automatically, move the pointer over it to reveal the lace.
 
 <details>
 <summary>Preview the six Hello Kitty colors</summary>
@@ -79,6 +85,7 @@ Choose **Restore** in **Cursors** or **Icons** to bring back just that set. In *
 | If you want to… | Choose |
 | --- | --- |
 | Hide the companion and decorations only | **Settings → Turn off the companion and decorations** |
+| Remove just the taskbar decoration | **Settings → Taskbar → Remove lace and Kitty** |
 | Restore the default folder icon for all accounts | Clear **Standard folders on this PC** and apply again |
 | Refresh an icon that still looks old | [Settings → Refresh icons](docs/screenshots/en/settings.png), then reopen Start or File Explorer. Some changes appear after you sign out and back in. |
 | Restore the desktop and reset KittyApp | [Settings → Clear data](docs/screenshots/en/cleanup.png). This removes favorites, preferences, and local theme files. KittyApp stays installed. |

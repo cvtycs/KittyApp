@@ -144,18 +144,20 @@ namespace BowCursor
 
         // Save on change. Closing an idle window should never overwrite a newer
         // profile, or recreate preferences just removed by Cleanup.
-        void SavePreferences()
+        bool SavePreferences()
         {
-            if (preferences == null) return;
+            if (preferences == null) return true;
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(preferences));
                 string text = string.Join("\n", selected.Key, dark ? "dark" : "light", hotspots ? "show" : "hide", baseSize);
                 LocalFiles.AtomicWrite(preferences, System.Text.Encoding.UTF8.GetBytes(text), true);
+                return true;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
                 Info(Strings.SaveSettingsFailed, Strings.SaveSettingsHint + ex.Message);
+                return false;
             }
         }
 
@@ -402,7 +404,7 @@ namespace BowCursor
         {
             HideToast();
             previousFocus = Keyboard.FocusedElement;
-            foreach (var item in new[] { HelpPanel, SettingsPanel, DetailPanel, InfoPanel, UpdatesPanel, ConfirmPanel, CleanupPanel })
+            foreach (var item in new[] { HelpPanel, SettingsPanel, TaskbarPanel, DetailPanel, InfoPanel, UpdatesPanel, ConfirmPanel, CleanupPanel })
                 item.Visibility = item == panel ? Visibility.Visible : Visibility.Collapsed;
             DialogTitle.Text = title;
             MainContent.IsEnabled = false;

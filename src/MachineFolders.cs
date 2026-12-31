@@ -16,7 +16,12 @@ namespace BowCursor
         internal void SetFolderDefault(Palette color)
         {
             if (testRoot == null) MachineFolders.Request(color);
-            else MachineFolders.Set(root, Path.Combine(testRoot, "MachineIcons"), color);
+            else
+            {
+                MachineFolders.Set(root, Path.Combine(testRoot, "MachineIcons"), color);
+                TestNotification?.Invoke(ShellChange.Associations, null);
+                TestNotification?.Invoke(ShellChange.UpdateDirectory, ShellRefresh.QuickAccess);
+            }
         }
     }
 
@@ -156,11 +161,16 @@ namespace BowCursor
                         written++;
                     }
                     shell.Flush();
-                    if (file != null) state.SetValue("Palette", palette.Key);
+                    if (file != null)
+                    {
+                        state.SetValue("Palette", palette.Key);
+                        state.Flush();
+                    }
                 }
                 catch
                 {
                     for (int i = 0; i < written; i++) Write(shell, Slots[i], before[i]);
+                    shell.Flush();
                     throw;
                 }
                 if (file == null)

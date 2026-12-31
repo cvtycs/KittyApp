@@ -31,6 +31,20 @@ static partial class Checks
 
     static void Artwork()
     {
+        static bool SafeId(string id) => !string.IsNullOrEmpty(id) &&
+            id.All(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_');
+        var catalog = Catalog.Collections;
+        var colors = Palette.All;
+        Check(catalog.Length != 0 && catalog.Select(c => c.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() == catalog.Length &&
+            catalog.All(c => SafeId(c.Id) && c.Variants.Length != 0 && c.Variants.All(v => v.Owner == c)) &&
+            colors.Select(c => c.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count() == colors.Length &&
+            colors.All(c => SafeId(c.Id) && !string.IsNullOrWhiteSpace(c.ColorName.Russian) &&
+                !string.IsNullOrWhiteSpace(c.ColorName.English)), "Collections require unique stable IDs and localized palettes");
+        foreach (var id in new[] { "berry", "cherry", "peach", "mint", "sky", "lilac" })
+            Check(colors.Any(c => c.Key == "kitty-v1-" + id), "Published palette missing from sign-in reader: " + id);
+        Check(Role.All.Select(r => r.FileName).Distinct(StringComparer.OrdinalIgnoreCase).Count() == Role.All.Length &&
+            IconArt.Roles.Distinct(StringComparer.OrdinalIgnoreCase).Count() == IconArt.Roles.Length,
+            "Cursor and icon paths must not collide");
         var p = Palette.All.First();
         var frames = Brand.Logo.Decoder.Frames;
         Check(Brand.Logo.IsFrozen && new[] { 16, 24, 32, 48, 64, 128, 256 }.All(size =>
@@ -82,13 +96,21 @@ static partial class Checks
         AppLanguage.Set(LanguageChoice.Windows);
         try
         {
+            if (args.Length == 2 && (args[0] == "--interrupt-theme" || args[0] == "--login-theme"))
+            {
+                SignInChild(Guid.ParseExact(args[1], "N"), args[0] == "--interrupt-theme");
+                return 0;
+            }
             if (args.Length == 2 && (args[0] == "--install-test" || args[0] == "--restore-test"))
             {
                 ChildStage(Guid.ParseExact(args[1], "N"), args[0] == "--install-test");
                 return 0;
             }
             Directory.CreateDirectory("artifacts");
+            if (args.Length == 1 && args[0] == "--display") { CheckTestDisplay(); return 0; }
+            if (args.Length == 1 && args[0] == "--login") { CompanionStartupTests(); DecorationLoginTests(); return 0; }
             if (args.Length == 1 && args[0] == "--ui") { Ui(); return 0; }
+            bool headless = args.Contains("--headless");
             Updates(args.Contains("--live"));
             Artwork();
             IconArtChecks();
@@ -98,13 +120,14 @@ static partial class Checks
             ShellRefreshTests();
             ShellLayoutTests();
             CompanionStartupTests();
+            if (!headless) DecorationLoginTests();
             CompanionTests();
             TaskbarTrimTests();
             MachineFolderTests();
             Persistence();
             SeparateProcesses();
             if (args.Contains("--export")) Export();
-            Ui();
+            if (!headless) Ui();
             return 0;
         }
         catch (Exception e) { Console.WriteLine(e); return 1; }

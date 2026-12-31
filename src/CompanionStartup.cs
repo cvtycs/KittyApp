@@ -35,26 +35,74 @@ namespace BowCursor
                 Encoding.UTF8.GetBytes(store.Root.ToUpperInvariant())).Substring(7, 32);
         }
 
-        public static CompanionStartup User() => new CompanionStartup(Registry.CurrentUser, UpdateStore.User(),
-            (path, args) =>
+        internal const string ApprovalKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+        internal const string PolicyKey = @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+        internal enum Approval { Allowed, Disabled, Policy, Unknown }
+
+        // These are Windows' settings. Never change them, even on repair.
+        internal Approval Permission
+        {
+            get
             {
-                using (var child = Process.Start(new ProcessStartInfo(path, args)
+                try
                 {
-                    // Do not hold an obsolete version directory open after an update.
-                    WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    UseShellExecute = false
-                }))
-                    if (child == null) throw new IOException(Strings.OpenAppFailed);
-            });
+                    using (var policy = hive.OpenSubKey(PolicyKey))
+                        if (policy?.GetValue("DisableCurrentUserRun") is int n && n != 0) return Approval.Policy;
+                    using (var approval = hive.OpenSubKey(ApprovalKey))
+                    {
+                        var value = Read(approval);
+                        if (value == null) return Approval.Allowed;
+                        // StartupApproved is not a public API. Only recognize
+                        // known records. An unfamiliar one is not consent.
+                        if (value is byte[] data && data.Length == 12)
+                        {
+                            switch (BitConverter.ToUInt32(data, 0))
+                            {
+                                case 2: case 6: return Approval.Allowed;
+                                case 3: case 7: return Approval.Disabled;
+                            }
+                        }
+                        return Approval.Unknown;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                    ex is System.Security.SecurityException) { return Approval.Unknown; }
+            }
+        }
+
+        public static CompanionStartup User() => new CompanionStartup(Registry.CurrentUser, UpdateStore.User(), null);
+        internal bool Elevated => launch == null && UpdateStore.Elevated;
+
+        void Start(string path, string arguments)
+        {
+            if (launch != null) { launch(path, arguments); return; }
+            using (var child = Process.Start(new ProcessStartInfo(path, arguments)
+            {
+                // Do not hold an obsolete version directory open after an update.
+                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                UseShellExecute = false
+            }))
+            {
+                if (child == null) throw new IOException(Strings.OpenAppFailed);
+                if (arguments.Length == 0) return;
+                // Process.Start can succeed even when the child immediately
+                // exits. A racing login launch is fine if it owns the lease.
+                var watch = Stopwatch.StartNew();
+                while (watch.ElapsedMilliseconds < 5000 && !child.WaitForExit(50))
+                    if (Running && State != TrimState.Starting) return;
+                if (!Running) throw new IOException(Strings.DecorNotStarted);
+            }
+        }
 
         const Decorations All = Decorations.Explorer | Decorations.Settings | Decorations.Store | Decorations.Taskbar | Decorations.Icons;
         // 0.5.2 drew duplicate icons over Explorer (64) and plates on every
         // taskbar button (32). Neither choice opts into the new taskbar style.
         internal const int LegacyHome = 64;
         static readonly Version LegacyVersion = new Version(0, 5, 2);
+        static readonly Version VersionedArguments = new Version(0, 6, 2);
         static bool Valid(Decorations options) => options != Decorations.None && (options & ~All) == 0;
         static string Args(Palette p, Decorations options, Palette icons) =>
-            Argument + " " + p.Key + " " + ((int)options).ToString(CultureInfo.InvariantCulture) +
+            Argument + " v2 " + p.Key + " " + ((int)options).ToString(CultureInfo.InvariantCulture) +
             ((options & Decorations.Icons) != 0 ? " " + (icons ?? p).Key : "");
         static object Read(RegistryKey key) => key?.GetValue(Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
 
@@ -74,7 +122,13 @@ namespace BowCursor
             if (end < 0 || !Releases.ValidVersion(text.Substring(prefix.Length, end - prefix.Length), out version)) return null;
             string command = "\"" + store.AppPath(version) + separator;
             if (!text.StartsWith(command, StringComparison.OrdinalIgnoreCase)) return null;
-            string[] fields = text.Substring(command.Length).Split(' ');
+            string payload = text.Substring(command.Length);
+            if (version >= VersionedArguments)
+            {
+                if (!payload.StartsWith("v2 ", StringComparison.Ordinal)) return null;
+                payload = payload.Substring(3);
+            }
+            string[] fields = payload.Split(' ');
             bool legacy = version == LegacyVersion;
             int allowed = (int)All | (legacy ? LegacyHome : 0);
             if (fields.Length < 2 || !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
@@ -90,71 +144,120 @@ namespace BowCursor
             if ((bits & (int)Decorations.Icons) == 0) icons = null;
             var p = Palette.All.FirstOrDefault(item => item.Key == fields[0]);
             if (p != null) options = (Decorations)bits;
+            else icons = null;
             return p;
         }
 
-        Palette Preference(out Decorations options)
+        object Command()
         {
-            using (var startup = hive.OpenSubKey(RunKey)) return Parse(Read(startup), out _, out options);
+            using (var startup = hive.OpenSubKey(RunKey)) return Read(startup);
         }
-        public Palette Active => Preference(out _);
-        public Palette IconColor
+
+        // Read a single snapshot. Mixed palette/flag values during a live
+        // change can otherwise look like an opt-out to a running companion.
+        internal (Palette Color, Decorations Options, Palette Icons) Selection()
+        {
+            var color = Parse(Command(), out _, out var flags, out var icons);
+            return (color, flags, icons);
+        }
+
+        (Palette Color, Decorations Options, Palette Icons) ForThisVersion()
+        {
+            var color = Parse(Command(), out var version, out var flags, out var icons);
+            return version == UpdateStore.Current ? (color, flags, icons) : default;
+        }
+
+        // A locked startup key should not stop the rest of the catalog from
+        // opening. Writes, sign-in and the diagnostics panel use strict reads.
+        internal (Palette Color, Decorations Options, Palette Icons) DisplayChoice
         {
             get
             {
-                using (var startup = hive.OpenSubKey(RunKey))
-                    return Parse(Read(startup), out _, out _, out var icons) != null ? icons : null;
+                try { return Selection(); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                    ex is System.Security.SecurityException) { return default; }
+            }
+        }
+        public Palette Active => DisplayChoice.Color;
+        public Palette IconColor => DisplayChoice.Icons;
+        public Decorations Options => DisplayChoice.Options;
+        internal TrimState State => CompanionSession.Read(instance);
+        internal bool RequestRefresh() => CompanionSession.RequestRefresh(instance);
+        internal bool Running
+        {
+            get
+            {
+                if (!EventWaitHandle.TryOpenExisting(instance, out var running)) return false;
+                using (running) return !running.WaitOne(0);
             }
         }
 
         public void SetIcons(Palette color, Decorations selected)
         {
-            var active = Preference(out var flags);
-            var original = flags & ~Decorations.Icons;
+            var state = Selection();
+            var original = state.Options & ~Decorations.Icons;
             var combined = original | (selected & Decorations.Icons);
-            if (combined == flags && selected == 0) return;
+            if (combined == state.Options && selected == 0) return;
             if (combined == 0) Disable();
-            else Enable(original != 0 ? active : color, combined, color);
+            else Enable(original != 0 ? state.Color : color, combined, color);
         }
-        public Decorations Options { get { Preference(out var flags); return flags; } }
+
+        static void Save(RegistryKey key, object command)
+        {
+            if (command == null) key.DeleteValue(Name, false);
+            else key.SetValue(Name, command, RegistryValueKind.String);
+            key.Flush();
+            if (!Equals(Read(key), command)) throw new IOException(Strings.DecorNotSaved);
+        }
 
         string VerifiedPath() => store.AppPath(store.Installed() ??
             throw new IOException(Strings.ReopenInstaller));
 
         internal EventWaitHandle TryEnter()
         {
-            var handle = new EventWaitHandle(false, EventResetMode.ManualReset, instance, out bool created);
-            if (created) return handle;
-            handle.Dispose();
+            // A previous process can signal shutdown just before releasing
+            // its last lease handle. Only retry a signaled, retiring instance.
+            var watch = Stopwatch.StartNew();
+            do
+            {
+                var handle = new EventWaitHandle(false, EventResetMode.ManualReset, instance, out bool created);
+                if (created) return handle;
+                using (handle) if (!handle.WaitOne(0)) return null;
+                Thread.Sleep(10);
+            } while (watch.ElapsedMilliseconds < 500);
             return null;
         }
 
         public void Enable(Palette p, Decorations flags, Palette icons = null)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
+            if (!Palette.All.Contains(p) || (icons != null && !Palette.All.Contains(icons)))
+                throw new ArgumentException(nameof(p));
             if (!Valid(flags)) throw new ArgumentOutOfRangeException(nameof(flags));
+            if (Elevated) throw new InvalidOperationException(Strings.OpenAsUser);
             using (var startup = hive.CreateSubKey(RunKey))
             {
                 object old = Read(startup);
                 if (old != null && Parse(old, out _, out _) == null)
                     throw new IOException(Strings.StartupConflict);
-                string path = VerifiedPath();
-                string command = "\"" + path + "\" " + Args(p, flags, icons);
+                var version = store.Installed() ?? throw new IOException(Strings.ReopenInstaller);
+                var path = store.AppPath(version);
+                var args = Args(p, flags, icons);
+                string command = "\"" + path + "\" " + args;
                 if (command.Length > 260) throw new IOException(Strings.AppPathTooLong);
-                startup.SetValue(Name, command);
+                if (!Equals(old, Read(startup))) throw new IOException(Strings.DecorNotSaved);
                 try
                 {
-                    // A running companion reads palette changes itself.
-                    if (EventWaitHandle.TryOpenExisting(instance, out var running)) running.Dispose();
-                    else launch(path, Args(p, flags, icons));
+                    Save(startup, command);
+                    // Do not override a decision in Windows Startup Apps.
+                    if (Permission != Approval.Allowed) return;
+                    if (old != null && Parse(old, out var previous, out _) != null && previous != version)
+                        WaitForExit();
+                    if (!Running && Equals(Read(startup), command)) Start(path, args);
                 }
                 catch
                 {
-                    if (Equals(Read(startup), command))
-                    {
-                        if (old == null) startup.DeleteValue(Name, false);
-                        else startup.SetValue(Name, old);
-                    }
+                    if (Equals(Read(startup), command)) Save(startup, old);
                     throw;
                 }
             }
@@ -163,54 +266,61 @@ namespace BowCursor
         // An update may retarget an existing subscription, never create one.
         public void Refresh()
         {
-            object value;
-            using (var startup = hive.OpenSubKey(RunKey)) value = Read(startup);
+            if (Elevated) return;
+            var value = Command();
             var p = Parse(value, out var old, out var flags, out var icons);
             if (p == null || old >= UpdateStore.Current) return;
-            // A legacy subscription with only the retired overlays must
-            // stop instead of starting a companion with no work to do.
             if (flags == Decorations.None)
             {
                 using (var startup = hive.OpenSubKey(RunKey, true))
                 {
                     if (startup == null || !Equals(Read(startup), value)) return;
-                    startup.DeleteValue(Name, false);
+                    Save(startup, null);
                 }
                 WaitForExit();
                 return;
             }
             string path = VerifiedPath();
-            string command = "\"" + path + "\" " + Args(p, flags, icons);
+            var args = Args(p, flags, icons);
+            string command = "\"" + path + "\" " + args;
             if (command.Length > 260) throw new IOException(Strings.StartupPathTooLong);
-            using (var startup = hive.OpenSubKey(RunKey, true))
+            EventWaitHandle.TryOpenExisting(instance, out var previous);
+            using (previous)
             {
-                if (startup == null || !Equals(Read(startup), value)) return;
-                if (!EventWaitHandle.TryOpenExisting(instance, out var running))
+                using (var startup = hive.OpenSubKey(RunKey, true))
                 {
-                    startup.SetValue(Name, command);
-                    return;
+                    if (startup == null || !Equals(Read(startup), value)) return;
+                    // One replacement, never an empty Run value. The v2 marker
+                    // makes older readers retire on their next preference poll.
+                    // Newer readers also retire on an executable version change.
+                    Save(startup, command);
                 }
-
-                // Version 0.5 observes removal of its opt-in once a second.
-                // Ask only an already-running instance to exit and switch to
-                // the verified new build, without killing another process.
-                bool stopped;
-                using (running)
-                {
-                    startup.DeleteValue(Name, false);
-                    try { stopped = running.WaitOne(TimeSpan.FromSeconds(3)); }
-                    finally { if (Read(startup) == null) startup.SetValue(Name, command); }
-                }
-                if (stopped && Equals(Read(startup), command)) launch(path, Args(p, flags, icons));
+                if (previous == null) return;
+                if (!previous.WaitOne(TimeSpan.FromSeconds(5))) throw new IOException(Strings.CloseCompanion);
             }
+            if (!Running && Permission == Approval.Allowed && Equals(Command(), command)) Start(path, args);
+        }
+
+        // Only the interactive hub can recover a missed sign-in. A daily
+        // update, saved preview, icon journal or missing Run entry cannot.
+        internal void Resume()
+        {
+            if (Elevated || Running || Permission != Approval.Allowed) return;
+            object value = Command();
+            var color = Parse(value, out var version, out var flags, out var icons);
+            if (color == null || flags == Decorations.None || version != UpdateStore.Current) return;
+            if (store.Installed() != version) throw new IOException(Strings.ReopenInstaller);
+            if (Equals(Command(), value) && !Running && Permission == Approval.Allowed)
+                Start(store.AppPath(version), Args(color, flags, icons));
         }
 
         public void Disable() => Disable(true);
         void Disable(bool wait)
         {
-            if (Active != null)
+            var value = Command();
+            if (Parse(value, out _, out _) != null)
                 using (var startup = hive.OpenSubKey(RunKey, true))
-                    if (Parse(Read(startup), out _, out _) != null) startup.DeleteValue(Name, false);
+                    if (startup != null && Equals(Read(startup), value)) Save(startup, null);
             if (wait) WaitForExit();
         }
 
@@ -223,16 +333,21 @@ namespace BowCursor
         }
 
         // Invoked only for the separate companion process, without opening the hub.
-        public bool Run()
+        public bool Run(TaskbarTrim taskbar = null)
         {
-            if (UpdateStore.Elevated || Options == Decorations.None) return false;
+            if (Elevated || ForThisVersion().Options == Decorations.None) return false;
+            var permission = Permission;
+            if (permission == Approval.Disabled || permission == Approval.Policy) return false;
             var handle = TryEnter();
             if (handle == null) return false;
+            CompanionSession session = null;
             try
             {
-                var pet = new Companion(() => Active, () => launch(VerifiedPath(), ""), () => Disable(false), () => Options, () => IconColor);
+                session = new CompanionSession(instance);
+                var pet = new Companion(ForThisVersion, () => Start(VerifiedPath(), ""), () => Disable(false), session, taskbar);
                 pet.Closed += (_, __) =>
                 {
+                    session.Dispose();
                     handle.Set();
                     handle.Dispose();
                     Application.Current.Shutdown();
@@ -240,7 +355,7 @@ namespace BowCursor
                 pet.Start();
                 return true;
             }
-            catch { handle.Dispose(); throw; }
+            catch { session?.Dispose(); handle.Dispose(); throw; }
         }
     }
 }

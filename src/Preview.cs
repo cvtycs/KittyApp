@@ -57,6 +57,10 @@ namespace BowCursor
             // Keep navigation and the icon/decoration review screen available.
             RestoreButton.Click -= RestoreClick;
             DisableTrim.Click -= StopDecorations;
+            RepairTaskbar.Click -= RepairTaskbarClick;
+            RemoveTaskbar.Click -= RemoveTaskbarClick;
+            StartupSettings.Click -= OpenWindowsStartup;
+            TaskbarActions.IsEnabled = false;
             ApplyButton.Click -= ApplyClick;
             ApplyButton.Click += async (_, __) =>
             {

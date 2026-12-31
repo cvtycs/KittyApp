@@ -14,6 +14,8 @@ namespace BowCursor
     internal static class Strings
     {
         // DailySchedule
+        internal static string ScheduleConflict => AppLanguage.Pick("В планировщике уже есть другое задание с таким именем. Оно сохранено.", "A different task already uses this name. It was left unchanged.");
+        internal static string ScheduleDisabled => AppLanguage.Pick("Проверка обновлений отключена в планировщике Windows.", "Update checks are disabled in Windows Task Scheduler.");
         internal static string OpenAsUser => AppLanguage.Pick("Откройте приложение без прав администратора.", "Open the app without administrator privileges.");
         internal static string DailyTask => AppLanguage.Pick("Ежедневная проверка новых версий KittyApp на GitHub. Отключается в разделе «Обновления».", "Check GitHub for KittyApp updates daily. You can turn this off in Updates.");
 
@@ -118,6 +120,30 @@ namespace BowCursor
         internal static string DisableDecor => AppLanguage.Pick("Выключить оформление", "Turn off decorations");
 
         // CompanionStartup
+        internal static string DecorNotStarted => AppLanguage.Pick("Помощник не запустился. Откройте настройки KittyApp и выберите «Панель задач».", "The companion did not start. Open KittyApp settings and choose Taskbar.");
+        internal static string DecorNotSaved => AppLanguage.Pick("Не удалось сохранить запуск декора при входе в Windows. Повторите попытку в настройках KittyApp.", "Could not save your sign-in preference. Try again in KittyApp settings.");
+        internal static string DecorDisabled => AppLanguage.Pick("Автозагрузка KittyApp отключена в Windows. Откройте настройки KittyApp → Панель задач.", "KittyApp startup is off in Windows. Open KittyApp settings → Taskbar.");
+        internal static string DecorPolicy => AppLanguage.Pick("Политика Windows ограничивает запуск приложений при входе.", "Windows policy restricts apps from starting at sign-in.");
+        internal static string DecorCheck => AppLanguage.Pick("Не удалось проверить автозагрузку. Проверьте KittyApp в параметрах автозагрузки Windows.", "Could not check startup. Look for KittyApp in Windows Startup apps.");
+        internal static string DecorStopped => AppLanguage.Pick("Помощник не запущен", "Companion is stopped");
+        internal static string DecorStoppedHint => AppLanguage.Pick("Выбор сохранён. Нажмите «Восстановить декор», чтобы вернуть кружево и Китти.", "Your selection is saved. Choose Restore decorations to bring back the lace and Kitty.");
+        internal static string DecorOff => AppLanguage.Pick("Кружево выключено", "Lace is off");
+        internal static string DecorOffHint => AppLanguage.Pick("Добавьте кружево и Китти на панель задач. Значки, курсоры и другие части темы сохранятся.", "Add lace and Kitty to your taskbar. Your icons, cursors and other theme choices will stay the same.");
+        internal static string DecorOn => AppLanguage.Pick("Декор на панели задач", "Taskbar decorations are on");
+        internal static string DecorOnHint => AppLanguage.Pick("Если вы не видите кружево, обновите декор. Закрывать приложения не нужно.", "If you can’t see the lace, refresh the decorations. You can keep your apps open.");
+        internal static string DecorPending => AppLanguage.Pick("Помощник запущен", "Companion is running");
+        internal static string DecorWaiting => AppLanguage.Pick("Жду появления панели задач. Когда Проводник будет готов, декор появится автоматически.", "Waiting for the taskbar. Decorations will appear when File Explorer is ready.");
+        internal static string DecorFullscreen => AppLanguage.Pick("Полноэкранное приложение временно скрывает декор. Он вернётся при выходе из полноэкранного режима.", "Decorations will return when you leave full screen.");
+        internal static string DecorHidden => AppLanguage.Pick("Панель задач скрыта. Наведите на неё указатель, чтобы увидеть декор.", "The taskbar is hidden. Move the pointer over it to see the decorations.");
+        internal static string DecorContrast => AppLanguage.Pick("Декор приостановлен, пока включена контрастная тема Windows.", "Decorations are paused while a Windows contrast theme is active.");
+        internal static string DecorRetry => AppLanguage.Pick("Восстанавливаю декор после изменения экрана или панели задач.", "Restoring decorations after a display or taskbar change.");
+        internal static string DecorStarting => AppLanguage.Pick("Проверяю состояние панели задач…", "Checking the taskbar…");
+        internal static string DecorStalled => AppLanguage.Pick("Помощник не отвечает. Если это сообщение не исчезнет, выйдите из Windows и войдите снова.", "The companion is not responding. If this message stays here, sign out of Windows and back in.");
+        internal static string DecorEnable => AppLanguage.Pick("Включить и запускать при входе", "Turn on and start at sign-in");
+        internal static string DecorRestore => AppLanguage.Pick("Восстановить декор", "Restore decorations");
+        internal static string DecorRefresh => AppLanguage.Pick("Обновить декор", "Refresh decorations");
+        internal static string DecorLogin => AppLanguage.Pick("Запуск при входе в Windows включён.", "Start at Windows sign-in is on.");
+        internal static string DecorWindows => AppLanguage.Pick("Включите KittyApp в автозагрузке Windows, затем вернитесь сюда и восстановите декор.", "Turn on KittyApp in Windows Startup apps, then come back here to restore decorations.");
         internal static string OpenAppFailed => AppLanguage.Pick("Не удалось открыть KittyApp.", "Could not open KittyApp.");
         internal static string StartupConflict => AppLanguage.Pick("Название KittyApp в автозагрузке уже занято. Эта запись сохранена.", "Another startup entry already uses the name KittyApp. It was left unchanged.");
         internal static string AppPathTooLong => AppLanguage.Pick("Путь к приложению слишком длинный для автозагрузки.", "The application path is too long for startup.");
@@ -315,12 +341,13 @@ namespace BowCursor
         internal static string YourCursors => AppLanguage.Pick("Ваши курсоры", "Your cursors");
         internal static string YourIconsLower => AppLanguage.Pick("ваши иконки", "your icons");
         internal static string DecorSuffix => AppLanguage.Pick("  ·  Декор", "  ·  Decorations");
+        internal static string DecorPausedSuffix => AppLanguage.Pick("  ·  Декор приостановлен", "  ·  Decorations paused");
         internal static string RestoreAll => AppLanguage.Pick("Восстановить иконки, курсоры и убрать декор", "Restore icons and cursors and remove decorations");
         internal static string RestoreIcons => AppLanguage.Pick("Восстановить только иконки", "Restore icons only");
         internal static string ApplyIcons => AppLanguage.Pick("Применить иконки", "Apply icons");
         internal static string ConfirmHint => AppLanguage.Pick("Посмотреть список изменений перед установкой", "Review changes before applying");
         internal static string UncheckFolders => AppLanguage.Pick("Снимите галочку для возврата прежнего значка на всём ПК. Windows запросит подтверждение.", "Clear this box to restore the previous folder icon for all users. Windows will ask for confirmation.");
-        internal static string CheckFolders => AppLanguage.Pick("Для всех пользователей и новых папок. Windows запросит подтверждение. Миниатюры сохранятся.", "For all users and new folders. Windows will ask for confirmation. Thumbnails will stay the same.");
+        internal static string CheckFolders => AppLanguage.Pick("Windows запросит подтверждение после сохранения личной темы. Отмена затронет только обычные папки.", "Windows asks for confirmation after saving your theme. Canceling affects only standard folders.");
         internal static string CursorSummary => AppLanguage.Pick("  ·  17 курсоров, ", "  ·  17 cursors, ");
         internal static string IconSummary => AppLanguage.Pick("\nЗначки из списка сохранятся без помощника.", "\nThe icons in this list will stay in place without the companion.");
         internal static string ConfirmTitle => AppLanguage.Pick("Что изменится в Windows", "What will change in Windows");
@@ -334,8 +361,8 @@ namespace BowCursor
         internal static string SameFolderColor => AppLanguage.Pick("У обычных папок уже выбран этот цвет. Измените цвет или снимите галочку для восстановления.", "Standard folders already use this color. Choose another color or clear the box to restore them.");
         internal static string SelectTarget => AppLanguage.Pick("Выберите хотя бы один объект или вернитесь к набору.", "Choose at least one item or return to the pack.");
         internal static string Applying => AppLanguage.Pick("Применяю…", "Applying…");
-        internal static string FolderChanged => AppLanguage.Pick("\nЗначок папок для всего ПК уже изменён. Его можно отменить кнопкой «Вернуть прежние».", "\nThe folder icon has already changed for all users. Select Restore to undo it.");
-        internal static string FolderRestored => AppLanguage.Pick("\nПрежний значок папок для всего ПК уже восстановлен.", "\nThe previous folder icon has already been restored for all users.");
+        internal static string DecorSaved => AppLanguage.Pick("\nВыбранный декор уже сохранён. Его можно отключить в настройках KittyApp.", "\nYour decorations have been saved. You can turn them off in KittyApp settings.");
+        internal static string UpdatingFolders => AppLanguage.Pick("Обновляю папки…", "Updating folders…");
         internal static string DecorFailed => AppLanguage.Pick("Не удалось изменить декор. ", "Could not change decorations. ");
         internal static string OtherChanges => AppLanguage.Pick("\nОстальные изменения применены. Их можно вернуть кнопкой «Вернуть прежние».", "\nOther changes are in place. Select Restore to undo them.");
         internal static string FolderSuccess => AppLanguage.Pick("Значок папок изменён. Если виден старый, выйдите из Windows и войдите снова.", "Folder icon updated. If the old icon still appears, sign out of Windows and back in.");
@@ -513,7 +540,11 @@ namespace BowCursor
             ["Text.HelpRestoreTitle"] = AppLanguage.Pick("Как вернуть всё обратно?", "How do I undo changes?"),
             ["Text.HelpRestore"] = AppLanguage.Pick("«Вернуть прежние» восстанавливает выбранный раздел. В каталоге и разделе «Темы» эта кнопка возвращает курсоры и значки и отключает декор.", "Restore resets the current section. In Catalog and Themes, it restores cursors and icons and turns off decorations."),
             ["Text.GotIt"] = AppLanguage.Pick("Понятно", "Got it"),
-            ["Text.CustomizeWindow"] = AppLanguage.Pick("Оформление окна и фон", "Window appearance and background"),
+            ["Text.CustomizeWindow"] = AppLanguage.Pick("Вид окна и фон", "Window style"),
+            ["Text.Taskbar"] = Taskbar.Text,
+            ["Text.BackToSettings"] = AppLanguage.Pick("К настройкам", "Back to settings"),
+            ["Text.WindowsStartup"] = AppLanguage.Pick("Автозагрузка Windows", "Open Windows Startup apps"),
+            ["Text.RemoveTaskbar"] = AppLanguage.Pick("Убрать кружево и Китти", "Remove lace and Kitty"),
             ["Text.PointerSize"] = AppLanguage.Pick("Размер указателей", "Pointer size"),
             ["Text.PointerSizeHint"] = AppLanguage.Pick("Базовый размер в пикселях при масштабе 100 %. Изменится после применения набора.", "Base size in pixels at 100% scaling. Takes effect when you apply the pack."),
             ["Text.ShowHotspot"] = AppLanguage.Pick("Показывать точку клика в предпросмотре", "Show the click point in previews"),

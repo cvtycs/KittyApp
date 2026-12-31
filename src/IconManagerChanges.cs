@@ -137,7 +137,10 @@ namespace BowCursor
                 byte[] previous = CanRestore ? File.ReadAllBytes(Backup) : null;
                 var journal = previous == null ? new Journal { CreatedFolder = !Directory.Exists(Extra) } : ReadJournal(previous);
                 var targets = Inventory(journal);
-                if (preview != null && !preview.SetEquals(targets.Where(t => !t.Frequent && !t.RestoreOnly).Select(t => t.Id)))
+                // Compare exactly what the user confirmed. A new, unrelated
+                // desktop link must not abort a taskbar-only installation.
+                if (preview != null && !new HashSet<string>(SelectionIds(preview, include), StringComparer.OrdinalIgnoreCase)
+                        .SetEquals(SelectionIds(targets, include)))
                     throw new IOException(Strings.ShortcutListChanged);
                 preview = null;
                 CheckInventory(journal, targets);

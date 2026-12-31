@@ -35,9 +35,10 @@ static partial class Checks
         try
         {
             // System STATIC controls with WS_POPUP only, deliberately no WS_VISIBLE.
+            var origin = TestDisplay().WorkingArea;
             for (int i = 0; i < handles.Length; i++)
             {
-                int x = 32 + 16 * i, y = 48 + 16 * i, width = 64 + 8 * i, height = 48 + 8 * i;
+                int x = origin.Left + 32 + 16 * i, y = origin.Top + 48 + 16 * i, width = 64 + 8 * i, height = 48 + 8 * i;
                 initial[i] = new Rect(x, y, width, height);
                 handles[i] = CreateWindowExW(noActivate | toolWindow, "STATIC", "", popup,
                     x, y, width, height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);

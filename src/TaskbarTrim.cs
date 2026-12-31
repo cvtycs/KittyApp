@@ -42,6 +42,13 @@ namespace BowCursor
         [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out Bounds bounds, int cb);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int cb);
+
+        static bool ShellCloaked(IntPtr hwnd)
+        {
+            const int cloaked = 14, shell = 2;
+            return DwmGetWindowAttribute(hwnd, cloaked, out int flags, sizeof(int)) == 0 && (flags & shell) != 0;
+        }
 
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint command);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowLong(IntPtr hwnd, int index);
@@ -105,13 +112,14 @@ namespace BowCursor
             return new Rect(bar.Left, edge == 0 ? bar.Top - extra : bar.Top, bar.Width, bar.Height + extra);
         }
 
-        // An auto-hidden bar reserves none (or only a couple pixels) of the
-        // monitor's work area, even while the user is hovering over it.
-        internal static bool Visible(Rect bar, Rect monitor, Rect work, Rect foreground, bool shell = false)
+        // An auto-hidden tray may reserve no work area. Only show its trim
+        // when the entire tray is on screen and the pointer is over it.
+        internal static bool Visible(Rect bar, Rect monitor, Rect work, Rect foreground, bool shell = false,
+            bool revealed = false)
         {
             if (bar.IsEmpty || Math.Min(bar.Width, bar.Height) < 20 || !monitor.Contains(bar)) return false;
             if (!shell && !foreground.IsEmpty && foreground.Contains(monitor)) return false;
-            return bar.Bottom <= work.Top + 2 || bar.Top >= work.Bottom - 2 ||
+            return revealed || bar.Bottom <= work.Top + 2 || bar.Top >= work.Bottom - 2 ||
                 bar.Right <= work.Left + 2 || bar.Left >= work.Right - 2;
         }
 
@@ -402,7 +410,7 @@ namespace BowCursor
 
         sealed class Layer
         {
-            public readonly Window Window = new Window();
+            public readonly Window Window;
             readonly Image image = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill };
             readonly Image buttonsLayer = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill };
             readonly NativePins pins = new NativePins();
@@ -415,17 +423,31 @@ namespace BowCursor
             Rect position = Rect.Empty, surface = Rect.Empty;
             double dpi;
             int edge;
-            Palette color;
+            Palette color, buttonColor;
             bool icons, lace, suspended, retryPartial;
 
-            public Layer()
+            public Layer(Window window)
             {
+                Window = window;
                 Companion.Configure(Window, true);
                 Window.IsHitTestVisible = false;
                 Window.Content = new Grid { Children = { image, buttonsLayer } };
             }
 
             public bool ProbeReady => !suspended && probe != null && probe.IsCompleted;
+
+            // WPF can still consider an overlay visible after Explorer, a
+            // monitor or a virtual desktop transition moves its native HWND.
+            bool InPlace()
+            {
+                if (handle == IntPtr.Zero || !IsWindowVisible(handle) || ShellCloaked(handle) ||
+                    !GetWindowRect(handle, out var actual)) return false;
+                // WPF can round one edge differently at fractional DPI.
+                if (Math.Abs(actual.Left - surface.Left) > 1 || Math.Abs(actual.Right - surface.Right) > 1 ||
+                    Math.Abs(actual.Top - surface.Top) > 1 || Math.Abs(actual.Bottom - surface.Bottom) > 1) return false;
+                const int extended = -20, passive = 0x08000000 | 0x80 | 0x20;
+                return (GetWindowLong(handle, extended) & passive) == passive;
+            }
 
             public void Suspend()
             {
@@ -436,14 +458,15 @@ namespace BowCursor
             public void MaintainOrder(IntPtr tray, IntPtr shell, bool transition)
             {
                 if (suspended || !Window.IsVisible) return;
-                if (!order.Due(clock.ElapsedMilliseconds, transition, out bool force) ||
-                    (!force && !Covered(handle, tray, shell, GetWindow))) return;
                 const int noMove = 2, noSize = 1, noActivate = 16, noOwnerOrder = 0x200;
                 // HWND_TOP raises an already-topmost window within its group.
                 // Only request TOPMOST when Windows actually removed the flag.
                 const int extended = -20, topmost = 8;
-                IntPtr after = (GetWindowLong(handle, extended) & topmost) != 0 ? IntPtr.Zero : new IntPtr(-1);
-                SetWindowPos(handle, after, 0, 0, 0, 0, noMove | noSize | noActivate | noOwnerOrder);
+                bool raised = (GetWindowLong(handle, extended) & topmost) != 0;
+                bool due = order.Due(clock.ElapsedMilliseconds, transition, out bool force);
+                if (raised && (!due || (!force && !Covered(handle, tray, shell, GetWindow)))) return;
+                if (!SetWindowPos(handle, raised ? IntPtr.Zero : new IntPtr(-1), 0, 0, 0, 0,
+                    noMove | noSize | noActivate | noOwnerOrder)) throw new System.ComponentModel.Win32Exception();
             }
 
             public bool OverApp(Point pointer)
@@ -457,6 +480,13 @@ namespace BowCursor
 
             // A probe that was already running must never repaint old icons
             // over reordered buttons, even if the tray itself didn't move.
+            public void Recheck()
+            {
+                probedBar = Rect.Empty;
+                nextProbe = 0;
+                order = default;
+            }
+
             void Invalidate()
             {
                 probedBar = Rect.Empty;
@@ -476,12 +506,13 @@ namespace BowCursor
                 if (!lace) Window.Hide();
             }
 
-            public void Update(IntPtr tray, Rect bar, Rect work, double scale, Palette palette,
-                bool replaceIcons, bool drawLace, IntPtr foreground, bool transition)
+            public void Update(IntPtr tray, Rect bar, Rect monitor, double scale, Palette palette,
+                Palette iconPalette, bool replaceIcons, bool drawLace, IntPtr foreground, bool transition)
             {
                 suspended = false;
                 bool vertical = bar.Height > bar.Width;
-                int orient = vertical ? (bar.Left >= work.Right - 2 ? 3 : 1) : (bar.Top >= work.Bottom - 2 ? 0 : 2);
+                int orient = vertical ? (bar.Left - monitor.Left > monitor.Right - bar.Right ? 3 : 1)
+                    : (bar.Top - monitor.Top > monitor.Bottom - bar.Bottom ? 0 : 2);
                 bool moved = position != bar || scale != dpi || orient != edge;
                 var bounds = SurfaceBounds(bar, scale, orient, drawLace);
                 bool resized = bounds != surface;
@@ -532,7 +563,7 @@ namespace BowCursor
                     nextProbe = now + 1500;
                 }
                 bool changed = moved || color != palette || lace != drawLace;
-                bool iconsChanged = changed || icons != replaceIcons || !slots.SequenceEqual(marks);
+                bool iconsChanged = changed || icons != replaceIcons || buttonColor != iconPalette || !slots.SequenceEqual(marks);
                 double width = (vertical ? bar.Height : bar.Width) / scale;
                 double height = (vertical ? bar.Width : bar.Height) / scale;
                 double extra = (bounds.Height - bar.Height) / scale;
@@ -551,18 +582,22 @@ namespace BowCursor
                 {
                     slots = marks;
                     icons = replaceIcons;
+                    buttonColor = iconPalette;
                     buttonsLayer.Source = icons && marks.Any(s => s.Role != null)
-                        ? Draw(color, width, height, Rect.Empty, orient == 2, marks, true, false, extra) : null;
+                        ? Draw(buttonColor, width, height, Rect.Empty, orient == 2, marks, true, false, extra) : null;
                 }
                 if (!lace && !slots.Any(s => s.Role != null))
                 {
                     if (Window.IsVisible) Window.Hide();
                     return;
                 }
-                if (resized || moved || !Window.IsVisible)
+                if (resized || moved || !Window.IsVisible || !InPlace())
                 {
                     Companion.MoveOverlay(Window, surface);
                     handle = new WindowInteropHelper(Window).Handle;
+                    // A stale native window (e.g. hidden externally) must be
+                    // rebuilt on the next layout, even with identical bounds.
+                    if (!InPlace()) throw new System.ComponentModel.Win32Exception();
                 }
             }
         }
@@ -582,11 +617,92 @@ namespace BowCursor
             }
         }
 
+        internal readonly struct Tray
+        {
+            public readonly IntPtr Handle;
+            public readonly Rect Bar, Monitor, Work;
+            public readonly double Scale;
+            public readonly bool Revealed;
+            public Tray(IntPtr handle, Rect bar, Rect monitor, Rect work, double scale, bool revealed = false)
+            {
+                Handle = handle;
+                Bar = bar;
+                Monitor = monitor;
+                Work = work;
+                Scale = scale;
+                Revealed = revealed;
+            }
+        }
+
+        internal static IEnumerable<Tray> Detect()
+        {
+            var found = new HashSet<IntPtr>();
+            foreach (string name in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+            {
+                IntPtr hwnd = IntPtr.Zero;
+                // The shell can be replaced during enumeration.
+                while ((hwnd = FindWindowEx(IntPtr.Zero, hwnd, name, null)) != IntPtr.Zero && found.Add(hwnd))
+                {
+                    var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
+                    var screen = MonitorFromWindow(hwnd, 0);
+                    if (!IsWindowVisible(hwnd) || ShellCloaked(hwnd) || !GetWindowRect(hwnd, out var bar) ||
+                        !GetMonitorInfo(screen, ref info)) continue;
+                    double scale = 1;
+                    try { scale = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
+                    catch (EntryPointNotFoundException) { }
+                    var monitor = info.Monitor.Rect;
+                    bool revealed = monitor.Contains(bar.Rect) && GetCursorPos(out var point) &&
+                        bar.Rect.Contains(point.X, point.Y);
+                    yield return new Tray(hwnd, Rect.Intersect(bar.Rect, monitor), monitor, info.Work.Rect, scale, revealed);
+                }
+            }
+        }
+
+        readonly Func<IEnumerable<Tray>> detect;
+        readonly Func<Window> createWindow;
+        internal TrimState State { get; private set; } = TrimState.WaitingForExplorer;
+
+        internal TaskbarTrim(Func<IEnumerable<Tray>> detect = null, Func<Window> createWindow = null)
+        {
+            this.detect = detect ?? Detect;
+            this.createWindow = createWindow ?? (() => new Window());
+        }
+
+        void Remove(IntPtr handle)
+        {
+            if (!layers.TryGetValue(handle, out var layer)) return;
+            layers.Remove(handle);
+            try { layer.Window.Close(); }
+            catch (InvalidOperationException) { /* Already closing during a shell transition. */ }
+        }
+
+        internal void Reset()
+        {
+            foreach (var id in layers.Keys.ToArray()) Remove(id);
+            State = TrimState.WaitingForExplorer;
+            active = shell = IntPtr.Zero;
+            pendingHost = false;
+            drag.Sample(default, false, 0);
+            current = null;
+            resume = 0;
+        }
+
+        internal void ShellChanged()
+        {
+            // TaskbarCreated can arrive after discovery or more than once.
+            // Re-evaluate the shell now and keep any healthy surface in place.
+            foreach (var layer in layers.Values) layer.Recheck();
+            drag.Sample(default, false, 0);
+            resume = 0;
+            pendingHost = true;
+            forceLayout = true;
+        }
+
         readonly Dictionary<IntPtr, Layer> layers = new Dictionary<IntPtr, Layer>();
         readonly DragState drag = new DragState();
         readonly Cadence cadence = new Cadence();
-        bool closed, replace, decorated, pendingHost;
-        Palette current;
+        bool closed, replace, decorated, pendingHost, forceLayout;
+        Palette current, buttons;
         long resume;
         IntPtr active, shell;
 
@@ -641,7 +757,7 @@ namespace BowCursor
 
         // The lightweight z-order check runs for lace alone, even during
         // Explorer move/size. Only icon replacement needs pointer sampling.
-        public void Tick(Palette color, bool replaceIcons, bool lace)
+        public void Tick(Palette color, bool replaceIcons, bool lace, Palette iconColor = null)
         {
             if (closed) return;
             if (color == null || (!replaceIcons && !lace))
@@ -655,7 +771,7 @@ namespace BowCursor
                 if (drag.Moving || clock.ElapsedMilliseconds < resume) return;
             }
             var foreground = GetForegroundWindow();
-            bool changed = foreground != active || current != color || decorated != lace ||
+            bool changed = forceLayout || foreground != active || current != color || decorated != lace || buttons != (iconColor ?? color) ||
                 replace != replaceIcons || resume != 0;
             bool ready = false;
             foreach (var layer in layers.Values)
@@ -663,10 +779,14 @@ namespace BowCursor
             switch (cadence.Due(clock.ElapsedMilliseconds, changed, ready))
             {
                 case Check.Layout:
-                    Refresh(color, replaceIcons, lace, foreground);
+                    Refresh(color, replaceIcons, lace, foreground, iconColor);
                     break;
                 case Check.Order:
-                    foreach (var pair in layers) pair.Value.MaintainOrder(pair.Key, shell, false);
+                    foreach (var pair in layers)
+                    {
+                        try { pair.Value.MaintainOrder(pair.Key, shell, false); }
+                        catch (Exception ex) when (Companion.Transient(ex)) { State = TrimState.Retrying; }
+                    }
                     break;
             }
         }
@@ -674,11 +794,13 @@ namespace BowCursor
         public void Update(Palette color, bool replaceIcons = false, bool lace = true)
             => Refresh(color, replaceIcons, lace, color == null ? IntPtr.Zero : GetForegroundWindow());
 
-        void Refresh(Palette color, bool replaceIcons, bool lace, IntPtr foreground)
+        void Refresh(Palette color, bool replaceIcons, bool lace, IntPtr foreground, Palette iconColor = null)
         {
             if (closed) return;
+            forceLayout = false;
             if (!replaceIcons && !lace) color = null;
             current = color;
+            buttons = iconColor ?? color;
             replace = replaceIcons && color != null;
             decorated = lace;
             if (!replace) drag.Sample(default, false, 0);
@@ -696,52 +818,48 @@ namespace BowCursor
                 shell = host == true ? foreground : IntPtr.Zero;
                 transition = wasShell || shell != IntPtr.Zero;
             }
+            State = color == null || !lace ? TrimState.Idle : TrimState.WaitingForExplorer;
             if (color == null && layers.Count == 0) return;
             var seen = new HashSet<IntPtr>();
             if (color != null)
             {
                 var front = shell == IntPtr.Zero ? Front(foreground) : Rect.Empty;
-                foreach (string name in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+                foreach (var tray in detect())
                 {
-                    IntPtr hwnd = IntPtr.Zero;
-                    while ((hwnd = FindWindowEx(IntPtr.Zero, hwnd, name, null)) != IntPtr.Zero)
+                    var hwnd = tray.Handle;
+                    if (!seen.Add(hwnd)) continue;
+                    try
                     {
-                        var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
-                        var screen = MonitorFromWindow(hwnd, 0);
-                        if (!IsWindowVisible(hwnd) || !GetWindowRect(hwnd, out var bar) ||
-                            !GetMonitorInfo(screen, ref info)) continue;
-                        var visibleBar = Rect.Intersect(bar.Rect, info.Monitor.Rect);
-                        if (!Visible(visibleBar, info.Monitor.Rect, info.Work.Rect, front, shell != IntPtr.Zero))
+                        if (!Visible(tray.Bar, tray.Monitor, tray.Work, front, shell != IntPtr.Zero, tray.Revealed))
                         {
                             // Preserve the artwork for an instant return from
                             // fullscreen. A suspended layer never raises itself.
-                            if (layers.TryGetValue(hwnd, out var hidden))
-                            {
-                                hidden.Suspend();
-                                seen.Add(hwnd);
-                            }
+                            if (layers.TryGetValue(hwnd, out var hidden)) hidden.Suspend();
+                            if (lace && State == TrimState.WaitingForExplorer)
+                                State = !front.IsEmpty && front.Contains(tray.Monitor)
+                                    ? TrimState.Fullscreen : TrimState.AutoHidden;
                             continue;
                         }
-                        double scale = 1;
-                        try { scale = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
-                        catch (EntryPointNotFoundException) { }
-                        if (!layers.TryGetValue(hwnd, out var layer)) layers[hwnd] = layer = new Layer();
-                        layer.Update(hwnd, visibleBar, info.Work.Rect, scale, color, replace, lace, foreground, transition);
+                        if (!layers.TryGetValue(hwnd, out var layer)) layers[hwnd] = layer = new Layer(createWindow());
+                        layer.Update(hwnd, tray.Bar, tray.Monitor, tray.Scale, color, buttons,
+                            replace, lace, foreground, transition);
                         layer.MaintainOrder(hwnd, shell, transition);
-                        seen.Add(hwnd);
+                        if (lace && State != TrimState.Retrying) State = TrimState.Visible;
+                    }
+                    catch (Exception ex) when (Companion.Transient(ex))
+                    {
+                        // Only the failing monitor needs a new surface.
+                        Remove(hwnd);
+                        State = TrimState.Retrying;
                     }
                 }
             }
-            foreach (var handle in layers.Keys.Where(h => !seen.Contains(h)).ToArray())
-            {
-                layers[handle].Window.Close();
-                layers.Remove(handle);
-            }
+            foreach (var handle in layers.Keys.Where(h => !seen.Contains(h)).ToArray()) Remove(handle);
         }
 
         public void Dispose()
         {
-            if (!closed) Update(null);
+            if (!closed) Reset();
             closed = true;
         }
     }

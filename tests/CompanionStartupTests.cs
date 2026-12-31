@@ -31,12 +31,43 @@ static partial class Checks
                 var p = Palette.All[0];
                 var options = Decorations.Explorer | Decorations.Taskbar;
                 pet.Enable(p, options);
-                Check(starts == 1 && path == store.AppPath(UpdateStore.Current) && args == "--companion " + p.Key + " 9",
+                Check(starts == 1 && path == store.AppPath(UpdateStore.Current) && args == "--companion v2 " + p.Key + " 9",
                     "Companion must launch only the installed executable with selected options");
                 Check(pet.Active == p && pet.Options == options, "Companion preferences");
+                using (var approval = testHive.CreateSubKey(CompanionStartup.ApprovalKey))
+                using (var policy = testHive.CreateSubKey(CompanionStartup.PolicyKey))
+                {
+                    foreach (var tag in new byte[] { 3, 7, 42 })
+                    {
+                        var data = new byte[12];
+                        data[0] = tag;
+                        approval.SetValue("KittyApp", data);
+                        Check(pet.Permission == (tag == 42 ? CompanionStartup.Approval.Unknown : CompanionStartup.Approval.Disabled),
+                            "Detect disabled and unknown Startup Apps states");
+                        pet.Resume();
+                        pet.Enable(p, options);
+                        Check(starts == 1 && ((byte[])approval.GetValue("KittyApp"))[0] == tag &&
+                            pet.Options == options, "Never bypass or overwrite the Windows startup choice");
+                    }
+                    approval.DeleteValue("KittyApp");
+                    foreach (byte tag in new byte[] { 2, 6 })
+                    {
+                        var data = new byte[12];
+                        data[0] = tag;
+                        approval.SetValue("KittyApp", data);
+                        Check(pet.Permission == CompanionStartup.Approval.Allowed, "Recognize enabled Windows startup records");
+                    }
+                    approval.DeleteValue("KittyApp");
+                    policy.SetValue("DisableCurrentUserRun", 1);
+                    pet.Resume();
+                    Check(starts == 1 && pet.Permission == CompanionStartup.Approval.Policy && !pet.Run(),
+                        "Respect Windows logon policy");
+                    policy.DeleteValue("DisableCurrentUserRun");
+                }
                 using (var lease = pet.TryEnter())
                 {
                     Check(lease != null && pet.TryEnter() == null, "A single companion instance");
+                    pet.Resume();
                     pet.Enable(Palette.All[1], Decorations.Settings);
                     Check(starts == 1 && pet.Active == Palette.All[1] && pet.Options == Decorations.Settings, "Live change");
                 }
@@ -49,18 +80,36 @@ static partial class Checks
                 int beforeUpdate = starts;
                 using (var startup = testHive.OpenSubKey(CompanionStartup.RunKey, true))
                 {
-                    string current = "\"" + path + "\" --companion " + p.Key + " 4";
-                    startup.SetValue("KittyApp", current.Replace(path, store.AppPath(new Version(0, 0, 1))));
+                    string current = "\"" + path + "\" --companion v2 " + p.Key + " 4";
+                    foreach (var color in Palette.All)
+                    {
+                        for (int mask = 1; mask <= 63; mask++)
+                        {
+                            bool hasIcons = ((Decorations)mask & Decorations.Icons) != 0;
+                            string command = "\"" + path + "\" --companion v2 " + color.Key + " " + mask +
+                                (hasIcons ? " " + p.Key : "");
+                            startup.SetValue("KittyApp", command);
+                            var parsed = pet.Selection();
+                            Check(parsed.Color == color && parsed.Options == (Decorations)mask &&
+                                parsed.Icons == (hasIcons ? p : null), "Round-trip every combination of decorations for " + color.Key);
+                        }
+                    }
+                    startup.SetValue("KittyApp", current.Replace(path, store.AppPath(new Version(0, 6, 1))).Replace(" v2 ", " "));
                     pet.Refresh();
                     Check((string)startup.GetValue("KittyApp") == current && pet.Options == Decorations.Store,
                         "A new release retargets the existing startup entry");
                     Check(starts == beforeUpdate, "Do not start a stopped helper on update");
-                    startup.SetValue("KittyApp", current.Replace(path, store.AppPath(new Version(0, 0, 1))));
+                    startup.SetValue("KittyApp", current.Replace(path, store.AppPath(new Version(0, 6, 1))).Replace(" v2 ", " "));
                     using (var running = pet.TryEnter())
                     {
                         var oldHelper = Task.Run(() =>
                         {
-                            if (SpinWait.SpinUntil(() => pet.Active == null, 2500)) running.Set();
+                            if (SpinWait.SpinUntil(() =>
+                            {
+                                string value = (string)startup.GetValue("KittyApp");
+                                Check(value != null, "Upgrade must never unregister the sign-in choice");
+                                return value.Contains("--companion v2 ");
+                            }, 2500)) running.Set();
                         });
                         pet.Refresh();
                         oldHelper.GetAwaiter().GetResult();
@@ -73,7 +122,7 @@ static partial class Checks
                     pet.Disable();
                     Check(pet.Active == null && startup.GetValue("KittyApp") == null, "Restore removes startup entry");
                     string legacy = "\"" + store.AppPath(new Version(0, 5, 2)) + "\" --companion " + p.Key + " ";
-                    string next = "\"" + path + "\" --companion " + p.Key + " ";
+                    string next = "\"" + path + "\" --companion v2 " + p.Key + " ";
                     var accent = Palette.All[2];
                     var previouslyStarted = starts;
                     foreach (int retired in new[] { 32, 64, 96 })
@@ -92,7 +141,12 @@ static partial class Checks
                     {
                         var oldHelper = Task.Run(() =>
                         {
-                            if (SpinWait.SpinUntil(() => pet.Active == null, 2500)) running.Set();
+                            if (SpinWait.SpinUntil(() =>
+                            {
+                                string value = (string)startup.GetValue("KittyApp");
+                                Check(value != null, "Upgrade must never unregister the sign-in choice");
+                                return value.Contains("--companion v2 ");
+                            }, 2500)) running.Set();
                         });
                         pet.Refresh();
                         oldHelper.GetAwaiter().GetResult();
@@ -104,14 +158,17 @@ static partial class Checks
                     Check(pet.Options == Decorations.TaskIcons && pet.IconColor == accent, "Keep new taskbar opt-in");
                     pet.Disable();
                     foreach (string foreign in new[] { "other.exe", current + " extra", current + "0", current.Replace(path, "D:\\Other.exe"),
+                        current.Replace(" v2 ", " v3 "), current.Replace(" v2 ", " "), current.Replace(p.Key, "unknown"),
                         legacy + "64", legacy + "64 unknown", legacy + "128 " + p.Key, next + "64 " + p.Key })
                     {
                         startup.SetValue("KittyApp", foreign);
                         Check(pet.Active == null && pet.Options == Decorations.None, "Foreign command");
                         ExpectFailure(() => pet.Enable(p, options));
+                        int before = starts;
+                        pet.Resume();
                         pet.Refresh();
                         pet.Disable();
-                        Check((string)startup.GetValue("KittyApp") == foreign, "Do not replace unrelated startup entries");
+                        Check((string)startup.GetValue("KittyApp") == foreign && before == starts, "Do not run or replace unrelated entries");
                     }
                 }
                 Console.WriteLine("OK    Companion: opt-in, palette, decorations, single instance, update, rollback and opt-out.");

@@ -22,6 +22,9 @@ namespace BowCursor
         string DisabledFile => Path.Combine(Root, "manual-only");
         public string AppPath(Version v) => Path.Combine(Root, v.ToString(3), "KittyApp.exe");
 
+        void WriteCurrent(string digest) => LocalFiles.AtomicWrite(ActiveFile,
+            Encoding.UTF8.GetBytes(Current.ToString(3) + "\n" + digest), true);
+
         public void MarkCurrent()
         {
             Directory.CreateDirectory(Root);
@@ -31,7 +34,29 @@ namespace BowCursor
                 string path = CopyCurrent();
                 if (!ValidAssembly(path, Current)) throw new InvalidDataException(Strings.VerifyVersion);
                 var digest = Releases.Digest(File.ReadAllBytes(path));
-                LocalFiles.AtomicWrite(ActiveFile, Encoding.UTF8.GetBytes(Current.ToString(3) + "\n" + digest), true);
+                WriteCurrent(digest);
+            }
+        }
+
+        // Reopening the downloaded installer can recover a missing version
+        // record after an interrupted write. Never bless an installed binary
+        // based only on its version or replace a different same-version build.
+        internal bool RecoverRecord()
+        {
+            string path = AppPath(Current);
+            if (string.Equals(path, Executable, StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return false;
+            using (var gate = TryLock())
+            {
+                if (gate == null || Installed() != null) return false;
+                Cleanup.CheckPath(Path.GetDirectoryName(path));
+                Cleanup.CheckPath(path);
+                Cleanup.CheckPath(ActiveFile);
+                var source = new FileInfo(Executable);
+                if (source.Length > 32 * 1024 * 1024 || source.Length != new FileInfo(path).Length) return false;
+                string digest = Releases.Digest(File.ReadAllBytes(Executable));
+                if (Releases.Digest(File.ReadAllBytes(path)) != digest || !ValidAssembly(path, Current)) return false;
+                WriteCurrent(digest);
+                return true;
             }
         }
 
@@ -86,7 +111,7 @@ namespace BowCursor
             digest = null;
             try
             {
-                if (!File.Exists(ActiveFile)) return null;
+                if (!File.Exists(ActiveFile) || new FileInfo(ActiveFile).Length > 1024) return null;
                 var fields = File.ReadAllLines(ActiveFile);
                 if (fields.Length != 2 || !Releases.ValidVersion(fields[0], out var v)) return null;
                 var file = AppPath(v);

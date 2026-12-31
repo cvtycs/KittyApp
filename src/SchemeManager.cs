@@ -22,10 +22,28 @@ namespace BowCursor
     internal sealed class SchemeManager
     {
         static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        // Keep absolute paths of active cursor files when upgrading from BowCursor.
-        public static readonly string UserFolder = Path.Combine(Local,
-            Directory.Exists(Path.Combine(Local, "BowCursor")) && !Directory.Exists(Path.Combine(Local, "KittyApp"))
-                ? "BowCursor" : "KittyApp");
+        public static readonly string UserFolder = ProfileFolder(Local, Registry.CurrentUser);
+
+        // A second directory can appear between installation and sign-in.
+        // Match only the two known locations, never use a registry path as
+        // a destination. Keep the original cursor paths and companion lease.
+        internal static string ProfileFolder(string local, RegistryKey hive)
+        {
+            string legacy = Path.Combine(local, "BowCursor");
+            string current = Path.Combine(local, "KittyApp");
+            if (!Directory.Exists(legacy)) return current;
+            try
+            {
+                using (var app = hive.OpenSubKey(Installation.Key))
+                {
+                    var location = app?.GetValue("InstallLocation", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+                    if (string.Equals(location, Path.Combine(legacy, "App"), StringComparison.OrdinalIgnoreCase)) return legacy;
+                    if (string.Equals(location, Path.Combine(current, "App"), StringComparison.OrdinalIgnoreCase)) return current;
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException) { }
+            return Directory.Exists(current) ? current : legacy;
+        }
         public static SchemeManager Windows() => new SchemeManager(Registry.CurrentUser, UserFolder, ReloadWindows);
         readonly RegistryKey root;
         readonly string folder;

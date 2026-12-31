@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Windows.Threading;
 
 namespace BowCursor
@@ -18,10 +19,32 @@ namespace BowCursor
         // location changes only on the active decorated window's UI thread.
         WindowEvent windowEvent;
         IntPtr focusHook, locationHook, tracked;
-        bool queued, focusChanged;
+        bool queued, focusChanged, shellChanged;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern int RegisterWindowMessage(string name);
+        int taskbarCreated;
+
+        IntPtr OnShellMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            const int displayChange = 0x7e, powerBroadcast = 0x218, resumeAutomatic = 18;
+            // Coalesce bursts and inspect the new layout on the next
+            // dispatcher tick, never while handling a shell broadcast.
+            if ((taskbarCreated != 0 && message == taskbarCreated) || message == displayChange ||
+                (message == powerBroadcast && wParam == new IntPtr(resumeAutomatic))) shellChanged = true;
+            return IntPtr.Zero;
+        }
 
         void StartWatching()
         {
+            // Even a taskbar-only companion needs a top-level receiver before
+            // Explorer is ready. Periodic discovery also covers missed events.
+            try
+            {
+                taskbarCreated = RegisterWindowMessage("TaskbarCreated");
+                HwndSource.FromHwnd(new WindowInteropHelper(this).EnsureHandle())?.AddHook(OnShellMessage);
+            }
+            catch (Exception ex) when (Transient(ex)) { }
             windowEvent = OnWindowEvent;
             focusHook = SetWinEventHook(ForegroundEvent, ForegroundEvent, IntPtr.Zero,
                 windowEvent, 0, 0, SkipOwnProcess);

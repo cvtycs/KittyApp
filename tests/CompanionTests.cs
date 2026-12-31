@@ -119,7 +119,7 @@ static partial class Checks
 
         // Offscreen render only. No timer, native window tracking or registration.
         var p = Palette.All[0];
-        var pet = new Companion(() => p, () => { }, () => { }, () => Decorations.Explorer);
+        var pet = new Companion(() => (p, Decorations.Explorer, null), () => { }, () => { });
         try
         {
             var canvas = new Canvas { Background = Brushes.White };

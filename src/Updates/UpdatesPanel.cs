@@ -31,13 +31,13 @@ namespace BowCursor
             await CheckRelease(false);
         }
 
-        async Task ConfigureDaily(bool enabled)
+        async Task ConfigureDaily(bool enabled, bool userChoice = false)
         {
             AutoCheck.IsEnabled = false;
             ScheduleStatus.Text = "";
             try
             {
-                await Task.Run(() => DailySchedule.Set(store, enabled));
+                await Task.Run(() => DailySchedule.Set(store, enabled, userChoice));
             }
             catch (Exception e)
             {
@@ -84,7 +84,7 @@ namespace BowCursor
             try
             {
                 store.Enabled = AutoCheck.IsChecked == true;
-                await ConfigureDaily(store.Enabled);
+                await ConfigureDaily(store.Enabled, true);
                 if (store.Enabled) await CheckRelease(false);
             }
             catch (Exception error) { ScheduleStatus.Text = error.Message; }
@@ -120,10 +120,11 @@ namespace BowCursor
             }
         }
 
-        internal UpdateNotice ShowUpdate(Version version)
+        internal UpdateNotice ShowUpdate(Version version, Action<UpdateNotice> prepare = null)
         {
             notice?.Close();
             var popup = new UpdateNotice(version, RestartForUpdate) { Owner = this, Opacity = Opacity };
+            prepare?.Invoke(popup);
             notice = popup;
             popup.Closed += (_, __) => notice = null;
             popup.Show();

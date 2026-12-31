@@ -150,7 +150,15 @@ static partial class Checks
                     "Taskbar-only selection omits other shortcuts");
                 var events = new List<(ShellChange change, string file)>();
                 manager.TestNotification = (change, file) => events.Add((change, file));
+                var unselected = Link("Desktop", "Unrelated change");
+                var unrelated = File.ReadAllBytes(unselected);
+                File.Delete(renamedPin);
+                ExpectFailure(() => manager.Apply(palette, pack, new HashSet<string>(pinLabels)));
+                Check(!manager.CanRestore, "A removed confirmed pin must block the batch");
+                File.WriteAllBytes(renamedPin, originalPin);
                 manager.Apply(palette, pack, new HashSet<string>(pinLabels));
+                Check(unrelated.SequenceEqual(File.ReadAllBytes(unselected)), "An unrelated new shortcut cannot block or join a taskbar selection");
+                File.Delete(unselected);
                 using (var pin = new ShellShortcut(renamedPin))
                     Check(pin.IconLocation.EndsWith("notepad.ico,0") && pin.Arguments == "example.txt",
                         "A renamed pin keeps its target and gets the correct app artwork");

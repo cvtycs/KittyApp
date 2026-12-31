@@ -333,7 +333,11 @@ namespace BowCursor
             return targets;
         }
 
-        HashSet<string> preview, optionalTargets;
+        Target[] preview;
+        HashSet<string> optionalTargets;
+        static IEnumerable<string> SelectionIds(IEnumerable<Target> targets, HashSet<string> include) =>
+            targets.Where(t => !t.RestoreOnly && (include != null ? include.Contains(t.Label) : !t.Frequent))
+                .Select(t => t.Id + "|" + t.Label + "|" + t.Role + "|" + t.Source);
         // Creating a Start shortcut or editing an unpinned folder requires
         // an explicit selection on the confirmation page.
         internal bool NeedsOptIn(string label) => optionalTargets?.Contains(label) == true;
@@ -343,11 +347,11 @@ namespace BowCursor
         {
             var journal = CanRestore ? ReadJournal() : null;
             var targets = Inventory(journal);
-            preview = new HashSet<string>(targets.Where(t => !t.Frequent && !t.RestoreOnly).Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
+            preview = targets.Where(t => !t.RestoreOnly && (groups.HasFlag(t.Category) || (includeTaskbar && t.Taskbar))).ToArray();
             optionalTargets = new HashSet<string>(targets.Where(t => (t.Frequent && journal?.Entries.ContainsKey(t.Id) != true) ||
                 (t.Type == Kind.Extra && !File.Exists(t.Path)))
                 .Select(t => t.Label), StringComparer.Ordinal);
-            return targets.Where(t => !t.RestoreOnly && (groups.HasFlag(t.Category) || (includeTaskbar && t.Taskbar)))
+            return preview
                 .OrderByDescending(t => t.Taskbar).ThenBy(t => t.Label)
                 .Select(t => t.Label).Distinct().ToArray();
         }

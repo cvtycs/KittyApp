@@ -6,8 +6,18 @@ Use a .NET SDK with WPF support and the .NET Framework 4.8 Developer Pack. From 
 
 Run `.\preview.ps1` and open `artifacts\preview\KittyAppPreview.exe` to try UI changes. This build uses its own profile in `%LOCALAPPDATA%\KittyAppPreview`. It disables installation, updates, and changes to Windows. The regular build includes the same appearance controls.
 
+The test runner prefers a secondary display. Set `$env:KITTYAPP_TEST_DISPLAY = '\\.\DISPLAY2'` in the test shell to require a specific secondary monitor. Run `.\tests\bin\Release\net48\Tests.exe --display` to verify its position using a hidden window. Use `--headless` for local checks that do not show windows. The full release build always includes the UI and sign-in scenarios.
+
 ## Release versions
 
 The project version in `src/KittyApp.csproj` sets the release line. A push to `main` starts the GitHub release workflow. The first release on the 0.6 line displays **0.6**. Each subsequent push increments the last published patch.
 
-To check the version calculation locally, run `.\.github\next-release.ps1 -LatestTag v0.5.8`. The result should be version `0.6` and tag `v0.6.0`. Keep the three-part tag in the GitHub download URL and `update.json`. Earlier clients require it to find and verify the EXE.
+To check the version calculation locally, run `.\.github\next-release.ps1 -LatestTag v0.6.1`. The 0.6.2 project produces version `0.6.2` and tag `v0.6.2`. Keep the three-part tag in the GitHub download URL and `update.json`. Earlier clients require it to find and verify the EXE.
+
+## Sign-in regression checks
+
+After building, run `.\tests\bin\Release\net48\Tests.exe --login` to repeat the interrupted-apply and companion tests. The full build also exercises the taskbar window geometry and recovery controls. Tests use disposable profiles. They do not install the application, elevate, restart Explorer, or reboot the computer.
+
+For a release check on a disposable Windows account, apply a theme with Taskbar and Standard folders selected. Sign out after confirming the folder change. Check for lace before opening the hub, then open Settings → Taskbar and confirm the status. Restart Explorer and check that each visible taskbar recovers. Turn off the companion, sign out again, and confirm the decorations stay off.
+
+Keep published collection and palette IDs stable. The sign-in entry, cursor paths, icon journal and saved choices all refer to these IDs. Only the user's Windows startup entry authorizes a companion launch. Old theme files and native icons alone cannot opt a user in.

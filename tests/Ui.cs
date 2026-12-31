@@ -21,7 +21,7 @@ static partial class Checks
             new Action(() => frame.Continue = false));
         Dispatcher.PushFrame(frame);
     }
-    static void WaitForWork(MainWindow w)
+    static void WaitForWork(MainWindow w, bool expectDialog = false)
     {
         var end = DateTime.UtcNow.AddSeconds(60);
         do
@@ -31,15 +31,12 @@ static partial class Checks
         }
         while (!w.Frame.IsEnabled && DateTime.UtcNow < end);
         Check(w.Frame.IsEnabled, "GUI timeout");
-        Check(!w.InfoPanel.IsVisible, w.InfoText.Text);
+        Check(w.InfoPanel.IsVisible == expectDialog, w.InfoText.Text);
     }
 
     static MainWindow ShowForTest(MainWindow window)
     {
-        window.ShowActivated = window.ShowInTaskbar = false;
-        window.Opacity = 0;
-        window.WindowStartupLocation = WindowStartupLocation.Manual;
-        window.Left = window.Top = 0;
+        PrepareTestWindow(window);
         window.Show();
         window.Width = 1000; window.Height = 728;
         ProcessUi();
@@ -80,8 +77,7 @@ static partial class Checks
             }
             finally { finish.Set(); }
             WaitForWork(hub);
-            var notice = hub.ShowUpdate(next);
-            notice.Opacity = 0;
+            var notice = hub.ShowUpdate(next, PrepareTestWindow);
             bool hubClosed = false, noticeClosed = false;
             hub.Closed += (_, __) => hubClosed = true;
             notice.Closed += (_, __) => noticeClosed = true;
@@ -117,6 +113,8 @@ static partial class Checks
         // daily check in OnStartup and must never be bootstrapped by tests.
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         AppLanguage.Set(LanguageChoice.Windows);
+        TaskbarRecoveryTests();
+        FolderRefusalUi();
         string suffix = Guid.NewGuid().ToString("N");
         string path = @"Software\BowCursor-Test-" + suffix;
         string folder = Path.GetFullPath("artifacts/test-" + suffix);
@@ -161,6 +159,7 @@ static partial class Checks
                     Press((Button)links.Children[index]);
                 }
                 Check(w.Hub.IsVisible && !w.RestoreButton.IsEnabled && w.Logo.Source == Brand.Logo, "Initial catalog");
+                TaskbarSettingsUi(w, pet, test, original);
                 Render("KittyApp");
                 w.Width = 1480; w.Height = 894;
                 Render("WideCatalog");
@@ -345,13 +344,15 @@ static partial class Checks
                     w.CheckNow.IsVisible, "The release hub has the real update panel and public version");
                 Render("Updates");
                 Press(w.DialogClose);
-                var notice = new UpdateNotice(UpdateStore.Current) { Opacity = 0 };
+                var notice = new UpdateNotice(UpdateStore.Current);
+                PrepareTestWindow(notice);
                 notice.Show(); ProcessUi();
                 Png((Border)notice.Content, "artifacts/Notice.png", 394, 132);
                 notice.Close();
                 foreach (bool remove in new[] { false, true })
                 {
-                    var installer = new InstallationDialog(remove, true) { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+                    var installer = new InstallationDialog(remove, true);
+                    PrepareTestWindow(installer);
                     installer.Show(); ProcessUi();
                     Check(installer.Icon == Brand.Logo, "Installer branding");
                     var client = (Border)installer.Content;

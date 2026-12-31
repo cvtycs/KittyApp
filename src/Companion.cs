@@ -10,15 +10,15 @@ namespace BowCursor
 {
     internal sealed partial class Companion
     {
-        readonly Func<Palette> preference, iconPreference;
-        readonly Func<Decorations> sections;
+        readonly Func<(Palette Color, Decorations Options, Palette Icons)> preference;
         readonly Action openHub, disable;
         readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly FrameMotion motion = new FrameMotion();
         FrameGuard guard;
         readonly Window[] edges = { new Window(), new Window(), new Window(), new Window() };
-        readonly TaskbarTrim bar = new TaskbarTrim();
+        readonly TaskbarTrim bar;
+        readonly CompanionSession session;
         readonly ShellTiles tiles = new ShellTiles();
         readonly IntPtr[] frameHandles = new IntPtr[5];
         readonly Rect[] targets = new Rect[5], placed = new Rect[5];
@@ -29,11 +29,12 @@ namespace BowCursor
         int corner;
         long nextPreferences, dismissMenu, retryAfter, retryFrame, retryBar, retryTiles;
 
-        internal Companion(Func<Palette> readPreference, Action openHub, Action disable, Func<Decorations> readDecorations, Func<Palette> readIcons = null)
+        internal Companion(Func<(Palette Color, Decorations Options, Palette Icons)> readPreference, Action openHub,
+            Action disable, CompanionSession session = null, TaskbarTrim taskbar = null)
         {
+            this.session = session;
+            bar = taskbar ?? new TaskbarTrim();
             preference = readPreference;
-            iconPreference = readIcons;
-            sections = readDecorations;
             this.openHub = openHub;
             this.disable = disable;
             Configure(this, false);
@@ -76,8 +77,10 @@ namespace BowCursor
             if (!closed) Refresh();
         }
 
-        static bool Transient(Exception ex) => ex is System.ComponentModel.Win32Exception ||
-            ex is System.Runtime.InteropServices.COMException || ex is IOException;
+        internal static bool Transient(Exception ex) => ex is System.Runtime.InteropServices.ExternalException ||
+            ex is IOException || ex is InvalidOperationException || ex is ArgumentException ||
+            ex is UnauthorizedAccessException || ex is System.Security.SecurityException ||
+            ex is TimeoutException || ex is System.Windows.Automation.ElementNotAvailableException;
 
         void Refresh(bool positionOnly = false)
         {
@@ -90,7 +93,7 @@ namespace BowCursor
                 if (closed) return;
                 HideOverlays();
                 tiles.Reset();
-                bar.Update(null);
+                session?.Publish(TrimState.Retrying);
                 TrackWindow(IntPtr.Zero);
                 guard = default;
                 active = IntPtr.Zero;
@@ -213,12 +216,22 @@ namespace BowCursor
         {
             long now = clock.ElapsedMilliseconds;
             bool contrast = SystemParameters.HighContrast;
+            bool manual = !positionOnly && session?.RefreshRequested == true;
+            if (!positionOnly && (shellChanged || manual))
+            {
+                shellChanged = false;
+                nextPreferences = retryBar = retryTiles = 0;
+                if (manual) bar.Reset();
+                else bar.ShellChanged();
+                tiles.Reset();
+            }
             if (now >= nextPreferences)
             {
                 nextPreferences = now + 1000;
-                var p = preference();
-                selection = sections();
-                iconColor = (selection & Decorations.Icons) == 0 ? null : iconPreference?.Invoke() ?? p;
+                var state = preference();
+                var p = state.Color;
+                selection = state.Options;
+                iconColor = (selection & Decorations.Icons) == 0 ? null : state.Icons ?? p;
                 if (p == null || selection == Decorations.None) { Close(); return; }
                 if (p != current)
                 {
@@ -227,6 +240,25 @@ namespace BowCursor
                 }
             }
             const Decorations barOptions = Decorations.Taskbar | Decorations.TaskIcons;
+            // Handle the taskbar before looking up the foreground app.
+            // An inaccessible Explorer, Store or Start window must not
+            // prevent the taskbar from coming up after sign-in.
+            if (!positionOnly && now >= retryBar)
+            {
+                bool icons = (selection & Decorations.TaskIcons) != 0;
+                bool lace = (selection & Decorations.Taskbar) != 0;
+                try
+                {
+                    bar.Tick(contrast || !(icons || lace) ? null : current, icons, lace, iconColor);
+                    session?.Publish(contrast ? TrimState.HighContrast : bar.State);
+                }
+                catch (Exception ex) when (Transient(ex))
+                {
+                    bar.Reset();
+                    session?.Publish(TrimState.Retrying);
+                    retryBar = now + 500;
+                }
+            }
             bool enabled = !contrast && (selection & ~barOptions) != 0;
             var front = enabled ? GetForegroundWindow() : IntPtr.Zero;
             if (guard.Resolve(front, app, front == IntPtr.Zero && enabled && IsVisible, now))
@@ -253,13 +285,6 @@ namespace BowCursor
 
             // A disappearing tray or a stale Start control must not reset
             // the other surfaces or the active Explorer frame.
-            if (!positionOnly && now >= retryBar)
-            {
-                bool icons = (selection & Decorations.TaskIcons) != 0;
-                bool lace = (selection & Decorations.Taskbar) != 0;
-                try { bar.Tick(contrast || !(icons || lace) ? null : icons ? iconColor : current, icons, lace); }
-                catch (Exception ex) when (Transient(ex)) { retryBar = now + 120; }
-            }
             if (!start || contrast || iconColor == null) tiles.Reset();
             else if (now >= retryTiles)
             {

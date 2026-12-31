@@ -21,6 +21,22 @@ static partial class Checks
         {
             using (var testHive = Registry.CurrentUser.CreateSubKey(registry))
             {
+                var legacyProfile = Directory.CreateDirectory(Path.Combine(folder, "BowCursor")).FullName;
+                var currentProfile = Path.Combine(folder, "KittyApp");
+                Check(SchemeManager.ProfileFolder(folder, testHive) == legacyProfile, "Legacy profile");
+                Directory.CreateDirectory(currentProfile);
+                using (var key = testHive.CreateSubKey(Installation.Key))
+                {
+                    key.SetValue("InstallLocation", Path.Combine(legacyProfile, "App"));
+                    Check(SchemeManager.ProfileFolder(folder, testHive) == legacyProfile, "An empty second folder must not break sign-in");
+                    key.SetValue("InstallLocation", Path.Combine(currentProfile, "App"));
+                    Check(SchemeManager.ProfileFolder(folder, testHive) == currentProfile, "Current installation stays current");
+                    key.SetValue("InstallLocation", Path.Combine(folder, "Other"));
+                    Check(SchemeManager.ProfileFolder(folder, testHive) == currentProfile, "Never redirect to a foreign installation");
+                }
+                testHive.DeleteSubKey(Installation.Key);
+                Directory.Delete(legacyProfile);
+                Directory.Delete(currentProfile);
                 var app = new Installation(store, testHive, desktop, programs);
                 Check(!app.IsRegistered(out _), "No consent on a fresh install");
                 using (app.Enter(false))

@@ -114,6 +114,10 @@ namespace BowCursor
                     if (store.Installed() != UpdateStore.Current) throw new IOException(Busy);
                     app.Register(!registered);
                 }
+                else if (!daily && !Same(UpdateStore.Executable, app.FileName) && store.Installed() == null)
+                {
+                    if (!store.RecoverRecord() && store.Installed() == null) throw new IOException(Strings.ReopenInstaller);
+                }
                 // Never remove the old task's executable before moving its target.
                 try
                 {
@@ -158,6 +162,7 @@ namespace BowCursor
                 key.SetValue("NoModify", 1);
                 key.SetValue("NoRepair", 1);
                 key.SetValue("UninstallString", Command);
+                key.Flush();
             }
         }
 

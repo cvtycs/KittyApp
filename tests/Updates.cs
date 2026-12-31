@@ -45,6 +45,13 @@ static partial class Checks
             Check(Releases.Check(store, false).GetAwaiter().GetResult() == null && store.Due, "Manual-only update attempted");
             store.Enabled = true;
             var v = UpdateStore.Current;
+            Check(DailySchedule.OwnsAction(store, store.AppPath(v), DailySchedule.Argument, false) &&
+                DailySchedule.OwnsAction(store, Path.Combine(path, "1.0.4", "BowCursor.exe"), DailySchedule.Argument, true) &&
+                !DailySchedule.OwnsAction(store, store.AppPath(v), "--companion", false) &&
+                !DailySchedule.OwnsAction(store, Path.Combine(path, "0.6.1", "Other.exe"), DailySchedule.Argument, false) &&
+                !DailySchedule.OwnsAction(store, Path.Combine(path, "0.6.1", "..", "KittyApp.exe"), DailySchedule.Argument, false) &&
+                !DailySchedule.OwnsAction(store, store.AppPath(v), DailySchedule.Argument, true),
+                "Only update or delete a known scheduled updater action");
             var binary = File.ReadAllBytes(UpdateStore.Executable);
             var json = "{\"tag\":\"v" + v + "\",\"repository\":\"cvtycs/KittyApp\"," +
                 "\"name\":\"KittyApp.exe\",\"size\":" + binary.Length +
@@ -69,6 +76,12 @@ static partial class Checks
                 Releases.ValidDestination(new Uri("https://release-assets.githubusercontent.com/someasset")), "Redirect restrictions");
             store.Install(v, asset, binary);
             Check(new UpdateStore(path).Installed() == v, "Stored release not usable on restart");
+            string marker = Path.Combine(path, "installed.txt");
+            File.Delete(marker);
+            using (store.TryLock()) Check(!store.RecoverRecord() && !File.Exists(marker), "Do not race an update");
+            Check(store.RecoverRecord() && store.Installed() == v, "Matching external copy recovers a missing install record");
+            File.WriteAllText(marker, "interrupted");
+            Check(store.RecoverRecord() && store.Installed() == v, "Restore a truncated version marker");
             SameVersionUpdate(store, asset, binary);
             Check(HubInstance.HubTitle("KittyApp — Темы · Hello Kitty") &&
                 !HubInstance.HubTitle("KittyApp") && !HubInstance.HubTitle("Обновление KittyApp") &&
@@ -87,7 +100,7 @@ static partial class Checks
             File.WriteAllBytes(store.AppPath(v), broken);
             Check(HubInstance.HubVersion(store, download) == null,
                 "An external copy with a different digest cannot be asked to close");
-            Check(store.Installed() == null, "Tampered file accepted");
+            Check(store.Installed() == null && !store.RecoverRecord(), "Never adopt a modified file during recovery");
             store.MarkChecked();
             Check(!new UpdateStore(path).Due && Releases.Check(store, false).GetAwaiter().GetResult() == null, "Duplicate daily check");
             Console.WriteLine("OK    Updates: daily gate, opt-out, version, GitHub origin, SHA-256, corruption and invalid metadata.");

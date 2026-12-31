@@ -20,7 +20,7 @@ try {
     Copy-Item -LiteralPath .\src\bin\Release\net48\KittyApp.exe -Destination .\KittyApp.exe
     New-Item -ItemType Directory -Force .\docs\screenshots | Out-Null
     New-Item -ItemType Directory -Force .\docs\screenshots\en | Out-Null
-    foreach ($screen in @('catalog', 'settings', 'cleanup', 'appearance', 'background', 'effects', 'colors', 'icons', 'customize', 'surfaces', 'companion')) {
+    foreach ($screen in @('catalog', 'settings', 'taskbar', 'cleanup', 'appearance', 'background', 'effects', 'colors', 'icons', 'customize', 'surfaces', 'companion')) {
         Copy-Item -LiteralPath ".\artifacts\English-$screen.png" -Destination ".\docs\screenshots\en\$screen.png"
     }
     Copy-Item -LiteralPath .\artifacts\KittyApp.png -Destination .\docs\screenshots\catalog.png
@@ -29,6 +29,7 @@ try {
     Copy-Item -LiteralPath .\artifacts\Effects.png -Destination .\docs\screenshots\effects.png
     Copy-Item -LiteralPath .\artifacts\Lilac.png -Destination .\docs\screenshots\colors.png
     Copy-Item -LiteralPath .\artifacts\Settings.png -Destination .\docs\screenshots\settings.png
+    Copy-Item -LiteralPath .\artifacts\Taskbar.png -Destination .\docs\screenshots\taskbar.png
     Copy-Item -LiteralPath .\artifacts\Cleanup.png -Destination .\docs\screenshots\cleanup.png
     Copy-Item -LiteralPath .\artifacts\Surfaces.png -Destination .\docs\screenshots\surfaces.png
     Copy-Item -LiteralPath .\artifacts\IconArt.png -Destination .\docs\previews\icons.png
