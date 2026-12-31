@@ -52,7 +52,7 @@ static partial class Checks
                 var desktop = File.ReadAllBytes(ini);
                 var inventory = manager.DescribeTargets();
                 Check(inventory.Any(t => t.Contains("Документы")), "Folder inventory");
-                Check(inventory.Any(manager.IsNewCopy) && inventory.Where(manager.IsNewCopy).All(t => t.StartsWith("Пуск / KittyApp")),
+                Check(inventory.Any(manager.NeedsOptIn) && inventory.Where(manager.NeedsOptIn).All(t => t.StartsWith("Пуск / KittyApp")),
                     "Creating Start menu copies requires an explicit selection");
                 var palette = Palette.All.First();
                 var icon = IconArt.FileBytes("pc", palette);
@@ -137,6 +137,18 @@ static partial class Checks
                 Check(!manager.UsesOurFiles() && !File.Exists(ico) && File.ReadAllBytes(links[0]).SequenceEqual(originals[0]),
                     "Restore the original shortcut after moving it back");
                 PinnedFolderIcons(test, folder, simulation, palette, pack);
+                KnownFolderIcons(test, folder, simulation, palette, pack);
+                var renamedPin = Link("Taskbar", "My custom pin");
+                var originalPin = File.ReadAllBytes(renamedPin);
+                var pinLabels = manager.DescribeTargets(0, includeTaskbar: true);
+                Check(pinLabels.Length == 2 && pinLabels.All(label => label.StartsWith("Панель задач · ")),
+                    "Taskbar-only selection omits other shortcuts");
+                manager.Apply(palette, pack, new HashSet<string>(pinLabels));
+                using (var pin = new ShellShortcut(renamedPin))
+                    Check(pin.IconLocation.EndsWith("notepad.ico,0") && pin.Arguments == "example.txt",
+                        "A renamed pin keeps its target and gets the correct app artwork");
+                manager.Restore();
+                Check(originalPin.SequenceEqual(File.ReadAllBytes(renamedPin)), "Renamed pin restored byte for byte");
                 Console.WriteLine("OK    Icons: isolated registry, shortcuts, folder, recolor, corruption, exact restore.");
             }
         }
@@ -163,9 +175,11 @@ static partial class Checks
         var flags = File.GetAttributes(plain);
         var iniFlags = File.GetAttributes(config);
         var pins = new[] { plain, custom, plain, Create("Documents"), Create(@"AppData\Private"), folder, @"\\remote\share" };
-        var manager = new IconManager(test, folder, pinned: pins);
-        var selected = new HashSet<string>(manager.DescribeTargets(IconManager.Group.Folders)
-            .Where(s => s.StartsWith("Быстрый доступ")));
+        var manager = new IconManager(test, folder, pinned: pins, frequent: new[] { plain, other, folder, pins[4], pins[6] });
+        var labels = manager.DescribeTargets(IconManager.Group.Folders);
+        var optional = labels.Single(s => s.StartsWith("Частые папки"));
+        Check(manager.NeedsOptIn(optional) && optional.EndsWith(other), "Frequent folders are opt-in and deduplicated against pins");
+        var selected = new HashSet<string>(labels.Where(s => s.StartsWith("Быстрый доступ")));
         Check(selected.Count == 2 && manager.Apply(palette, pack, selected) == 2, "Only eligible, pinned personal folders");
         Check(!File.Exists(Path.Combine(other, "desktop.ini")) && File.GetAttributes(plain).HasFlag(FileAttributes.ReadOnly)
             && File.GetAttributes(added).HasFlag(FileAttributes.Hidden | FileAttributes.System)
@@ -177,14 +191,59 @@ static partial class Checks
         reopened.Restore();
         Check(!File.Exists(added) && File.GetAttributes(plain) == flags && File.GetAttributes(config) == iniFlags &&
             File.ReadAllBytes(config).SequenceEqual(bytes), "Restore unpinned folders and exact file flags");
-        manager.Apply(palette, pack, selected);
+        selected.Add(optional);
+        Check(manager.Apply(palette, pack, selected) == 3 && File.Exists(Path.Combine(other, "desktop.ini")),
+            "Apply an explicitly selected recent folder");
+        manager.DescribeTargets(IconManager.Group.Folders);
+        Check(!manager.NeedsOptIn(optional), "A recent folder selected earlier can be recolored with its group");
         File.AppendAllText(added, "InfoTip=Сохранить\r\n", Encoding.Unicode);
         File.Delete(config);
         File.WriteAllText(config, "[.ShellClassInfo]\r\nIconResource=user.ico,0\r\n", Encoding.Unicode);
         var replacement = File.ReadAllBytes(config);
         new IconManager(test, folder).Restore();
+        Check(!File.Exists(Path.Combine(other, "desktop.ini")) && File.GetAttributes(other) == flags,
+            "Restore even after a folder drops out of recent items");
         Check(File.ReadAllBytes(config).SequenceEqual(replacement), "Leave a manually replaced unpinned desktop.ini intact");
         Check(File.ReadAllText(added).Contains("InfoTip=Сохранить") && !File.ReadAllText(added).Contains("IconResource=") &&
             !File.ReadAllText(added).Contains("folder.ico"), "Restore preserves unrelated desktop.ini edits");
+    }
+
+    static void KnownFolderIcons(RegistryKey test, string folder, string simulation, Palette palette, Dictionary<string, byte[]> pack)
+    {
+        const string prefix = @"Software\Microsoft\Windows\CurrentVersion\Explorer\CLSID\";
+        var folders = new Dictionary<string, string>
+        {
+            ["Desktop"] = "B4BFCC3A-DB2C-424C-B029-7FE99A87C641",
+            ["Downloads"] = "374DE290-123F-4565-9164-39C4925E467B",
+            ["Documents"] = "A8CDFF1C-4878-43BE-B5FD-F8091C1C60D0",
+            ["Pictures"] = "3ADD1653-EB32-4CB0-BBD7-DFA0ABB5ACCA",
+            ["Music"] = "1CF1260C-4DD0-4EBB-811F-33C572699FDE",
+            ["Videos"] = "A0953C92-50DC-43BF-BE83-3742FED03C9C"
+        };
+        string Key(string name) => prefix + "{" + folders[name] + @"}\DefaultIcon";
+        foreach (var name in folders.Keys) Directory.CreateDirectory(Path.Combine(simulation, name));
+        using (var key = test.CreateSubKey(Key("Downloads")))
+            key.SetValue("", @"%WINDIR%\previous.ico,0", RegistryValueKind.ExpandString);
+        var manager = new IconManager(test, folder);
+        var selection = new HashSet<string>(manager.DescribeTargets(IconManager.Group.Folders));
+        Check(selection.Count == 6 && manager.Apply(palette, pack, selection) == 6, "One choice per physical and virtual folder pair");
+        foreach (var name in folders.Keys)
+        {
+            string icon = Path.Combine(folder, "Icons", palette.Key, name.ToLowerInvariant() + ".ico") + ",0";
+            using (var key = test.OpenSubKey(Key(name)))
+                Check((string)key?.GetValue("") == icon, "Home namespace icon for " + name);
+            Check(File.ReadAllLines(Path.Combine(simulation, name, "desktop.ini")).Contains("IconResource=" + icon),
+                "Matching filesystem icon for " + name);
+        }
+        manager = new IconManager(test, folder);
+        Check(manager.AppliedGroups == IconManager.Group.Folders, "Home icons stay in the folder group after reopening");
+        using (var key = test.OpenSubKey(Key("Videos"), true)) key.SetValue("", "external.ico,0");
+        manager.Restore();
+        using (var key = test.OpenSubKey(Key("Downloads")))
+            Check(key.GetValueKind("") == RegistryValueKind.ExpandString &&
+                (string)key.GetValue("", null, RegistryValueOptions.DoNotExpandEnvironmentNames) == @"%WINDIR%\previous.ico,0",
+                "Restore the original Home icon and type");
+        using (var key = test.OpenSubKey(Key("Videos"))) Check((string)key.GetValue("") == "external.ico,0", "Preserve later Home edits");
+        using (var key = test.OpenSubKey(Key("Music"))) Check(key == null, "Remove only generated Home keys");
     }
 }

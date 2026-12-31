@@ -12,8 +12,7 @@ namespace BowCursor
 {
     [Flags]
     internal enum Decorations { None = 0, Explorer = 1, Settings = 2, Store = 4, Taskbar = 8,
-        StartIcons = 16, TaskIcons = 32, HomeIcons = 64,
-        Icons = StartIcons | TaskIcons | HomeIcons }
+        StartIcons = 16, TaskIcons = 32, Icons = StartIcons | TaskIcons }
 
     // The opt-in and its palette are one visible Startup Apps entry. No extra
     // scheduled task or background service is needed for the desktop companion.
@@ -49,6 +48,10 @@ namespace BowCursor
             });
 
         const Decorations All = Decorations.Explorer | Decorations.Settings | Decorations.Store | Decorations.Taskbar | Decorations.Icons;
+        // 0.5.2 drew duplicate icons over Explorer (64) and plates on every
+        // taskbar button (32). Neither choice opts into the new taskbar style.
+        internal const int LegacyHome = 64;
+        static readonly Version LegacyVersion = new Version(0, 5, 2);
         static bool Valid(Decorations options) => options != Decorations.None && (options & ~All) == 0;
         static string Args(Palette p, Decorations options, Palette icons) =>
             Argument + " " + p.Key + " " + ((int)options).ToString(CultureInfo.InvariantCulture) +
@@ -72,15 +75,19 @@ namespace BowCursor
             string command = "\"" + store.AppPath(version) + separator;
             if (!text.StartsWith(command, StringComparison.OrdinalIgnoreCase)) return null;
             string[] fields = text.Substring(command.Length).Split(' ');
+            bool legacy = version == LegacyVersion;
+            int allowed = (int)All | (legacy ? LegacyHome : 0);
             if (fields.Length < 2 || !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
-                || !Valid((Decorations)bits)) return null;
-            bool extended = ((Decorations)bits & Decorations.Icons) != 0;
+                || bits == 0 || (bits & ~allowed) != 0) return null;
+            bool extended = (bits & ((int)Decorations.Icons | LegacyHome)) != 0;
             if (fields.Length != (extended ? 3 : 2)) return null;
             if (extended)
             {
                 icons = Palette.All.FirstOrDefault(item => item.Key == fields[2]);
                 if (icons == null) return null;
             }
+            if (legacy) bits &= ~(LegacyHome | (int)Decorations.TaskIcons);
+            if ((bits & (int)Decorations.Icons) == 0) icons = null;
             var p = Palette.All.FirstOrDefault(item => item.Key == fields[0]);
             if (p != null) options = (Decorations)bits;
             return p;
@@ -160,6 +167,18 @@ namespace BowCursor
             using (var startup = hive.OpenSubKey(RunKey)) value = Read(startup);
             var p = Parse(value, out var old, out var flags, out var icons);
             if (p == null || old >= UpdateStore.Current) return;
+            // A legacy subscription with only the retired overlays must
+            // stop instead of starting a companion with no work to do.
+            if (flags == Decorations.None)
+            {
+                using (var startup = hive.OpenSubKey(RunKey, true))
+                {
+                    if (startup == null || !Equals(Read(startup), value)) return;
+                    startup.DeleteValue(Name, false);
+                }
+                WaitForExit();
+                return;
+            }
             string path = VerifiedPath();
             string command = "\"" + path + "\" " + Args(p, flags, icons);
             if (command.Length > 260) throw new IOException("Слишком длинный путь для автозагрузки.");
@@ -192,7 +211,12 @@ namespace BowCursor
             if (Active != null)
                 using (var startup = hive.OpenSubKey(RunKey, true))
                     if (Parse(Read(startup), out _, out _) != null) startup.DeleteValue(Name, false);
-            if (wait && EventWaitHandle.TryOpenExisting(instance, out var running))
+            if (wait) WaitForExit();
+        }
+
+        void WaitForExit()
+        {
+            if (EventWaitHandle.TryOpenExisting(instance, out var running))
                 using (running)
                     if (!running.WaitOne(TimeSpan.FromSeconds(5)))
                         throw new IOException("Закройте помощника KittyApp на рабочем столе и повторите попытку.");
@@ -201,7 +225,7 @@ namespace BowCursor
         // Invoked only for the separate companion process, without opening the hub.
         public bool Run()
         {
-            if (UpdateStore.Elevated || Active == null) return false;
+            if (UpdateStore.Elevated || Options == Decorations.None) return false;
             var handle = TryEnter();
             if (handle == null) return false;
             try

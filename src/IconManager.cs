@@ -59,7 +59,8 @@ namespace BowCursor
                         foreach (var id in journal.Entries.Keys)
                         {
                             if (id.StartsWith("Desktop|", StringComparison.Ordinal)) groups |= Group.Desktop;
-                            else if (id.StartsWith("Folder|", StringComparison.Ordinal)) groups |= Group.Folders;
+                            else if (id.StartsWith("Folder|", StringComparison.Ordinal) || id.StartsWith("FolderIcon|", StringComparison.Ordinal))
+                                groups |= Group.Folders;
                             else if (id.StartsWith("Link|", StringComparison.Ordinal) || id.StartsWith("Extra|", StringComparison.Ordinal))
                                 groups |= Group.Shortcuts;
                         }
@@ -113,7 +114,7 @@ namespace BowCursor
 
         Record Read(Target t)
         {
-            if (t.Type == Kind.Desktop)
+            if (t.RegistryIcon)
             {
                 using (var key = root.OpenSubKey(t.Path))
                 {
@@ -138,7 +139,7 @@ namespace BowCursor
 
         void Write(Target t, Record value, bool replace = true)
         {
-            if (t.Type == Kind.Desktop)
+            if (t.RegistryIcon)
             {
                 using (var key = root.CreateSubKey(t.Path))
                 {
@@ -206,7 +207,7 @@ namespace BowCursor
 
         Record Change(Target t, Record current, string icon, Record original = null)
         {
-            if (t.Type == Kind.Desktop)
+            if (t.RegistryIcon)
                 return new Record { Value = icon, Type = (int)RegistryValueKind.String };
             byte[] data = current.Value == null ? null : Convert.FromBase64String(current.Value);
             if (t.Type == Kind.Folder) return EditFolder(data, icon, original);

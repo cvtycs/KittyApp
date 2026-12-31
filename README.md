@@ -24,7 +24,9 @@ Choose from **Strawberry, Cherry, Peach, Mint, Sky, and Lilac**. Match everythin
 
 Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. Her frame steps out of the way while you move or resize a window. When there’s room between your taskbar buttons, Kitty can pop up there too.
 
-On Windows 11, [choose where the companion shows matching icons](docs/screenshots/surfaces.png). Pick Start, the taskbar, Quick access in File Explorer, or all three. Recognized apps get their own artwork. Other taskbar buttons keep their familiar logo with a bow. These decorations appear while the companion is running. Your pins stay in place.
+Prefer a simple taskbar? [Pick your pinned shortcuts and folders](docs/screenshots/surfaces.png) and leave the extra decorations off. Your icons keep their own shapes, with no pink tiles behind them. You can also dress up Desktop, Downloads, Documents, Pictures, Music, and Videos in File Explorer. Look for your other favorite folders in Quick access and select the ones you want.
+
+The companion can add matching artwork to more apps in Start and on the taskbar while it’s running. Both options are off by default. Some Windows buttons and apps keep their own icons. Your pins stay in place.
 
 ## Change your mind anytime
 

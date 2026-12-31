@@ -170,12 +170,12 @@ namespace BowCursor
             }
             bool track = !contrast && app != Decorations.StartIcons && (selection & app) != 0 && hidden != hwnd;
             bool start = app == Decorations.StartIcons && (selection & Decorations.StartIcons) != 0;
-            bool home = app == Decorations.Explorer && (selection & Decorations.HomeIcons) != 0;
-            var interval = TimeSpan.FromMilliseconds(track || start || home ? 32 : 100);
+
+            var interval = TimeSpan.FromMilliseconds(track ? 32 : start ? 60 : 100);
             if (timer.Interval != interval) timer.Interval = interval;
 
             bar.CheckDrag();
-            bool moving = (track || home || (now >= nextBar && (selection & barOptions) != 0)) && Moving();
+            bool moving = (track || (now >= nextBar && (selection & barOptions) != 0)) && Moving();
             if (!moving && now >= nextBar)
             {
                 nextBar = now + 500;
@@ -183,8 +183,8 @@ namespace BowCursor
                 bool lace = (selection & Decorations.Taskbar) != 0;
                 bar.Update(contrast || !(icons || lace) ? null : icons ? iconColor : current, icons, lace);
             }
-            if ((start || home) && !contrast && !moving && iconColor != null)
-                tiles.Update(hwnd, start, iconColor, now);
+            if (start && !contrast && iconColor != null)
+                tiles.Update(hwnd, iconColor, now);
             else tiles.Reset();
             Rect bounds = Rect.Empty, work = Rect.Empty;
             double scale = 1;

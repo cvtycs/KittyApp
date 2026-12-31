@@ -51,6 +51,9 @@ static partial class Checks
                         "Refresh personal and shared Programs directories");
                     Check(events.Count(e => e.change == ShellChange.UpdateDirectory && e.path == ShellRefresh.QuickAccess) == 1,
                         "Refresh Quick Access once per folder operation");
+                    Check(events.Count(e => e.change == ShellChange.UpdateItem &&
+                        e.path == "::{A8CDFF1C-4878-43BE-B5FD-F8091C1C60D0}") == 1,
+                        "Refresh the Documents namespace item separately from desktop.ini");
                 }
 
                 var palette = Palette.All.First();

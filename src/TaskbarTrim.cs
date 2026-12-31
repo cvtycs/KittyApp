@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -34,6 +35,7 @@ namespace BowCursor
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out int processId);
         [StructLayout(LayoutKind.Sequential)] struct CursorPoint { public int X, Y; }
         [DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint point);
         [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
@@ -72,8 +74,25 @@ namespace BowCursor
             if (name.ToString() == "Progman" || name.ToString() == "WorkerW") return Rect.Empty;
             if (DwmGetWindowAttribute(hwnd, 9, out Bounds b, Marshal.SizeOf(typeof(Bounds))) != 0 &&
                 !GetWindowRect(hwnd, out b)) return Rect.Empty;
+            // Start and Search can own a monitor-sized transparent host.
+            // Opening either one must not destroy the whole taskbar layer.
+            var monitor = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
+            if (GetMonitorInfo(MonitorFromWindow(hwnd, 0), ref monitor) && b.Rect.Contains(monitor.Monitor.Rect))
+            {
+                GetWindowThreadProcessId(hwnd, out int id);
+                try
+                {
+                    using (var app = Process.GetProcessById(id))
+                        if (ShellSurface(app.ProcessName)) return Rect.Empty;
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
+                    ex is System.ComponentModel.Win32Exception) { return b.Rect; }
+            }
             return b.Rect;
         }
+
+        internal static bool ShellSurface(string process) => process == "StartMenuExperienceHost" ||
+            process == "SearchHost" || process == "SearchApp" || process == "ShellExperienceHost";
 
         // An auto-hidden bar reserves none (or only a couple pixels) of the
         // monitor's work area, even while the user is hovering over it.
@@ -91,19 +110,86 @@ namespace BowCursor
         {
             public readonly Rect Bounds;
             public readonly bool App;
+            public readonly bool Identified;
             public readonly string Role;
-            public ButtonInfo(Rect bounds, string controlClass, string id = null)
+            public ButtonInfo(Rect bounds, string controlClass, string id = null, ISet<string> native = null)
             {
                 Bounds = bounds;
                 App = controlClass == "Taskbar.TaskListButtonAutomationPeer";
-                Role = App && !string.IsNullOrEmpty(id) ? ShellIconMap.Role(id) : null;
+                Identified = App && !string.IsNullOrEmpty(id);
+                Role = Identified ? ShellIconMap.Role(id) : null;
+                if (Role != null && native?.Contains(Role) == true) Role = null;
             }
         }
 
-        static ButtonInfo[] Buttons(IntPtr taskbar, bool replaceIcons)
+        // These programs can show our .ico directly through their pinned
+        // shortcut. Leave that native icon and all its animations uncovered.
+        internal static string NativeRole(string location, string storage)
+        {
+            if (string.IsNullOrEmpty(location) || !location.EndsWith(".ico,0", StringComparison.OrdinalIgnoreCase))
+                return null;
+            foreach (var palette in Palette.All)
+            {
+                string prefix = Path.Combine(storage, palette.Key) + Path.DirectorySeparatorChar;
+                if (!location.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                string key = location.Substring(prefix.Length, location.Length - prefix.Length - ".ico,0".Length);
+                return IconArt.Roles.FirstOrDefault(role => role.Equals(key, StringComparison.OrdinalIgnoreCase));
+            }
+            return null;
+        }
+
+        sealed class NativePins
+        {
+            readonly HashSet<string> roles = new HashSet<string>();
+            long next;
+
+            // Called by the layer's single background probe, never the UI.
+            public ISet<string> Read()
+            {
+                long now = clock.ElapsedMilliseconds;
+                if (now < next) return roles;
+                next = now + 8000;
+                string root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                if (string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal)) return roles;
+                string directory = Path.Combine(root, @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+                string storage = Path.Combine(SchemeManager.UserFolder, "Icons");
+                var found = new HashSet<string>();
+                bool complete = true;
+                try
+                {
+                    if (Directory.Exists(directory))
+                    {
+                        foreach (var file in Directory.EnumerateFiles(directory, "*.lnk").Take(128))
+                        {
+                            try
+                            {
+                                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
+                                using (var shortcut = new ShellShortcut(file))
+                                {
+                                    string icon = shortcut.IconLocation;
+                                    string role = NativeRole(icon, storage);
+                                    if (role != null && File.Exists(icon.Substring(0, icon.Length - 2))) found.Add(role);
+                                }
+                            }
+                            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is COMException)
+                            { complete = false; } // A single unreadable pin must not stop the rest.
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                { complete = false; }
+                if (complete) roles.Clear();
+                else next = now + 2000;
+                roles.UnionWith(found);
+                return roles;
+            }
+        }
+
+        static ButtonInfo[] Buttons(IntPtr taskbar, bool replaceIcons, NativePins pins)
         {
             try
             {
+                var native = replaceIcons ? pins.Read() : null;
                 var root = AutomationElement.FromHandle(taskbar);
                 var request = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
                 request.Add(AutomationElement.BoundingRectangleProperty);
@@ -118,7 +204,7 @@ namespace BowCursor
                 {
                     return root.FindAll(TreeScope.Descendants, filter).Cast<AutomationElement>()
                         .Select(e => new ButtonInfo(e.Cached.BoundingRectangle, e.Cached.ClassName,
-                            replaceIcons ? e.Cached.AutomationId : null))
+                            replaceIcons ? e.Cached.AutomationId : null, native))
                         .Where(b => !b.Bounds.IsEmpty && b.Bounds.Width > 0 && b.Bounds.Height > 0).ToArray();
                 }
             }
@@ -149,7 +235,7 @@ namespace BowCursor
 
         // Only compact app buttons have a reliable icon center. Labelled or
         // cropped buttons, the tray, Start, Search and the clock stay native.
-        internal static (Rect Plate, string Role)[] Slots(Rect bar, double scale, ButtonInfo[] buttons)
+        internal static (Rect Icon, string Role)[] Slots(Rect bar, double scale, ButtonInfo[] buttons)
         {
             if (bar.Height >= bar.Width || bar.Height < 36 * scale) return Array.Empty<(Rect, string)>();
             var slots = buttons.Where(b => b.App && bar.Contains(b.Bounds) && b.Bounds.Width >= 36 * scale &&
@@ -157,17 +243,27 @@ namespace BowCursor
                 .Select(b =>
                 {
                     var box = b.Bounds;
-                    double side = Math.Min(32, Math.Min(box.Width / scale - 4, box.Height / scale - 10));
-                    double x = (box.Left + box.Width / 2 - bar.Left) / scale;
-                    double y = (box.Top + box.Height / 2 - bar.Top) / scale;
-                    return (Plate: new Rect(x - side / 2, y - side / 2, side, side), b.Role);
+                    // The drawing has its own transparent inset. Its 28-DIP
+                    // canvas covers a 24-DIP circular logo without a backplate.
+                    double side = Math.Round(Math.Min(28 * scale, box.Height - 10 * scale));
+                    double x = Math.Round(box.Left + (box.Width - side) / 2 - bar.Left);
+                    double y = Math.Round(box.Top + (box.Height - side) / 2 - bar.Top);
+                    return (Icon: new Rect(x / scale, y / scale, side / scale, side / scale), b.Role);
                 })
-                .Distinct().OrderBy(slot => slot.Plate.Left).ToArray();
+                .Distinct().OrderBy(slot => slot.Icon.Left).ToArray();
             // The shell can expose both old and new positions during an
             // animation. Wait for the next snapshot instead of mixing icons.
             for (int i = 1; i < slots.Length; i++)
-                if (slots[i - 1].Plate.IntersectsWith(slots[i].Plate)) return Array.Empty<(Rect, string)>();
+                if (slots[i - 1].Icon.IntersectsWith(slots[i].Icon)) return Array.Empty<(Rect, string)>();
             return slots;
+        }
+
+        internal static bool Ready(ButtonInfo[] buttons, (Rect Icon, string Role)[] next, bool icons)
+        {
+            if (buttons.Length == 0) return false;
+            // Start, minimize and taskbar animations can produce a partial
+            // tree, duplicate positions or a row with every shell ID missing.
+            return !icons || (next.Length > 0 && buttons.Any(b => b.Identified));
         }
 
         public static DrawingImage Preview(Palette p, double width = 660, double height = 48, double freeWidth = 0,
@@ -181,37 +277,20 @@ namespace BowCursor
             int count = Math.Min(roles.Length, (int)((width - start) / 44));
             start = Math.Max(start, (width - count * 44) / 2 + 6);
             var sample = roles.Take(count).Select((role, i) =>
-                (new Rect(start + i * 44, height / 2 - 16, 32, 32), role)).ToArray();
+                (new Rect(start + 2 + i * 44, height / 2 - 14, 28, 28), role)).ToArray();
             return Draw(p, width, height, space, slots: sample, replaceIcons: true, lace: lace);
         }
 
         internal static DrawingImage Draw(Palette p, double width, double height, Rect space, bool top = false,
-            (Rect Plate, string Role)[] slots = null, bool replaceIcons = false, bool lace = true)
+            (Rect Icon, string Role)[] slots = null, bool replaceIcons = false, bool lace = true)
         {
             return Ink.Picture(p, width, height, ink =>
             {
                 if (lace) DrawLace(ink, width, height, space, top);
-                if (slots == null || !(replaceIcons || lace)) return;
-                var rim = new Pen(p.Main, 1.15);
-                var white = new Pen(Ink.White, 2.6);
-                var fill = Ink.Fade(p.Mist, p.Tint, 70);
+                if (slots == null || !replaceIcons) return;
                 foreach (var slot in slots)
-                {
-                    var plate = slot.Plate;
-                    if (replaceIcons)
-                    {
-                        double radius = plate.Width * .24;
-                        ink.Dc.DrawRoundedRectangle(null, white, plate, radius, radius);
-                        ink.Dc.DrawRoundedRectangle(slot.Role == null ? null : fill, rim, plate, radius, radius);
-                        if (slot.Role != null)
-                        {
-                            ink.Dc.DrawImage(ShellIconMap.Preview(slot.Role, p, (int)plate.Width), plate);
-                            continue;
-                        }
-                    }
-                    // Unknown app: preserve the entire center for its actual logo.
-                    ink.Bow(plate.Left + 5, plate.Top + 3, 13, -20, true, 6);
-                }
+                    if (slot.Role != null)
+                        ink.Dc.DrawImage(ShellIconMap.Preview(slot.Role, p, (int)Math.Round(slot.Icon.Width)), slot.Icon);
             });
         }
 
@@ -277,8 +356,9 @@ namespace BowCursor
         {
             public readonly Window Window = new Window();
             readonly Image image = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill };
+            readonly NativePins pins = new NativePins();
             Task<ButtonInfo[]> probe;
-            (Rect Plate, string Role)[] slots = Array.Empty<(Rect, string)>();
+            (Rect Icon, string Role)[] slots = Array.Empty<(Rect, string)>();
             long nextProbe, freshUntil, earliestProbe, probeExpires;
             IntPtr lastForeground, handle;
             Rect probedBar;
@@ -297,12 +377,17 @@ namespace BowCursor
 
             public bool ProbeReady => probe != null && probe.IsCompleted;
 
+            public void MaintainOrder(IntPtr tray)
+            {
+                if (Window.IsVisible) KeepVisible(handle, tray);
+            }
+
             public bool OverApp(Point pointer)
             {
                 if (!position.Contains(pointer)) return false;
                 var local = new Point((pointer.X - position.Left) / dpi, (pointer.Y - position.Top) / dpi);
                 foreach (var slot in slots)
-                    if (Rect.Inflate(slot.Plate, 6, 8).Contains(local)) return true;
+                    if (Rect.Inflate(slot.Icon, 6, 8).Contains(local)) return true;
                 return false;
             }
 
@@ -329,9 +414,16 @@ namespace BowCursor
                     if (bar == probedBar && !probe.IsFaulted && now <= probeExpires)
                     {
                         var buttons = probe.Result;
-                        available = Gap(bar, scale, buttons.Select(b => b.Bounds).ToArray());
-                        marks = Slots(bar, scale, buttons);
-                        freshUntil = probeExpires;
+                        var next = Slots(bar, scale, buttons);
+                        if (Ready(buttons, next, replaceIcons))
+                        {
+                            available = Gap(bar, scale, buttons.Select(b => b.Bounds).ToArray());
+                            marks = next;
+                            // Allow transient UIA failures. Never reuse stale
+                            // coordinates after a monitor or mode change.
+                            freshUntil = now + 10000;
+                        }
+                        else nextProbe = Math.Min(nextProbe, now + 500);
                     }
                     probe = null;
                 }
@@ -342,7 +434,7 @@ namespace BowCursor
                 {
                     lastForeground = foreground;
                     probedBar = bar;
-                    probe = Task.Run(() => Buttons(tray, replaceIcons));
+                    probe = Task.Run(() => Buttons(tray, replaceIcons, pins));
                     probeExpires = now + (replaceIcons ? 3000 : 7000);
                     earliestProbe = now + (replaceIcons ? 500 : 1500);
                     nextProbe = now + (replaceIcons ? 1500 : 5000);
@@ -363,7 +455,7 @@ namespace BowCursor
                     space = available;
                     color = palette;
                 }
-                if (!lace && slots.Length == 0)
+                if (!lace && !slots.Any(s => s.Role != null))
                 {
                     if (Window.IsVisible) Window.Hide();
                     return;
@@ -380,13 +472,15 @@ namespace BowCursor
         internal sealed class DragState
         {
             Point? origin;
+            long pressedAt;
             public bool Pressed => origin.HasValue;
             public bool Moving { get; private set; }
-            public void Sample(Point pointer, bool down)
+            public void Sample(Point pointer, bool down, long now)
             {
                 if (!down) { origin = null; Moving = false; return; }
-                if (!Pressed) origin = pointer;
-                if ((pointer - origin.Value).LengthSquared >= 16) Moving = true;
+                if (!Pressed) { origin = pointer; pressedAt = now; }
+                // A normal click with a small pointer wobble is not a reorder.
+                if (now - pressedAt >= 100 && (pointer - origin.Value).LengthSquared >= 16 * 16) Moving = true;
             }
         }
 
@@ -399,6 +493,7 @@ namespace BowCursor
         public void CheckDrag()
         {
             if (closed || !replace || layers.Count == 0) return;
+            foreach (var pair in layers) pair.Value.MaintainOrder(pair.Key);
             bool wasMoving = drag.Moving;
             if (GetCursorPos(out var point))
             {
@@ -413,10 +508,10 @@ namespace BowCursor
                 {
                     const int swapButtons = 23, leftButton = 1, rightButton = 2;
                     int primary = GetSystemMetrics(swapButtons) == 0 ? leftButton : rightButton;
-                    drag.Sample(pointer, GetAsyncKeyState(primary) < 0);
+                    drag.Sample(pointer, GetAsyncKeyState(primary) < 0, clock.ElapsedMilliseconds);
                 }
             }
-            else drag.Sample(default, false);
+            else drag.Sample(default, false, 0);
             if (drag.Moving)
             {
                 if (!wasMoving)
@@ -439,7 +534,7 @@ namespace BowCursor
             current = color;
             replace = replaceIcons && color != null;
             decorated = lace;
-            if (!replace) drag.Sample(default, false);
+            if (!replace) drag.Sample(default, false, 0);
             if (replace && (drag.Moving || clock.ElapsedMilliseconds < resume)) return;
             resume = 0;
             if (color == null && layers.Count == 0) return;

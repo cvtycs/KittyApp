@@ -53,6 +53,15 @@ static partial class Checks
                 var manager = new SchemeManager(test, folder, () => { });
                 var store = new UpdateStore(Path.Combine(folder, "App"));
                 store.MarkCurrent();
+                var testWindows = Path.Combine(folder, "TestWindows");
+                foreach (var name in new[] { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Taskbar" })
+                    Directory.CreateDirectory(Path.Combine(testWindows, name));
+                foreach (var name in new[] { "File Explorer", "Google Chrome", "Visual Studio Code" })
+                    using (var pin = new ShellShortcut(Path.Combine(testWindows, "Taskbar", name + ".lnk")))
+                    {
+                        pin.TargetPath = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+                        pin.Save();
+                    }
                 var pet = new CompanionStartup(test, store, (_, __) => { });
                 string pref = Path.Combine(folder, "view.txt");
                 string selection = Path.Combine(folder, "theme-selection.txt");
@@ -91,11 +100,11 @@ static partial class Checks
                 Press(w.DialogClose);
                 Press(w.ApplyButton); WaitForWork(w);
                 Check(w.ConfirmPanel.IsVisible && w.Locations.Children.Count > 0 && w.StartTiles.IsVisible &&
-                    w.BarTiles.IsVisible && w.HomeTiles.IsVisible, "Review native changes and visual choices");
-                w.HomeTiles.IsChecked = false;
+                    w.BarTiles.IsVisible && w.StartTiles.IsChecked == false && w.BarTiles.IsChecked == false &&
+                    !w.CompanionNote.IsVisible, "Native icons by default, no extra layers or startup");
                 ((CheckBox)w.Locations.Children[0]).IsChecked = false;
                 Press(w.ConfirmApply); WaitForWork(w);
-                Check(pet.Options == (Decorations.StartIcons | Decorations.TaskIcons), "Icon-only opt-in");
+                Check(pet.Options == Decorations.None && pet.Active == null, "Icon-only install without companion");
                 Check(w.RestoreButton.IsEnabled && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Icons changed pointers");
                 Press(w.RestoreButton); WaitForWork(w);
                 Check(!w.RestoreButton.IsEnabled && pet.Active == null, "Icon restore");
@@ -108,18 +117,25 @@ static partial class Checks
                 Render("Customize");
                 for (int i = 0; i < 4; i++) Press((Button)w.Parts.Children[i]);
                 Press(w.ApplyButton); WaitForWork(w);
-                Check(!w.TargetBox.IsVisible && w.CompanionNote.IsVisible && w.BarTiles.IsVisible &&
-                    !w.StartTiles.IsVisible && !w.HomeTiles.IsVisible, "Decoration-only consent");
+                Check(w.TargetBox.IsVisible && w.CompanionNote.IsVisible && w.BarTiles.IsVisible &&
+                    !w.StartTiles.IsVisible && w.BarTiles.IsChecked == false, "Taskbar without app shortcuts group");
+                Check(w.Locations.Children.Count == 3 && w.Locations.Children.OfType<CheckBox>().All(
+                    c => ((string)c.Tag).StartsWith("Панель задач · ")), "Only actual taskbar pins offered");
+                foreach (CheckBox item in w.Locations.Children) item.IsChecked = false;
                 Press(w.ConfirmApply); WaitForWork(w);
                 Check(!manager.ReadState().CanRestore && !new IconManager(test, folder).CanRestore &&
-                    pet.Options == (Decorations.Taskbar | Decorations.TaskIcons | Decorations.Explorer), "Selected decorations only");
+                    pet.Options == (Decorations.Taskbar | Decorations.Explorer), "Lace does not imply icons over the taskbar");
                 for (int i = 0; i < 4; i++) Press((Button)w.Parts.Children[i]);
                 Press((Button)w.Swatches.Children[4]);
                 Press(w.ApplyButton); WaitForWork(w);
-                ((CheckBox)w.Locations.Children[0]).IsChecked = false;
-                string skipped = (string)((CheckBox)w.Locations.Children[0]).Tag;
+                var pins = w.Locations.Children.OfType<CheckBox>().Where(c => ((string)c.Tag).StartsWith("Панель задач · ")).ToList();
+                Check(pins.Count == 3 && pins.All(c => c.IsChecked == false), "Remember pins excluded in lace-only mode");
+                foreach (var pin in pins) pin.IsChecked = true;
+                var excluded = w.Locations.Children.OfType<CheckBox>().First(c => ((string)c.Tag).Contains("Корзина"));
+                excluded.IsChecked = false;
+                string skipped = (string)excluded.Tag;
                 Press(w.ConfirmApply); WaitForWork(w);
-                Check((pet.Options & Decorations.Icons) == Decorations.Icons, "Three shell surfaces enabled");
+                Check((pet.Options & Decorations.Icons) == 0, "Applying a combined theme keeps optional icon layers off");
                 Check(manager.ReadState().Active == Palette.All[4] && new IconManager(test, folder).Active == Palette.All[4], "Combined theme");
                 Check(File.ReadAllLines(pref)[0] == Palette.All[4].Key && File.Exists(selection) &&
                     !File.ReadAllText(selection).Contains(skipped), "Save selection before closing without shortcut names");
@@ -144,18 +160,31 @@ static partial class Checks
                 ReopenTheme();
                 Check(w.GalleryCount.Text == "8 из 8", "All eight options must survive a restart");
                 Press(w.ApplyButton); WaitForWork(w);
-                Check(w.StartTiles.IsChecked == true && w.BarTiles.IsChecked == true && w.HomeTiles.IsChecked == true, "Reopen all shell choices");
+                Check(w.StartTiles.IsChecked == false && w.BarTiles.IsChecked == false, "Keep native icons when all parts are on");
                 Render("Surfaces");
+                w.StartTiles.IsChecked = w.BarTiles.IsChecked = true;
+                Press(w.ConfirmApply); WaitForWork(w);
+                ReopenTheme();
+                Press(w.ApplyButton); WaitForWork(w);
+                Check((pet.Options & Decorations.Icons) == Decorations.Icons &&
+                    w.StartTiles.IsChecked == true && w.BarTiles.IsChecked == true, "New overlay opt-ins survive restart");
+                Press(w.DialogClose);
+                File.WriteAllText(selection, File.ReadAllText(selection).Replace("overlays=48", "shell=112"));
+                ReopenTheme();
+                Press(w.ApplyButton); WaitForWork(w);
+                Check(w.StartTiles.IsChecked == true && w.BarTiles.IsChecked == false, "Discard 0.5.2 taskbar and Home plates");
                 Press(w.DialogClose);
                 // Fall back to the real scheme and journal on upgrades from 0.5.
                 var currentSelection = File.ReadAllBytes(selection);
                 File.Delete(selection);
                 ReopenTheme();
-                Check(w.GalleryCount.Text == "6 из 8", "Legacy profile recovers cursor, desktop and decorations");
+                Check(w.GalleryCount.Text == "8 из 8", "Legacy profile recovers cursor, desktop, folders, shortcuts and decorations");
                 File.WriteAllBytes(selection, currentSelection);
                 ReopenTheme();
                 Press(w.RestoreButton); WaitForWork(w);
                 Check(!w.RestoreButton.IsEnabled && pet.Active == null && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Theme restore");
+                Check(Directory.GetDirectories(testWindows).All(dir => !File.GetAttributes(dir).HasFlag(FileAttributes.ReadOnly)),
+                    "Theme restore clears only the attributes set by KittyApp on test folders");
                 Check(!File.Exists(selection) && w.GalleryCount.Text == "4 из 8", "Clear applied choices on restore");
                 Press(w.CursorTab);
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
@@ -268,6 +297,12 @@ static partial class Checks
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(path, false);
+            // A failed assertion before Restore can leave the simulated known
+            // folders read-only. Don't let test teardown hide the real error.
+            string simulated = Path.Combine(folder, "TestWindows");
+            if (Directory.Exists(simulated))
+                foreach (var dir in Directory.GetDirectories(simulated))
+                    File.SetAttributes(dir, File.GetAttributes(dir) & ~FileAttributes.ReadOnly);
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
             app.Shutdown();
         }

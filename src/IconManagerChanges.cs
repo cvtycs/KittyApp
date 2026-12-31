@@ -69,7 +69,7 @@ namespace BowCursor
             string prefix = storage + Path.DirectorySeparatorChar;
             foreach (var target in Inventory(checkReferences: true))
             {
-                if (target.Type == Kind.Desktop)
+                if (target.RegistryIcon)
                 {
                     if (Read(target).Value?.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) == true) return true;
                 }
@@ -82,12 +82,13 @@ namespace BowCursor
         // remove only the icon reference. Never restore an unrelated replacement.
         Record Original(Target target, Record current, Record old)
         {
-            if (target.RestoreOnly && (current.Value == null || !ReferencesIcons(Convert.FromBase64String(current.Value))))
+            if (target.RestoreOnly && !target.RegistryIcon &&
+                (current.Value == null || !ReferencesIcons(Convert.FromBase64String(current.Value))))
                 return current;
             if (old.Applied == current.Digest || old.Previous == current.Digest) return old;
             if (current.Value == null) return current;
             string prefix = storage + Path.DirectorySeparatorChar;
-            if (target.Type == Kind.Desktop)
+            if (target.RegistryIcon)
                 return current.Value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? old : current;
             if (!ReferencesIcons(Convert.FromBase64String(current.Value))) return current;
             return Change(target, current, ",0", old);
@@ -136,14 +137,14 @@ namespace BowCursor
                 byte[] previous = CanRestore ? File.ReadAllBytes(Backup) : null;
                 var journal = previous == null ? new Journal { CreatedFolder = !Directory.Exists(Extra) } : ReadJournal(previous);
                 var targets = Inventory(journal);
-                if (preview != null && !preview.SetEquals(targets.Select(t => t.Id)))
+                if (preview != null && !preview.SetEquals(targets.Where(t => !t.Frequent && !t.RestoreOnly).Select(t => t.Id)))
                     throw new IOException("Список ярлыков изменился. Откройте список ещё раз перед применением.");
                 preview = null;
                 CheckInventory(journal, targets);
                 var edits = new List<Edit>();
                 foreach (var t in targets)
                 {
-                    if (t.RestoreOnly || (include != null && !include.Contains(t.Label))) continue;
+                    if (t.RestoreOnly || (t.Frequent && include == null) || (include != null && !include.Contains(t.Label))) continue;
                     journal.Entries.TryGetValue(t.Id, out var saved);
                     Record before, after;
                     try
@@ -156,7 +157,7 @@ namespace BowCursor
                     }
                     // Skip unavailable new files only during preparation. Once
                     // committed, a failure must roll back the entire operation.
-                    catch (Exception ex) when (saved == null && t.Type != Kind.Desktop && Unavailable(ex)) { continue; }
+                    catch (Exception ex) when (saved == null && !t.RegistryIcon && Unavailable(ex)) { continue; }
                     catch (NotSupportedException) when (t.Type == Kind.Link || t.Type == Kind.Extra) { continue; }
                     catch (COMException) when (saved == null) { continue; } // unsupported shortcut
                     catch (InvalidDataException) when (saved == null && t.Type == Kind.Folder) { continue; }

@@ -14,13 +14,18 @@ namespace BowCursor
         readonly string storage, testRoot;
         public static IconManager Windows() => new IconManager(Registry.CurrentUser, SchemeManager.UserFolder, true);
 
-        readonly IEnumerable<string> testPins;
-        internal IconManager(RegistryKey root, string folder, bool live = false, IEnumerable<string> pinned = null)
+        readonly IEnumerable<string> testPins, testFrequent;
+        internal IconManager(RegistryKey root, string folder, bool live = false, IEnumerable<string> pinned = null,
+            IEnumerable<string> frequent = null)
         {
             this.root = root;
             storage = Path.GetFullPath(Path.Combine(folder, "Icons"));
             testRoot = live ? null : Path.GetFullPath(Path.Combine(folder, "TestWindows"));
-            if (!live) testPins = pinned ?? Array.Empty<string>();
+            if (!live)
+            {
+                testPins = pinned ?? Array.Empty<string>();
+                testFrequent = frequent ?? Array.Empty<string>();
+            }
         }
 
         string Folder(string name, Environment.SpecialFolder folder) =>
@@ -43,12 +48,15 @@ namespace BowCursor
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         static extern int GetPackagesByPackageFamily(string family, ref uint count, IntPtr names, ref uint length, IntPtr buffer);
 
-        enum Kind { Desktop, Folder, Link, Extra }
+        enum Kind { Desktop, Folder, FolderIcon, Link, Extra }
         sealed class Target
         {
             public Kind Type;
-            public bool RestoreOnly;
-            public string Path, Name, Role, Label, Source, Arguments, Executable;
+            public bool RestoreOnly, Frequent, Taskbar;
+            public bool RegistryIcon => Type == Kind.Desktop || Type == Kind.FolderIcon;
+            public Group Category => Type == Kind.Desktop ? Group.Desktop :
+                Type == Kind.Folder || Type == Kind.FolderIcon ? Group.Folders : Group.Shortcuts;
+            public string Path, Name, Role, Label, Source, Arguments, Executable, ShellItem;
             public string Id => Type + "|" + Path + "|" + Name;
         }
 
@@ -74,6 +82,29 @@ namespace BowCursor
                 if (n == role || n.StartsWith(role + " ") || n.StartsWith("microsoft " + role) || n == "mozilla " + role)
                     return role;
             return "app";
+        }
+
+        // A renamed pin can still point directly at a known program. Read
+        // its raw target without launching it or resolving missing targets.
+        static string ShortcutRole(string path, string name)
+        {
+            string role = AppRole(name);
+            if (role != "app") return role;
+            try
+            {
+                using (var link = new ShellShortcut(path))
+                {
+                    string target = link.TargetPath;
+                    if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string match = ShellIconMap.Role(target);
+                        if (match != null && match != "hub" && (match != "explorer" || link.Arguments.Length == 0))
+                            return match;
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is COMException) { }
+            return role;
         }
 
         // Never follow a junction, a cloud placeholder, or a network redirect.
@@ -142,13 +173,14 @@ namespace BowCursor
             AddFolders(targets, desktop, journal, checkReferences);
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            void Personal(string location, string dir, bool recursive)
+            void Personal(string location, string dir, bool recursive, bool taskbar = false)
             {
                 foreach (var path in Links(dir, recursive ? 6 : 0, checkReferences))
                 {
                     if (!seen.Add(path)) continue;
                     var name = Path.GetFileNameWithoutExtension(path);
-                    targets.Add(new Target { Type = Kind.Link, Path = path, Role = AppRole(name), Label = location + " · " + name });
+                    targets.Add(new Target { Type = Kind.Link, Path = path, Taskbar = taskbar,
+                        Role = taskbar ? ShortcutRole(path, name) : AppRole(name), Label = location + " · " + name });
                 }
             }
             Personal("Рабочий стол", desktop, false);
@@ -156,7 +188,7 @@ namespace BowCursor
             var existing = new HashSet<string>(targets.Where(t => t.Type == Kind.Link).Select(t => t.Role));
             Personal("Панель задач", testRoot != null ? Path.Combine(testRoot, "Taskbar") :
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), false);
+                @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), false, true);
 
             if (!Local(Programs) || (Directory.Exists(Extra) && !Local(Extra))) return targets;
             foreach (string path in Links(Extra, 0, checkReferences))
@@ -213,20 +245,23 @@ namespace BowCursor
             return targets;
         }
 
-        HashSet<string> preview, optionalCopies;
-        // A newly created Start shortcut is an extra entry, not a change
-        // to an existing pin. Only create these when explicitly ticked.
-        internal bool IsNewCopy(string label) => optionalCopies?.Contains(label) == true;
+        HashSet<string> preview, optionalTargets;
+        // Creating a Start shortcut or editing an unpinned folder requires
+        // an explicit selection on the confirmation page.
+        internal bool NeedsOptIn(string label) => optionalTargets?.Contains(label) == true;
         [Flags]
         internal enum Group { Desktop = 1, Folders = 2, Shortcuts = 4, All = Desktop | Folders | Shortcuts }
-        public string[] DescribeTargets(Group groups = Group.All)
+        public string[] DescribeTargets(Group groups = Group.All, bool includeTaskbar = false)
         {
-            var targets = Inventory(CanRestore ? ReadJournal() : null);
-            preview = new HashSet<string>(targets.Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
-            optionalCopies = new HashSet<string>(targets.Where(t => t.Type == Kind.Extra && !File.Exists(t.Path))
+            var journal = CanRestore ? ReadJournal() : null;
+            var targets = Inventory(journal);
+            preview = new HashSet<string>(targets.Where(t => !t.Frequent && !t.RestoreOnly).Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
+            optionalTargets = new HashSet<string>(targets.Where(t => (t.Frequent && journal?.Entries.ContainsKey(t.Id) != true) ||
+                (t.Type == Kind.Extra && !File.Exists(t.Path)))
                 .Select(t => t.Label), StringComparer.Ordinal);
-            return targets.Where(t => !t.RestoreOnly && groups.HasFlag(t.Type == Kind.Folder ? Group.Folders : t.Type == Kind.Desktop
-                ? Group.Desktop : Group.Shortcuts)).Select(t => t.Label).Distinct().OrderBy(s => s).ToArray();
+            return targets.Where(t => !t.RestoreOnly && (groups.HasFlag(t.Category) || (includeTaskbar && t.Taskbar)))
+                .OrderByDescending(t => t.Taskbar).ThenBy(t => t.Label)
+                .Select(t => t.Label).Distinct().ToArray();
         }
     }
 }

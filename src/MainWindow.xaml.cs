@@ -461,7 +461,7 @@ namespace BowCursor
             skippedIcons.Clear();
             Locations.Children.Clear();
             savedParts = updateMessage = null;
-            surfaceChoice = Decorations.Icons;
+            surfaceChoice = Decorations.None;
             themeColor = null;
             Array.Clear(picked, 0, picked.Length);
             selected = Palette.All[0];
@@ -603,7 +603,7 @@ namespace BowCursor
                 }, WithCursors ? "Прежние иконки и курсоры восстановлены." : "Прежние иконки восстановлены."))
                 {
                     skippedIcons.Clear();
-                    surfaceChoice = Decorations.Icons;
+                    surfaceChoice = Decorations.None;
                     if (WithCursors) { savedParts = null; themeColor = null; }
                     SaveSelection();
                     if (WithCursors && !inHub) { InitializeParts(); DrawParts(); }

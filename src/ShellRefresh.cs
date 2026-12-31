@@ -30,7 +30,7 @@ namespace BowCursor
 
         internal static void Send(ShellChange change, string path)
         {
-            if (path != null && path != QuickAccess)
+            if (path != null && !path.StartsWith("::{", StringComparison.Ordinal))
             {
                 // SHCNF_PATHW only accepts paths shorter than MAX_PATH.
                 if (path.Length < 260) SHChangeNotify(change, PathW, path, IntPtr.Zero);
@@ -41,17 +41,17 @@ namespace BowCursor
                 SHChangeNotify(change, IdList | FlushNoWait, IntPtr.Zero, IntPtr.Zero);
                 return;
             }
-            // Quick Access and FOLDERID_AppsFolder are virtual folders. They
-            // have no filesystem path. Never repin shortcuts to refresh them.
+            // Notify the namespace object as well as the actual directory.
+            // Home and the navigation pane can cache their own image lists.
             var apps = new Guid("1e87508d-89c2-42f0-8a7e-645a0f50ca58");
             IntPtr pidl;
-            int hr = path == QuickAccess
-                ? SHParseDisplayName(QuickAccess, IntPtr.Zero, out pidl, 0, IntPtr.Zero)
+            int hr = path != null
+                ? SHParseDisplayName(path, IntPtr.Zero, out pidl, 0, IntPtr.Zero)
                 : SHGetKnownFolderIDList(ref apps, 0, IntPtr.Zero, out pidl);
             try
             {
                 if (hr >= 0 && pidl != IntPtr.Zero)
-                    SHChangeNotify(ShellChange.UpdateDirectory, IdList | FlushNoWait, pidl, IntPtr.Zero);
+                    SHChangeNotify(change, IdList | FlushNoWait, pidl, IntPtr.Zero);
             }
             finally { if (pidl != IntPtr.Zero) Marshal.FreeCoTaskMem(pidl); }
         }
@@ -83,7 +83,15 @@ namespace BowCursor
             if (hasExtra && !extraExisted) send(ShellChange.MakeDirectory, Extra);
             foreach (var (item, existed) in changes)
             {
-                if (item.Type == Kind.Desktop) continue; // Registry values are not filesystem paths.
+                if (item.RegistryIcon)
+                {
+                    if (item.Type == Kind.FolderIcon)
+                    {
+                        send(ShellChange.UpdateItem, item.ShellItem);
+                        refreshFolders = true;
+                    }
+                    continue;
+                }
                 bool exists = File.Exists(item.Path);
                 if (!exists && !existed) continue;
                 send(!exists ? ShellChange.Delete : !existed ? ShellChange.Create : ShellChange.UpdateItem, item.Path);

@@ -11,9 +11,8 @@ using Condition = System.Windows.Automation.Condition;
 
 namespace BowCursor
 {
-    // Start and Explorer Home may use package art even after the corresponding
-    // shell link or desktop.ini has changed. Only decorate the visible icon
-    // rectangles. Never change the native button, pin list or its action.
+    // Optional decoration for recognized Start menu controls only.
+    // Explorer folder icons come from the shell, never from overlay windows.
     internal sealed class ShellTiles : IDisposable
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -25,7 +24,6 @@ namespace BowCursor
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out NativeRect bounds);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
-        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
 
         internal readonly struct Tile
         {
@@ -41,27 +39,12 @@ namespace BowCursor
         IntPtr owner;
         Rect last = Rect.Empty;
         Palette current;
-        long next, expires;
+        long next, requestedAt, lastSuccess;
         int generation, requested;
-
-        internal static string FolderRole(string name)
-        {
-            switch ((name ?? "").Trim().ToLowerInvariant())
-            {
-                case "desktop": case "рабочий стол": return "desktop";
-                case "downloads": case "загрузки": return "downloads";
-                case "documents": case "документы": return "documents";
-                case "pictures": case "изображения": return "pictures";
-                case "music": case "музыка": return "music";
-                case "videos": case "видео": return "videos";
-                case "this pc": case "этот компьютер": return "pc";
-                default: return "folder";
-            }
-        }
 
         // All UIA rectangles are physical pixels. Exclude cropped tiles,
         // search results, category groups, recommended documents and labels.
-        internal static Rect IconBounds(Rect item, Rect host, double dpi, bool start, bool image, bool listRow = false)
+        internal static Rect IconBounds(Rect item, Rect host, double dpi, bool image, bool listRow = false)
         {
             if (item.IsEmpty || !host.Contains(item) || dpi <= 0) return Rect.Empty;
             double w = item.Width / dpi, h = item.Height / dpi;
@@ -71,7 +54,7 @@ namespace BowCursor
                 if (Math.Abs(w - h) > 3 || w < 22 || w > 50) return Rect.Empty;
                 size = Math.Max(w, h) + 2;
             }
-            else if (start)
+            else
             {
                 if (listRow && w >= 144 && w <= 880 && h >= 30 && h <= 44)
                 {
@@ -87,37 +70,21 @@ namespace BowCursor
                     size = 34;
                 else return Rect.Empty;
             }
-            else
-            {
-                if (w < 166 || w > 450 || h < 52 || h > 82) return Rect.Empty;
-                size = 48;
-                x = item.Left + 32 * dpi;
-            }
             double side = Math.Round(size * dpi);
             var box = new Rect(Math.Round(x - side / 2), Math.Round(y - side / 2), side, side);
             return host.Contains(box) ? box : Rect.Empty;
         }
 
-        static readonly Condition Home = new AndCondition(
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Group),
-            new OrCondition(new[] { "Quick access", "Быстрый доступ", "Панель быстрого доступа" }
-                .Select(s => (Condition)new PropertyCondition(AutomationElement.NameProperty, s,
-                    PropertyConditionFlags.IgnoreCase)).ToArray()));
-
-        static Tile[] Read(IntPtr hwnd, bool start, Rect frame, double dpi)
+        static Tile[] Read(IntPtr hwnd, Rect frame, double dpi)
         {
             try
             {
                 if (hwnd != GetForegroundWindow()) return Empty;
                 var root = AutomationElement.FromHandle(hwnd);
-                if (!start) root = root.FindFirst(TreeScope.Descendants, Home);
                 if (root == null) return Empty;
                 var area = Rect.Intersect(frame, root.Current.BoundingRectangle);
                 if (area.IsEmpty) return Empty;
-                // Home lists can be extensive. Only the Quick access group
-                // is used here, never a document view or search field.
-                var kinds = start ? new[] { ControlType.Image, ControlType.ListItem, ControlType.Button, ControlType.Group, ControlType.DataItem }
-                                  : new[] { ControlType.ListItem, ControlType.Image };
+                var kinds = new[] { ControlType.Image, ControlType.ListItem, ControlType.Button, ControlType.Group, ControlType.DataItem };
                 var filter = new AndCondition(
                     new PropertyCondition(AutomationElement.IsOffscreenProperty, false),
                     new OrCondition(kinds.Select(k => (Condition)new PropertyCondition(AutomationElement.ControlTypeProperty, k)).ToArray()));
@@ -132,18 +99,18 @@ namespace BowCursor
                     foreach (var item in items)
                     {
                         bool image = item.ControlType == ControlType.Image;
-                        var bounds = IconBounds(item.BoundingRectangle, area, dpi, start, image,
+                        var bounds = IconBounds(item.BoundingRectangle, area, dpi, image,
                             item.ControlType == ControlType.ListItem);
                         if (bounds.IsEmpty || result.Any(t => t.Box.IntersectsWith(bounds))) continue;
-                        string role = start ? ShellIconMap.Role(item.AutomationId, item.Name) : FolderRole(item.Name);
-                        if (role == null || (!start && image && role == "folder")) continue;
+                        string role = ShellIconMap.Role(item.AutomationId, item.Name);
+                        if (role == null) continue;
                         result.Add(new Tile(role, bounds));
                         if (result.Count == 24) break;
                     }
                 }
                 return result.OrderBy(i => i.Box.Y).ThenBy(i => i.Box.X).ToArray();
             }
-            catch (Exception) { return Empty; } // Shell closed, restarted, or UIA unavailable.
+            catch (Exception) { return null; } // Shell closed, restarted, or UIA unavailable.
         }
 
         internal static DrawingImage Picture(Palette p, string role, int size) =>
@@ -179,34 +146,39 @@ namespace BowCursor
             shown = tiles;
         }
 
-        public void Update(IntPtr hwnd, bool start, Palette p, long now)
+        public void Update(IntPtr hwnd, Palette p, long now)
         {
-            if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r) || hwnd != GetForegroundWindow() ||
-                GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0) { Reset(); return; }
+            if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r) || hwnd != GetForegroundWindow()) { Reset(); return; }
             var frame = r.Value;
             if (owner != hwnd || frame != last)
             {
                 Reset();
                 owner = hwnd;
                 last = frame;
-                next = now + (start ? 135 : 100);
+                next = now + 135;
             }
             double dpi = 1;
             try { dpi = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
             catch (EntryPointNotFoundException) { }
             if (query != null && query.IsCompleted)
             {
-                if (generation == requested && !query.IsFaulted && now <= expires)
+                // An unavailable provider is not an empty layout. Keep the
+                // last valid result over brief failures, but clear immediately
+                // on a real layout change or when focus leaves Start.
+                if (generation == requested && !query.IsFaulted && !query.IsCanceled &&
+                    now - requestedAt <= 800 && query.Result != null)
+                {
                     Show(query.Result, p, dpi);
+                    lastSuccess = now;
+                }
                 query = null;
             }
-            if (now > expires && shown.Length != 0) Show(Empty, p, dpi);
+            if (shown.Length != 0 && now - lastSuccess > 1000) Show(Empty, p, dpi);
             if (query != null || now < next) return;
-            int delay = start ? 240 : shown.Length != 0 ? 500 : 1600;
             requested = generation;
-            query = Task.Run(() => Read(hwnd, start, frame, dpi));
-            next = now + delay;
-            expires = next + 400;
+            requestedAt = now;
+            query = Task.Run(() => Read(hwnd, frame, dpi));
+            next = now + 240;
         }
 
         public void Reset()

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -13,6 +15,8 @@ static partial class Checks
         var bar = new Rect(-1920, 1008, 1920, 72);
         Check(TaskbarTrim.Visible(bar, monitor, work, work), "Visible bottom bar on a secondary display");
         Check(!TaskbarTrim.Visible(bar, monitor, work, monitor), "Covering foreground hides trim");
+        Check(TaskbarTrim.ShellSurface("StartMenuExperienceHost") && TaskbarTrim.ShellSurface("SearchHost") &&
+            !TaskbarTrim.ShellSurface("Game"), "Start is not a full-screen application");
         Check(!TaskbarTrim.Visible(bar, monitor, monitor, work), "Auto-hide does not reserve taskbar space");
         Check(TaskbarTrim.Visible(new Rect(-1920, 0, 72, 1080), monitor,
             new Rect(-1848, 0, 1848, 1080), Rect.Empty), "Left-docked taskbar");
@@ -35,13 +39,34 @@ static partial class Checks
         var slots = TaskbarTrim.Slots(bar, 1.5, buttons);
         Check(slots.Length == 2 && slots[0].Role == "explorer" && slots[1].Role == null,
             "App buttons only, excluding tray, labels, clipping and other monitors");
-        Check(slots[0].Plate == new Rect(486, 8, 32, 32) && slots[1].Plate == new Rect(686, 8, 32, 32),
-            "Plate centers and running indicators at 150%");
+        Check(slots[0].Icon == new Rect(488, 10, 28, 28) && slots[1].Icon == new Rect(688, 10, 28, 28),
+            "Icon centers and running indicators at 150%");
         var transition = new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, "Appid: MSEdge.UserData.Profile1");
-        Check(transition.Role == "edge" && TaskbarTrim.Slots(bar, 1.5, new[] { buttons[0], transition }).Length == 0,
-            "Skip ambiguous shell animation frames");
+        var partial = new[] { buttons[0], transition };
+        Check(transition.Role == "edge" && !TaskbarTrim.Ready(partial, TaskbarTrim.Slots(bar, 1.5, partial), true) &&
+            !TaskbarTrim.Ready(Array.Empty<TaskbarTrim.ButtonInfo>(), slots, true) &&
+            !TaskbarTrim.Ready(new[] { new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app) }, slots, true) &&
+            TaskbarTrim.Ready(buttons, slots, true), "Do not replace a good snapshot with an incomplete UIA result");
+        const string storage = @"X:\Test\KittyApp\Icons";
+        var native = new HashSet<string>();
+        foreach (string role in new[] { "explorer", "vscode", "chrome", "steam", "telegram", "discord" })
+        {
+            string path = Path.Combine(storage, Palette.All[0].Key, role + ".ico,0");
+            Check(TaskbarTrim.NativeRole(path, storage) == role && TaskbarTrim.NativeRole(path, @"X:\Other") == null,
+                "Only skip actual KittyApp icon locations");
+            native.Add(role);
+            string id = role == "vscode" ? "Appid: Microsoft.VisualStudioCode" : role;
+            Check(new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, id).Role == role &&
+                new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, id, native).Role == null, "Keep native " + role);
+        }
         var trim = TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, false, slots);
-        Check(trim.IsFrozen && trim.Width == 1280 && trim.Height == 48, "Trim with app button ribbons");
+        Check(trim.IsFrozen && trim.Width == 1280 && trim.Height == 48, "Trim without app button ribbons");
+        var apps = new[] {
+            new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, "Appid: Spotify", native),
+            new TaskbarTrim.ButtonInfo(new Rect(-1050, 1008, 66, 72), app, "Appid: Chrome", native),
+            buttons[3]
+        };
+        slots = TaskbarTrim.Slots(bar, 1.5, apps);
         var icons = TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, slots: slots, replaceIcons: true, lace: false);
         var pixels = new byte[1280 * 48 * 4];
         void RenderTrim(DrawingImage artwork)
@@ -58,17 +83,22 @@ static partial class Checks
         RenderTrim(icons);
         for (int y = 12; y < 36; y++)
             for (int x = 490; x < 514; x++)
-                Check(Alpha(x, y) == 255, "Opaque plate over the native app icon");
-        Check(Alpha(702, 24) == 0 && Alpha(686, 24) != 0, "Unknown app keeps its original icon inside a themed frame");
+                if (Math.Pow(x + .5 - 502, 2) + Math.Pow(y + .5 - 24, 2) < 11.5 * 11.5)
+                    Check(Alpha(x, y) >= 250, "Round artwork covers a 24-DIP native disc");
+        Check(Alpha(488, 10) == 0 && Alpha(489, 36) == 0, "No colored plate behind transparent corners");
+        for (int y = 0; y < 48; y++)
+            for (int x = 580; x < 724; x++)
+                Check(Alpha(x, y) == 0, "No overlays or bows on native pins or unknown programs");
         Check(Alpha(502, 45) == 0 && Alpha(569, 24) == 0 && Alpha(30, 2) == 0, "Icons-only leaves tray, indicators and lace clear");
         var drag = new TaskbarTrim.DragState();
-        drag.Sample(new Point(310, 1050), true);
-        drag.Sample(new Point(311, 1050), true);
+        drag.Sample(new Point(310, 1050), true, 0);
+        drag.Sample(new Point(319, 1050), true, 45);
+        drag.Sample(new Point(330, 1050), true, 80);
         Check(!drag.Moving, "A click doesn't hide icons");
-        drag.Sample(new Point(330, 1050), true);
-        drag.Sample(new Point(310, 1050), true);
+        drag.Sample(new Point(330, 1050), true, 140);
+        drag.Sample(new Point(310, 1050), true, 160);
         Check(drag.Moving, "Hide swapped icons until drag ends");
-        drag.Sample(new Point(310, 1050), false);
+        drag.Sample(new Point(310, 1050), false, 200);
         Check(!drag.Pressed && !drag.Moving, "Resume after drop");
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
@@ -83,6 +113,6 @@ static partial class Checks
             }
         }
         Png(visual, "artifacts/TaskbarTrim.png", 660, Palette.All.Length * 48);
-        Console.WriteLine("OK    Taskbar: six previews, DPI, icon masking, unknown apps, drag, fullscreen, auto-hide and tray.");
+        Console.WriteLine("OK    Taskbar: six previews, native pins, incomplete snapshots, no plates, DPI, drag and tray.");
     }
 }

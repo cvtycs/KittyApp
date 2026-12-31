@@ -72,7 +72,39 @@ static partial class Checks
                     Check(pet.Active == p && pet.Options == Decorations.Store, "Failed launch restored the previous settings");
                     pet.Disable();
                     Check(pet.Active == null && startup.GetValue("KittyApp") == null, "Restore removes startup entry");
-                    foreach (string foreign in new[] { "other.exe", current + " extra", current + "0", current.Replace(path, "D:\\Other.exe") })
+                    string legacy = "\"" + store.AppPath(new Version(0, 5, 2)) + "\" --companion " + p.Key + " ";
+                    string next = "\"" + path + "\" --companion " + p.Key + " ";
+                    var accent = Palette.All[2];
+                    var previouslyStarted = starts;
+                    foreach (int retired in new[] { 32, 64, 96 })
+                    {
+                        startup.SetValue("KittyApp", legacy + retired + " " + accent.Key);
+                        pet.Refresh();
+                        Check(pet.Active == null && startup.GetValue("KittyApp") == null && starts == previouslyStarted,
+                            "Retired overlays must not restart at login");
+                    }
+                    startup.SetValue("KittyApp", legacy + "104 " + accent.Key);
+                    pet.Refresh();
+                    Check((string)startup.GetValue("KittyApp") == next + "8" && pet.IconColor == null,
+                        "Migrate lace without the old taskbar layer or leftover icon palette");
+                    startup.SetValue("KittyApp", legacy + "127 " + accent.Key);
+                    using (var running = pet.TryEnter())
+                    {
+                        var oldHelper = Task.Run(() =>
+                        {
+                            if (SpinWait.SpinUntil(() => pet.Active == null, 2500)) running.Set();
+                        });
+                        pet.Refresh();
+                        oldHelper.GetAwaiter().GetResult();
+                    }
+                    Check(starts == previouslyStarted + 1 && (string)startup.GetValue("KittyApp") == next + "31 " + accent.Key &&
+                        pet.IconColor == accent && pet.Active == p && (int)pet.Options == 31, "Migrate a running 0.5.2 helper");
+                    pet.Enable(p, Decorations.TaskIcons, accent);
+                    pet.Refresh();
+                    Check(pet.Options == Decorations.TaskIcons && pet.IconColor == accent, "Keep new taskbar opt-in");
+                    pet.Disable();
+                    foreach (string foreign in new[] { "other.exe", current + " extra", current + "0", current.Replace(path, "D:\\Other.exe"),
+                        legacy + "64", legacy + "64 unknown", legacy + "128 " + p.Key, next + "64 " + p.Key })
                     {
                         startup.SetValue("KittyApp", foreign);
                         Check(pet.Active == null && pet.Options == Decorations.None, "Foreign command");

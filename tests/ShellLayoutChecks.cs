@@ -21,21 +21,20 @@ static partial class Checks
         Check(ShellIconMap.Role("Microsoft.WindowsStore_8wekyb3d8bbwe!App") == "store" &&
             ShellIconMap.Role("", "Параметры") == "settings" && ShellIconMap.Role("", "Калькулятор") == "calculator" &&
             ShellIconMap.Role("", "Clock") == "clock", "Pinned app identities");
-        Check(ShellTiles.FolderRole("Изображения") == "pictures" && ShellTiles.FolderRole("Downloads") == "downloads", "Home roles");
         foreach (double scale in new[] { 1, 1.25, 1.5, 2 })
         {
             var host = new Rect(-2200, 0, 2100, 1600);
             var pin = new Rect(-1900, 150, 96 * scale, 94 * scale);
-            var box = ShellTiles.IconBounds(pin, host, scale, true, false);
+            var box = ShellTiles.IconBounds(pin, host, scale, false);
             Check(pin.Contains(box) && box.Bottom < pin.Top + 54 * scale && box.Width == 36 * scale,
                 "Preserve app labels on a secondary display");
-            Check(ShellTiles.IconBounds(new Rect(-1600, 110, 260 * scale, 56 * scale), host, scale, true, false).IsEmpty,
+            Check(ShellTiles.IconBounds(new Rect(-1600, 110, 260 * scale, 56 * scale), host, scale, false).IsEmpty,
                 "Exclude recommended documents");
-            Check(!ShellTiles.IconBounds(new Rect(-1600, 110, 310 * scale, 38 * scale), host, scale, true, false, true).IsEmpty,
+            Check(!ShellTiles.IconBounds(new Rect(-1600, 110, 310 * scale, 38 * scale), host, scale, false, true).IsEmpty,
                 "Start All list row");
-            Check(!ShellTiles.IconBounds(new Rect(-1600, 110, 260 * scale, 60 * scale), host, scale, false, false).IsEmpty,
-                "Home quick access geometry");
-            Check(ShellTiles.IconBounds(new Rect(-125, 150, 96 * scale, 94 * scale), host, scale, true, false).IsEmpty,
+            Check(ShellTiles.IconBounds(new Rect(-1600, 110, 260 * scale, 60 * scale), host, scale, false).IsEmpty,
+                "No guessed Explorer tiles beside the real folder icons");
+            Check(ShellTiles.IconBounds(new Rect(-125, 150, 96 * scale, 94 * scale), host, scale, false).IsEmpty,
                 "Exclude clipped tiles");
         }
         var preview = new DrawingVisual();
@@ -49,6 +48,6 @@ static partial class Checks
             dc.DrawImage(TaskbarTrim.Preview(p,660,52,256,true), new Rect(0,112,660,52));
         }
         Png(preview,"artifacts/ShellPreview.png",660,164);
-        Console.WriteLine("OK    Shell icon identity, pinned layout, Quick access, clipping and multi-monitor DPI.");
+        Console.WriteLine("OK    Shell icon identity, Start layout, clipping and multi-monitor DPI.");
     }
 }

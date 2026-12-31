@@ -8,7 +8,7 @@ namespace BowCursor
 {
     internal sealed partial class IconManager
     {
-        static IEnumerable<string> PinnedFolders()
+        static IEnumerable<string> PinnedFolders(List<string> frequent)
         {
             // Home mixes explicit pins with transient, recently visited folders.
             // Query the property instead of matching localized context menu verbs.
@@ -35,8 +35,8 @@ namespace BowCursor
                         item = items.Item(i);
                         string path = item?.Path;
                         if (path == null || path.Length < 4 || path.Substring(1, 2) != @":\") continue;
-                        if (item.ExtendedProperty("System.Home.IsPinned") is bool pinned && pinned)
-                            result.Add(path);
+                        if (item.ExtendedProperty("System.Home.IsPinned") is bool pinned)
+                            (pinned ? result : frequent).Add(path);
                     }
                     catch (Exception ex) when (ex is COMException || ex is RuntimeBinderException) { }
                     finally { Release((object)item); }
@@ -84,7 +84,7 @@ namespace BowCursor
                 Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
             };
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            void Add(string path, string role, string label, bool recovery = false)
+            void Add(string path, string role, string label, bool recovery = false, bool frequent = false)
             {
                 try
                 {
@@ -102,19 +102,44 @@ namespace BowCursor
                     }
                     else if (recovery || checkReferences || Directory.Exists(file)) return;
                     seen.Add(path);
-                    targets.Add(new Target { Type = Kind.Folder, Path = file, Role = role, Label = label, RestoreOnly = recovery });
+                    targets.Add(new Target { Type = Kind.Folder, Path = file, Role = role, Label = label,
+                        RestoreOnly = recovery, Frequent = frequent });
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) { }
             }
 
-            Add(desktop, "desktop", "Папки · Рабочий стол");
-            Add(Downloads(), "downloads", "Папки · Загрузки");
-            Add(Folder("Documents", Environment.SpecialFolder.MyDocuments), "documents", "Папки · Документы");
-            Add(Folder("Pictures", Environment.SpecialFolder.MyPictures), "pictures", "Папки · Изображения");
-            Add(Folder("Music", Environment.SpecialFolder.MyMusic), "music", "Папки · Музыка");
-            Add(Folder("Videos", Environment.SpecialFolder.MyVideos), "videos", "Папки · Видео");
-            foreach (var pin in testPins ?? PinnedFolders())
+            // Home and the navigation pane use namespace items. Their PIDLs
+            // contain these shell CLSIDs (not the filesystem KNOWNFOLDERIDs).
+            // Pair each per-user DefaultIcon with its desktop.ini selection.
+            void Known(string path, string role, string name, string clsid)
+            {
+                string label = "Папки · " + name;
+                Add(path, role, label);
+                var target = new Target
+                {
+                    Type = Kind.FolderIcon, Path = DesktopIcons + "{" + clsid + @"}\DefaultIcon",
+                    Name = "", Label = label, Role = role, RestoreOnly = !seen.Contains(path),
+                    ShellItem = "::{" + clsid + "}"
+                };
+                // Removing or redirecting a folder must not strand its registry override.
+                if (!target.RestoreOnly || checkReferences || journal?.Entries.ContainsKey(target.Id) == true)
+                    targets.Add(target);
+            }
+            Known(desktop, "desktop", "Рабочий стол", "B4BFCC3A-DB2C-424C-B029-7FE99A87C641");
+            Known(Downloads(), "downloads", "Загрузки", "374DE290-123F-4565-9164-39C4925E467B");
+            Known(Folder("Documents", Environment.SpecialFolder.MyDocuments), "documents", "Документы",
+                "A8CDFF1C-4878-43BE-B5FD-F8091C1C60D0");
+            Known(Folder("Pictures", Environment.SpecialFolder.MyPictures), "pictures", "Изображения",
+                "3ADD1653-EB32-4CB0-BBD7-DFA0ABB5ACCA");
+            Known(Folder("Music", Environment.SpecialFolder.MyMusic), "music", "Музыка",
+                "1CF1260C-4DD0-4EBB-811F-33C572699FDE");
+            Known(Folder("Videos", Environment.SpecialFolder.MyVideos), "videos", "Видео",
+                "A0953C92-50DC-43BF-BE83-3742FED03C9C");
+            var recent = new List<string>();
+            foreach (var pin in testPins ?? PinnedFolders(recent))
                 Add(pin, "folder", "Быстрый доступ · " + pin);
+            foreach (var path in testFrequent ?? recent)
+                Add(path, "folder", "Частые папки · " + path, frequent: true);
 
             // Unpinning must not strand the customization. Original() will
             // leave an already-restored or replaced desktop.ini untouched.
