@@ -164,7 +164,9 @@ namespace BowCursor
                 }
                 catch (Exception rollback)
                 {
-                    throw new AggregateException("Не удалось обновить указатели. Копия сохранена. Повторите восстановление в приложении.", failure, rollback);
+                    throw new AggregateException("Не удалось применить изменения. " + failure.Message +
+                        "\nПри восстановлении возникла ошибка. " + rollback.Message +
+                        "\nКопия сохранена. Нажмите «Вернуть прежние».", failure, rollback);
                 }
                 throw;
             }
@@ -173,11 +175,18 @@ namespace BowCursor
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool SystemParametersInfo(uint action, uint param, IntPtr data, uint flags);
 
-        static void ReloadWindows()
+        static void ReloadWindows() => ReloadWindows(SystemParametersInfo);
+
+        internal static void ReloadWindows(Func<uint, uint, IntPtr, uint, bool> refresh)
         {
-            const uint SPI_SETCURSORS = 0x57, SPIF_UPDATEINIFILE = 1, SPIF_SENDCHANGE = 2;
-            if (!SystemParametersInfo(SPI_SETCURSORS, 0, IntPtr.Zero, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE))
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows не удалось обновить указатели мыши.");
+            // The profile is already saved above. On Windows 11 build 26300,
+            // SPIF_UPDATEINIFILE makes SPI_SETCURSORS return FALSE with error 0.
+            const uint SPI_SETCURSORS = 0x57, SPIF_SENDCHANGE = 2;
+            if (refresh(SPI_SETCURSORS, 0, IntPtr.Zero, SPIF_SENDCHANGE) ||
+                refresh(SPI_SETCURSORS, 0, IntPtr.Zero, 0)) return;
+            int error = Marshal.GetLastWin32Error();
+            throw new Win32Exception(error, "Windows не смогла перечитать схему курсоров." +
+                (error == 0 ? "" : $" Код {error}. {new Win32Exception(error).Message}"));
         }
     }
 }

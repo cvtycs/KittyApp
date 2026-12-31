@@ -29,7 +29,7 @@ namespace BowCursor
         internal readonly Palette P;
         internal readonly Brush Line;
         internal static readonly Brush White = Brushes.White, Gold = Color("#FFCE45"),
-            Blush = Color("#FFAFBB"), Plum = Color("#462638");
+            Plum = Color("#32202B");
 
         public Ink(DrawingContext dc, Palette palette, bool small = false)
         {
@@ -105,32 +105,32 @@ namespace BowCursor
             At(cx, cy, width / 200, angle, () =>
             {
                 Dc.PushTransform(new TranslateTransform(-100, -78));
-                double pen = mini ? 8.8 : 4.7;
-                const string shape = "M20 61 Q15 36 22 15 Q26 4 37 7 Q54 10 70 22 Q97 16 130 22 Q154 5 169 9 Q183 14 179 60 C190 75 191 103 179 119 C166 139 142 149 101 149 C57 149 30 140 18 119 Q0 93 20 61Z";
-                const string whiskers = "M29 88 L3 85 M29 102 L7 106 M35 115 L14 125 M171 87 L197 84 M171 101 L193 105 M165 114 L186 124";
+                double pen = mini ? 8.0 : 4.3;
+                const string shape = "M30 52 Q27 31 34 15 Q36 9 44 10 Q57 11 75 23 Q99 18 123 22 Q144 9 160 10 Q173 11 170 52 C179 66 182 83 180 99 C177 134 147 148 100 148 C54 148 24 134 20 101 Q16 73 30 52 Z";
+                const string whiskers = "M31 94 Q15 93 3 98 M32 109 Q17 111 9 117 M40 121 Q27 128 21 137 M169 94 Q185 92 197 96 M168 109 Q182 110 192 116 M160 121 Q172 126 181 135";
+                const string ribbon = "M0 0 C-9 -15 -25 -33 -36 -19 C-43 -10 -44 11 -39 18 C-33 27 -17 22 0 7 C14 21 29 28 37 19 C45 10 43 -13 37 -19 C28 -30 11 -17 0 0 Z";
                 if (sticker)
                 {
-                    Stroke(shape, White, 18);
-                    Stroke(whiskers, White, 16);
-                    Oval(152, 32, 41, 31, White, White, 9);
-                    Oval(177, 43, 20, 24, White);
+                    Stroke(shape, White, 15);
+                    Stroke(whiskers, White, 14);
+                    At(145, 44, 1, 28, () => Stroke(ribbon, White, 15));
                 }
                 Path(shape, White, Line, pen);
-                if (!mini)
+                Stroke("M30 52 L36 47",Line,pen);
+                Oval(57, 103, mini ? 7.6 : 6.4, mini ? 10.2 : 9.0, Line);
+                Oval(143, 103, mini ? 7.6 : 6.4, mini ? 10.2 : 9.0, Line);
+                Oval(100, 114, mini ? 9.5 : 7.6, mini ? 6.8 : 5.2, Gold, Line, mini ? 4.5 : 3.2);
+                Stroke(whiskers, Line, mini ? 7.2 : 4.0);
+                At(145, 44, 1, 28, () =>
                 {
-                    Path("M16 99 C26 138 67 140 108 140 Q166 139 183 105 Q172 149 101 146 Q22 146 16 99", P.Mist);
-                    Oval(46, 105, 12, 6.8, Blush); Oval(154, 105, 12, 6.8, Blush);
-                    Stroke("M42 106 L44 103 M48 106 L50 103 M150 106 L152 103 M156 106 L158 103", White, 1.5);
-                }
-                else
-                {
-                    Oval(47, 108, 11, 6, Blush); Oval(153, 108, 11, 6, Blush);
-                }
-                Oval(60, 91, mini ? 8 : 6.3, mini ? 11 : 9.1, Line);
-                Oval(140, 91, mini ? 8 : 6.3, mini ? 11 : 9.1, Line);
-                Oval(100, 104, mini ? 10 : 8.6, mini ? 7 : 5.7, Gold, Line, mini ? 5 : 3.4);
-                Stroke(whiskers, Line, mini ? 8 : 4.7);
-                Bow(150, 34, mini ? 88 : 81, 20, mini, mini ? 7.4 : 4.5);
+                    Path(ribbon,P.Main,Line,pen);
+                    if (!mini)
+                    {
+                        Oval(-16, 1, 7.4, 8, P.Main, Line, 3.9);
+                        Oval(16, 1, 7.4, 8, P.Main, Line, 3.9);
+                    }
+                    Oval(0, 1, 13.3, 13.5, P.Main, Line, pen);
+                });
                 Dc.Pop();
             });
         }
@@ -191,11 +191,11 @@ namespace BowCursor
             d.Flower(404, 174, 25);
             d.Strawberry(368, 79, 47, 19);
             d.Strawberry(819, 190, 53, 21);
-            d.Path("M611 220 Q619 156 677 143 Q743 136 778 215", p.Main, Plum, 6);
-            d.Kitty(681, 106, 237, 6, false, true);
-            d.Strawberry(590, 173, 85, -19);
-            d.Oval(622, 194, 26, 21, White, Plum, 5);
-            d.Oval(748, 191, 27, 22, White, Plum, 5);
+            d.Path("M631 216 Q639 151 681 145 Q722 149 731 216", p.Main, Plum, 6);
+            d.Kitty(681, 88, 194, -2, false, true);
+            d.Strawberry(609, 178, 67, -19);
+            d.Oval(641, 181, 17, 15.5, White, Plum, 4);
+            d.Oval(721, 185, 17, 15.5, White, Plum, 4);
         });
     }
 }

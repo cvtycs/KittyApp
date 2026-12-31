@@ -15,9 +15,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "BowCursor did not build." }
 
     Copy-Item -LiteralPath .\src\bin\Release\net48\BowCursor.exe -Destination .\BowCursor.exe
-    Copy-Item -LiteralPath .\artifacts\BowCursor.png -Destination .\Preview.png
-    Copy-Item -LiteralPath .\artifacts\Gallery.png -Destination .\Gallery.png
-    Get-Item -LiteralPath .\BowCursor.exe,.\Hello-Kitty.zip,.\Preview.png | Select-Object Name,Length
+    New-Item -ItemType Directory -Force .\docs\screenshots | Out-Null
+    Copy-Item -LiteralPath .\artifacts\BowCursor.png -Destination .\docs\screenshots\catalog.png
+    Copy-Item -LiteralPath .\artifacts\Lilac.png -Destination .\docs\screenshots\colors.png
+    Copy-Item -LiteralPath .\artifacts\Settings.png -Destination .\docs\screenshots\settings.png
+    Copy-Item -LiteralPath .\artifacts\Applied.png -Destination .\docs\screenshots\applied.png
+    Get-Item .\BowCursor.exe,.\Hello-Kitty.zip,.\docs\screenshots\*.png | Select-Object Name,Length
 }
 finally {
     Pop-Location

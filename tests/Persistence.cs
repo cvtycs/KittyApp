@@ -17,6 +17,23 @@ static partial class Checks
 
     static void Persistence()
     {
+        var calls = new System.Collections.Generic.List<uint>();
+        SchemeManager.ReloadWindows((action, param, data, flags) =>
+        {
+            Check(action == 0x57 && param == 0 && data == IntPtr.Zero, "SPI_SETCURSORS arguments");
+            calls.Add(flags);
+            return true;
+        });
+        Check(calls.SequenceEqual(new uint[] { 2 }), "Refresh should only send a change notification");
+        calls.Clear();
+        SchemeManager.ReloadWindows((action, param, data, flags) =>
+        {
+            calls.Add(flags);
+            return flags == 0;
+        });
+        Check(calls.SequenceEqual(new uint[] { 2, 0 }), "Retry refresh without flags");
+        ExpectFailure(() => SchemeManager.ReloadWindows((action, param, data, flags) => false));
+
         string id = Guid.NewGuid().ToString("N");
         string path = @"Software\BowCursor-Test-" + id;
         string folder = Path.GetFullPath("artifacts/test-" + id);
