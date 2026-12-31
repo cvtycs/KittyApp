@@ -146,6 +146,7 @@ static partial class Checks
 
     static void TaskbarRecoveryTests()
     {
+        CheckOverlaySizing();
         var trays = new List<TaskbarTrim.Tray>();
         var surfaces = new List<Window>();
         var palette = Palette.All[0];

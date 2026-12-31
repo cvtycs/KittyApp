@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using BowCursor;
 using Screen = System.Windows.Forms.Screen;
 
 static partial class Checks
@@ -42,6 +43,31 @@ static partial class Checks
                 Screen.FromHandle(handle).DeviceName == screen.DeviceName, "Passive window placement");
             Check(GetWindowRect(handle, out var r), "Read hidden probe location");
             Console.WriteLine("OK    Hidden, non-activating window at " + r.Left + ", " + r.Top);
+        }
+        finally { probe.Close(); }
+        CheckOverlaySizing();
+    }
+
+    static void CheckOverlaySizing()
+    {
+        var area = TestDisplay().WorkingArea;
+        var probe = new Window();
+        Companion.Configure(probe, true);
+        PrepareTestWindow(probe);
+        try
+        {
+            var handle = new WindowInteropHelper(probe).EnsureHandle();
+            int width = System.Windows.Forms.SystemInformation.MaxWindowTrackSize.Width + 128;
+            int x = area.Left + 24, y = area.Top + 24;
+            Check(SetWindowPos(handle, IntPtr.Zero, x, y, width, 80, 4 | 16), "Try standard overlay resize");
+            Check(GetWindowRect(handle, out var initial), "Read standard resize bounds");
+            TaskbarTrim.FitSurface(handle, new Rect(x, y, width, 80));
+            ProcessUi();
+            Check(!IsWindowVisible(handle) && !probe.IsActive && GetWindowRect(handle, out var r) &&
+                r.Left == x && r.Top == y && r.Right - r.Left == width && r.Bottom - r.Top == 80,
+                "Restore physical bounds after a display size transition");
+            Console.WriteLine("OK    Hidden overlay width after resolution change: " +
+                (initial.Right - initial.Left) + " to " + width + ".");
         }
         finally { probe.Close(); }
     }

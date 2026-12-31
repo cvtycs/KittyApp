@@ -54,6 +54,18 @@ namespace BowCursor
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
 
+        // While a display mode is changing, Windows may still constrain
+        // regular resizes to the previous desktop's maximum tracking size.
+        // Reapply Explorer's physical bounds to our passive window only.
+        // WM_WINDOWPOSCHANGED still lets WPF update the rendering surface.
+        internal static void FitSurface(IntPtr window, Rect surface)
+        {
+            const int noZOrder = 4, noActivate = 16, noSendChanging = 0x0400;
+            if (!SetWindowPos(window, IntPtr.Zero, (int)surface.X, (int)surface.Y,
+                (int)surface.Width, (int)surface.Height, noActivate | noZOrder | noSendChanging))
+                throw new System.ComponentModel.Win32Exception();
+        }
+
         // Start can put both the tray and its own transparent surface above us.
         // Traverse only our immediate predecessors, never reorder shell windows.
         internal static bool Covered(IntPtr trim, IntPtr tray, IntPtr shell, Func<IntPtr, uint, IntPtr> neighbor)
@@ -593,13 +605,10 @@ namespace BowCursor
                 }
                 if (resized || moved || !Window.IsVisible || !InPlace())
                 {
-                    bool showing = !Window.IsVisible;
                     Companion.MoveOverlay(Window, surface);
                     handle = new WindowInteropHelper(Window).Handle;
-                    // Some desktop sessions apply the initial WPF bounds on
-                    // Show. Reposition the now-visible HWND once before
-                    // treating a mismatch as a stale surface.
-                    if (showing && !InPlace()) Companion.MoveOverlay(Window, surface);
+                    if (!InPlace() && IsWindowVisible(handle) && !ShellCloaked(handle))
+                        FitSurface(handle, surface);
                     // A stale native window (e.g. hidden externally) must be
                     // rebuilt on the next layout, even with identical bounds.
                     if (!InPlace())
