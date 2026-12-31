@@ -27,8 +27,8 @@ namespace BowCursor
             Directory.CreateDirectory(Root);
             using (var gate = TryLock())
             {
-                if (gate == null || Installed() > Current) return;
-                string path = LocalRunner();
+                if (gate == null || Installed() >= Current) return;
+                string path = CopyCurrent();
                 if (!ValidAssembly(path, Current)) throw new InvalidDataException("Ошибка проверки установленной версии.");
                 var digest = Releases.Digest(File.ReadAllBytes(path));
                 LocalFiles.AtomicWrite(ActiveFile, Encoding.UTF8.GetBytes(Current.ToString(3) + "\n" + digest), true);
@@ -79,8 +79,11 @@ namespace BowCursor
             return info.Name == "KittyApp" && info.Version.ToString(3) == version.ToString(3);
         }
 
-        public Version Installed()
+        public Version Installed() => Installed(out _);
+
+        internal Version Installed(out string digest)
         {
+            digest = null;
             try
             {
                 if (!File.Exists(ActiveFile)) return null;
@@ -89,25 +92,52 @@ namespace BowCursor
                 var file = AppPath(v);
                 if (!File.Exists(file) || new FileInfo(file).Length > 32 * 1024 * 1024 ||
                     fields[1] != Releases.Digest(File.ReadAllBytes(file)) || !ValidAssembly(file, v)) return null;
+                digest = fields[1];
                 return v;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is BadImageFormatException) { return null; }
         }
 
-        public void Install(Version version, Releases.Asset asset, byte[] bytes)
+        public void Install(Version version, Releases.Asset asset, byte[] bytes, bool repair = false)
         {
             if (bytes.Length != asset.size || Releases.Digest(bytes) != asset.digest)
                 throw new InvalidDataException("Контрольная сумма обновления не совпала. Текущая версия сохранена.");
             var file = AppPath(version);
+            if (repair && (version != Current || Installed() != version))
+                throw new InvalidDataException("Установленная версия изменилась. Проверьте обновления ещё раз.");
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             string temp = file + "." + Guid.NewGuid().ToString("N") + ".download";
+            string backup = repair ? file + "." + Guid.NewGuid().ToString("N") + ".tmp" : null;
             try
             {
                 LocalFiles.AtomicWrite(temp, bytes, false);
                 if (!ValidAssembly(temp, version)) throw new InvalidDataException("Версия EXE не совпала с тегом GitHub.");
-                if (File.Exists(file)) File.Replace(temp, file, null);
+                if (repair)
+                {
+                    // The running hub or companion may still have the installed image mapped.
+                    // Never write to it in place, or try to force a running process to quit.
+                    try
+                    {
+                        using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                        File.Replace(temp, file, backup);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        throw new InvalidDataException(Releases.CloseInstalled, e);
+                    }
+                }
+                else if (File.Exists(file)) File.Replace(temp, file, null);
                 else File.Move(temp, file);
-                LocalFiles.AtomicWrite(ActiveFile, Encoding.UTF8.GetBytes(version.ToString(3) + "\n" + asset.digest), true);
+                try
+                {
+                    LocalFiles.AtomicWrite(ActiveFile, Encoding.UTF8.GetBytes(version.ToString(3) + "\n" + asset.digest), true);
+                }
+                catch
+                {
+                    if (repair) File.Replace(backup, file, null);
+                    throw;
+                }
+                if (repair) File.Delete(backup);
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
         }
@@ -121,11 +151,12 @@ namespace BowCursor
             }
         }
 
-        public bool StartNewer(bool daily)
+        public bool StartNewer(bool daily, string approvedDigest = null)
         {
             if (Elevated) return false;
-            var installed = Installed();
-            if (installed == null || installed <= Current) return false;
+            var installed = Installed(out var digest);
+            if (installed == null || installed < Current ||
+                (installed == Current && (daily || digest != approvedDigest))) return false;
             using (var child = Process.Start(new ProcessStartInfo
             {
                 FileName = AppPath(installed),
@@ -137,6 +168,15 @@ namespace BowCursor
         }
 
         public string LocalRunner()
+        {
+            // Registering the daily task must not copy an external build over a
+            // verified installation of the same version and invalidate installed.txt.
+            var installed = Installed();
+            if (installed == null) throw new IOException("Не удалось проверить установленную копию KittyApp.");
+            return AppPath(installed);
+        }
+
+        string CopyCurrent()
         {
             var target = AppPath(Current);
             if (string.Equals(target, Executable, StringComparison.OrdinalIgnoreCase)) return target;

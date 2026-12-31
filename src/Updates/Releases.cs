@@ -17,6 +17,7 @@ namespace BowCursor
         public const string Repo = "https://github.com/" + Repository;
         // A public release asset scales independently of GitHub's shared REST rate limit.
         const string Feed = Repo + "/releases/latest/download/update.json";
+        internal const string CloseInstalled = "Эта сборка отличается от релиза на GitHub. Отключите помощника, закройте KittyApp и запустите скачанный с GitHub файл KittyApp.exe. В нём повторите проверку обновлений.";
         const int MaxSize = 32 * 1024 * 1024;
         static readonly HttpClient http = new HttpClient(new HttpClientHandler
         { AllowAutoRedirect = false, UseCookies = false, UseDefaultCredentials = false });
@@ -105,30 +106,53 @@ namespace BowCursor
             throw new InvalidDataException("Слишком много перенаправлений.");
         }
 
-        public static async Task<Version> Check(UpdateStore store, bool force)
+        public static async Task<Version> Check(UpdateStore store, bool force) =>
+            (await CheckBuild(store, force, null).ConfigureAwait(false)).Version;
+
+        internal enum BuildAction { None, Upgrade, OfferRepair, Repair, Restart }
+
+        internal static BuildAction Decide(UpdateStore store, Version latest, Asset asset, bool manual, string approved)
         {
-            if (!force && (!store.Enabled || !store.Due)) return null;
+            if (latest < UpdateStore.Current || (!manual && latest == UpdateStore.Current)) return BuildAction.None;
+            var installed = store.Installed(out var digest);
+            if (latest > UpdateStore.Current) return installed == null || latest > installed ? BuildAction.Upgrade : BuildAction.None;
+            if (installed > latest) return BuildAction.None;
+            if (installed == null) throw new InvalidDataException("Не удалось проверить установленную копию KittyApp. Откройте установщик заново.");
+            if (digest == asset.digest)
+                return Digest(File.ReadAllBytes(UpdateStore.Executable)) == digest ? BuildAction.None : BuildAction.Restart;
+            if (string.Equals(UpdateStore.Executable, store.AppPath(latest), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(CloseInstalled);
+            return approved == asset.digest ? BuildAction.Repair : BuildAction.OfferRepair;
+        }
+
+        // An equal version number can refer to an earlier local build. Compare
+        // verified digests only on a manual check and bind consent to that asset.
+        internal static async Task<(Version Version, string Digest)> CheckBuild(UpdateStore store, bool force, string approved)
+        {
+            if (!force && (!store.Enabled || !store.Due)) return default;
             Directory.CreateDirectory(store.Root);
             using (var gate = store.TryLock())
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55)))
             {
                 if (gate == null) throw new InvalidDataException("Проверка уже запущена в другом окне.");
-                if (!force && !store.Due) return null;
+                if (!force && !store.Due) return default;
                 var meta = await Download(Feed, 16384, timeout.Token).ConfigureAwait(false);
                 if (meta == null) throw new InvalidDataException("Пока нет опубликованных версий на GitHub.");
                 Version latest;
                 var asset = Parse(meta, out latest);
-                bool newer = latest > UpdateStore.Current && latest > (store.Installed() ?? UpdateStore.Current);
-                if (newer)
+                var action = Decide(store, latest, asset, force, approved);
+                if (action == BuildAction.OfferRepair) return (null, asset.digest);
+                if (action == BuildAction.Upgrade || action == BuildAction.Repair)
                 {
                     // Version is numeric and the origin and filename are fixed in the client.
                     string url = Repo + "/releases/download/" + asset.tag + "/KittyApp.exe";
                     var bytes = await Download(url, asset.size, timeout.Token).ConfigureAwait(false);
-                    if (!force && !store.Enabled) return null;
-                    store.Install(latest, asset, bytes);
+                    if (!force && !store.Enabled) return default;
+                    store.Install(latest, asset, bytes, action == BuildAction.Repair);
                 }
                 store.MarkChecked();
-                return newer ? latest : null;
+                if (action == BuildAction.None) return default;
+                return (latest, latest == UpdateStore.Current ? asset.digest : null);
             }
         }
     }

@@ -10,7 +10,7 @@ namespace BowCursor
     {
         UpdateStore store;
         bool checking;
-        string updateMessage;
+        string updateMessage, repairOffer, repairReady;
         bool restartReady, restarting;
         Func<bool> launchUpdate;
         UpdateNotice notice;
@@ -18,7 +18,7 @@ namespace BowCursor
         internal async void StartUpdates(UpdateStore userStore, Func<bool> launch = null)
         {
             store = userStore;
-            launchUpdate = launch ?? (() => store.StartNewer(false));
+            launchUpdate = launch ?? (() => store.StartNewer(false, repairReady));
             if (UpdateStore.Elevated) return;
             // Avoid hashing the entire EXE on every focus change.
             Activated += (_, __) => { if (UpdatesPanel.IsVisible) RefreshUpdates(); };
@@ -58,15 +58,18 @@ namespace BowCursor
         {
             VersionText.Text = "KittyApp " + Releases.Display(UpdateStore.Current);
             AutoCheck.IsChecked = store?.Enabled ?? true;
-            var local = store?.Installed();
-            restartReady = local != null && local > UpdateStore.Current;
+            string digest = null;
+            var local = store?.Installed(out digest);
+            restartReady = local != null && (local > UpdateStore.Current ||
+                (local == UpdateStore.Current && repairReady != null && digest == repairReady));
             UpdateDot.Visibility = restartReady ? Visibility.Visible : Visibility.Collapsed;
             var last = store?.LastCheck;
             CheckStatus.Text = checking ? "Ищем обновления на GitHub…" :
                 restartReady ? "Версия " + Releases.Display(local) + " установлена и готова к запуску." :
                 updateMessage ?? (last == null ? "Источник обновлений — cvtycs/KittyApp" :
                 "Последняя проверка " + last.Value.ToString("dd.MM.yyyy в HH:mm"));
-            CheckNow.Content = checking ? "Проверяю…" : restartReady ? "Перезапустить KittyApp" : "Проверить сейчас";
+            CheckNow.Content = checking ? "Проверяю…" : restartReady ? "Перезапустить KittyApp" :
+                repairOffer != null ? "Установить сборку GitHub" : "Проверить сейчас";
             CheckNow.IsEnabled = store != null && !checking;
             if (UpdateStore.Elevated)
             {
@@ -95,9 +98,15 @@ namespace BowCursor
             RefreshUpdates();
             try
             {
-                var version = await Releases.Check(store, manual);
-                updateMessage = "У вас последняя версия. Проверено " + DateTime.Now.ToString("dd.MM.yyyy в HH:mm") + ".";
-                if (version != null && IsLoaded) ShowUpdate(version);
+                var accepted = manual ? repairOffer : null;
+                var result = await Releases.CheckBuild(store, manual, accepted);
+                if (!manual && result.Version == null && (repairOffer != null || repairReady != null)) return;
+                repairOffer = result.Version == null ? result.Digest : null;
+                repairReady = result.Version == null ? null : result.Digest;
+                updateMessage = repairOffer != null
+                    ? "Номер версии совпадает, но сборка на GitHub отличается. Можно заменить установленную копию, сохранив настройки."
+                    : "У вас последняя версия. Проверено " + DateTime.Now.ToString("dd.MM.yyyy в HH:mm") + ".";
+                if (result.Version != null && IsLoaded && result.Version > UpdateStore.Current) ShowUpdate(result.Version);
             }
             catch (InvalidDataException e) { updateMessage = e.Message; }
             catch (Exception)

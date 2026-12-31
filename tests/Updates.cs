@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using BowCursor;
+using BuildAction = BowCursor.Releases.BuildAction;
 
 static partial class Checks
 {
@@ -60,6 +61,7 @@ static partial class Checks
                 Releases.ValidDestination(new Uri("https://release-assets.githubusercontent.com/someasset")), "Redirect restrictions");
             store.Install(v, asset, binary);
             Check(new UpdateStore(path).Installed() == v, "Stored release not usable on restart");
+            SameVersionUpdate(store, asset, binary);
             Check(HubInstance.HubTitle("KittyApp — Темы · Hello Kitty") &&
                 !HubInstance.HubTitle("KittyApp") && !HubInstance.HubTitle("Обновление KittyApp") &&
                 !HubInstance.HubTitle("Установка KittyApp"), "Only the interactive hub participates in replacement");
@@ -92,5 +94,40 @@ static partial class Checks
         {
             if (Directory.Exists(path)) Directory.Delete(path, true);
         }
+    }
+
+    static void SameVersionUpdate(UpdateStore store, Releases.Asset official, byte[] binary)
+    {
+        var version = UpdateStore.Current;
+        var installed = store.AppPath(version);
+        Check(Releases.Decide(store, version, official, true, null) == BuildAction.None,
+            "The installed and running copies match GitHub");
+        // A trailing byte changes the file's fingerprint, leaving its .NET version unchanged.
+        var otherBytes = (byte[])binary.Clone();
+        Array.Resize(ref otherBytes, otherBytes.Length + 1);
+        var other = new Releases.Asset { size = otherBytes.Length, digest = Releases.Digest(otherBytes) };
+        store.Install(version, other, otherBytes);
+        store.MarkCurrent();
+        Check(store.LocalRunner() == installed && store.Installed(out string digest) == version && digest == other.digest,
+            "Registration and scheduling must preserve a same-version installed build");
+        Check(Releases.Decide(store, version, official, false, official.digest) == BuildAction.None &&
+            Releases.Decide(store, new Version(0, 0, 0), official, true, official.digest) == BuildAction.None,
+            "Never auto-repair or downgrade");
+        Check(Releases.Decide(store, version, official, true, null) == BuildAction.OfferRepair &&
+            Releases.Decide(store, version, official, true, other.digest) == BuildAction.OfferRepair &&
+            Releases.Decide(store, version, official, true, official.digest) == BuildAction.Repair,
+            "Only explicit consent for the exact published digest authorizes repair");
+        Check(Releases.Decide(store, version, other, true, null) == BuildAction.Restart,
+            "A stale external copy may reopen the matching installed build");
+        using (File.OpenRead(installed)) ExpectFailure(() => store.Install(version, official, binary, true));
+        using (File.OpenRead(Path.Combine(store.Root, "installed.txt")))
+            ExpectFailure(() => store.Install(version, official, binary, true));
+        Check(store.Installed(out digest) == version && digest == other.digest,
+            "A lock on the executable or pointer must preserve the previous build");
+        store.Install(version, official, binary, true);
+        Check(store.Installed(out digest) == version && digest == official.digest &&
+            Releases.Decide(store, version, official, true, null) == BuildAction.None,
+            "Repair replaces both the executable and verified pointer exactly once");
+        Console.WriteLine("OK    Same version: manual repair, scheduled target, locks and rollback.");
     }
 }
