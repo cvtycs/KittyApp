@@ -593,11 +593,22 @@ namespace BowCursor
                 }
                 if (resized || moved || !Window.IsVisible || !InPlace())
                 {
+                    bool showing = !Window.IsVisible;
                     Companion.MoveOverlay(Window, surface);
                     handle = new WindowInteropHelper(Window).Handle;
+                    // Some desktop sessions apply the initial WPF bounds on
+                    // Show. Reposition the now-visible HWND once before
+                    // treating a mismatch as a stale surface.
+                    if (showing && !InPlace()) Companion.MoveOverlay(Window, surface);
                     // A stale native window (e.g. hidden externally) must be
                     // rebuilt on the next layout, even with identical bounds.
-                    if (!InPlace()) throw new System.ComponentModel.Win32Exception();
+                    if (!InPlace())
+                    {
+                        GetWindowRect(handle, out var actual);
+                        throw new InvalidOperationException("Taskbar surface placement failed. Expected " + surface +
+                            ", got " + actual.Rect + ", visible " + IsWindowVisible(handle) +
+                            ", cloaked " + ShellCloaked(handle) + ", flags " + GetWindowLong(handle, -20));
+                    }
                 }
             }
         }
@@ -661,6 +672,7 @@ namespace BowCursor
         readonly Func<IEnumerable<Tray>> detect;
         readonly Func<Window> createWindow;
         internal TrimState State { get; private set; } = TrimState.WaitingForExplorer;
+        internal event Action<Exception> RecoveryError;
 
         internal TaskbarTrim(Func<IEnumerable<Tray>> detect = null, Func<Window> createWindow = null)
         {
@@ -849,6 +861,7 @@ namespace BowCursor
                     catch (Exception ex) when (Companion.Transient(ex))
                     {
                         // Only the failing monitor needs a new surface.
+                        RecoveryError?.Invoke(ex);
                         Remove(hwnd);
                         State = TrimState.Retrying;
                     }

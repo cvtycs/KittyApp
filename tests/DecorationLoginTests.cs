@@ -11,13 +11,19 @@ using BowCursor;
 
 static partial class Checks
 {
-    static Process SignInStage(string stage, Guid id) => Process.Start(new ProcessStartInfo
+    static Process SignInStage(string stage, Guid id)
     {
-        FileName = typeof(Checks).Assembly.Location,
-        Arguments = stage + " " + id.ToString("N"),
-        UseShellExecute = false, CreateNoWindow = true,
-        WindowStyle = ProcessWindowStyle.Hidden, RedirectStandardOutput = true
-    });
+        var child = Process.Start(new ProcessStartInfo
+        {
+            FileName = typeof(Checks).Assembly.Location,
+            Arguments = stage + " " + id.ToString("N"),
+            UseShellExecute = false, CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden, RedirectStandardOutput = true
+        });
+        child.OutputDataReceived += (_, e) => { if (e.Data != null) Console.WriteLine(stage + " " + e.Data); };
+        child.BeginOutputReadLine();
+        return child;
+    }
 
     static void SignInChild(Guid id, bool interrupt)
     {
@@ -45,6 +51,7 @@ static partial class Checks
                         if (++windows == 3) File.WriteAllText(Path.Combine(folder, "refreshed"), "ok");
                         return new Window { Opacity = 0 };
                     });
+                trim.RecoveryError += e => Console.WriteLine("Tray recovery: " + e);
                 Check(pet.Options == Decorations.Taskbar && pet.Run(trim), "Start an approved taskbar-only companion");
                 Check(!pet.Run(trim), "No duplicate companion at simultaneous sign-in");
                 int code = app.Run();
@@ -100,7 +107,7 @@ static partial class Checks
                 using (var child = SignInStage("--interrupt-theme", id))
                 {
                     Check(child.WaitForExit(60000), "Interrupted install timed out");
-                    Check(child.ExitCode == 23, "Theme was not interrupted at confirmation " + child.StandardOutput.ReadToEnd());
+                    Check(child.ExitCode == 23, "Expected interruption after folder confirmation, got exit code " + child.ExitCode);
                 }
                 var icons = new IconManager(hive, folder);
                 var manager = new SchemeManager(hive, folder, () => { });
@@ -112,6 +119,7 @@ static partial class Checks
                 Check((int)pet.Options == 63 && pet.Active == color && pet.IconColor == color &&
                     File.ReadAllLines(Path.Combine(folder, "theme-selection.txt"))[1] == "1111" &&
                     File.ReadAllLines(Path.Combine(folder, "view.txt"))[0] == color.Key, "Sign-in settings survive immediate restart");
+                Console.WriteLine("Login profile persisted before all-users confirmation.");
                 pet.Refresh();
                 Check(requested == 0, "A silent update must not start a stopped helper");
                 pet.Resume();
@@ -125,8 +133,9 @@ static partial class Checks
                         void Await(TrimState expected)
                         {
                             Check(SpinWait.SpinUntil(() => child.HasExited || (pet.Running && pet.State == expected), 7000),
-                                "Waiting for " + expected + ", current state " + pet.State);
-                            if (child.HasExited) throw new Exception("Sign-in process exited " + child.StandardOutput.ReadToEnd());
+                                "Waiting for " + expected + ", current state " + pet.State + ", running " + pet.Running);
+                            if (child.HasExited) throw new Exception("Sign-in process exited with code " + child.ExitCode);
+                            Console.WriteLine("Login companion reached " + expected);
                         }
                         if (!SystemParameters.HighContrast)
                         {
@@ -148,8 +157,9 @@ static partial class Checks
                         Check(requested == 2, "Reopening an active helper does not duplicate it");
                         pet.Disable();
                         Check(child.WaitForExit(7000) && child.ExitCode == 0, "Clean companion exit " +
-                            (child.HasExited ? child.StandardOutput.ReadToEnd() : ""));
+                            (child.HasExited ? child.ExitCode.ToString() : "timed out"));
                     }
+                    catch (Exception ex) { Console.WriteLine("Login stage failure: " + ex); throw; }
                     finally
                     {
                         if (!child.HasExited) { pet.Disable(); child.WaitForExit(5000); }
@@ -166,6 +176,13 @@ static partial class Checks
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(ProfileKey(id), false);
+            // Abrupt termination intentionally leaves themed folder flags.
+            // Clear them only on the synthetic directories, so teardown
+            // never masks a failure in the preceding sign-in assertions.
+            string windows = Path.Combine(folder, "TestWindows");
+            if (Directory.Exists(windows))
+                foreach (string dir in Directory.GetDirectories(windows))
+                    File.SetAttributes(dir, File.GetAttributes(dir) & ~FileAttributes.ReadOnly);
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
         Console.WriteLine("OK    Sign-in: abrupt exit after confirmation, fresh process, late Explorer, restart, refresh and opt-out.");
