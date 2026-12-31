@@ -6,7 +6,7 @@ namespace BowCursor
 {
     internal static class DailySchedule
     {
-        public static string Name => "BowCursor Update - " + Environment.UserName;
+        public static string Name => "KittyApp Update - " + Environment.UserName;
         public const string Argument = "--daily-check";
 
         // A visible interactive-user task. No password, service or elevation.
@@ -16,6 +16,16 @@ namespace BowCursor
             dynamic scheduler = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
             scheduler.Connect();
             dynamic root = scheduler.GetFolder("\\");
+            string legacy = "BowCursor Update - " + Environment.UserName;
+            try
+            {
+                dynamic oldJob = root.GetTask(legacy);
+                dynamic oldAction = oldJob.Definition.Actions.Item(1);
+                if (oldAction.Arguments == Argument && ((string)oldAction.Path).StartsWith(
+                        store.Root + "\\", StringComparison.OrdinalIgnoreCase))
+                    root.DeleteTask(legacy, 0);
+            }
+            catch (Exception e) when (e.HResult == unchecked((int)0x80070002)) { }
             dynamic existing = null;
             try { existing = root.GetTask(Name); }
             catch (Exception e) when (e.HResult == unchecked((int)0x80070002)) { }
@@ -31,8 +41,8 @@ namespace BowCursor
                 if (old.Path == exe && old.Arguments == Argument) return;
             }
             dynamic job = scheduler.NewTask(0);
-            job.RegistrationInfo.Author = "BowCursor";
-            job.RegistrationInfo.Description = "Ежедневная проверка новых версий BowCursor на GitHub. Отключается в разделе «Обновления».";
+            job.RegistrationInfo.Author = "KittyApp";
+            job.RegistrationInfo.Description = "Ежедневная проверка новых версий KittyApp на GitHub. Отключается в разделе «Обновления».";
             job.Settings.StartWhenAvailable = true;
             job.Settings.DisallowStartIfOnBatteries = false;
             job.Settings.StopIfGoingOnBatteries = false;

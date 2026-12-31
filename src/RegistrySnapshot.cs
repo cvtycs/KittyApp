@@ -14,7 +14,9 @@ namespace BowCursor
         internal const string Cursors = @"Control Panel\Cursors";
         internal const string Schemes = Cursors + @"\Schemes";
         internal const string Themes = @"Software\Microsoft\Windows\CurrentVersion\Themes";
-        internal const string Name = "BowCursor";
+        internal const string Name = "KittyApp";
+        internal const string LegacyName = "BowCursor";
+        internal readonly string SchemeName;
         internal const string ThemeOption = "ThemeChangesMousePointers";
 
         sealed class Field
@@ -26,18 +28,19 @@ namespace BowCursor
         }
 
         readonly List<Field> fields = Role.All.Select(r => new Field(Cursors, r.Key)).ToList();
-        RegistrySnapshot()
+        RegistrySnapshot(bool legacy)
         {
+            SchemeName = legacy ? LegacyName : Name;
             fields.Add(new Field(Cursors, ""));
             fields.Add(new Field(Cursors, "Scheme Source"));
             fields.Add(new Field(Cursors, "CursorBaseSize"));
-            fields.Add(new Field(Schemes, Name));
+            fields.Add(new Field(Schemes, SchemeName));
             fields.Add(new Field(Themes, ThemeOption));
         }
 
-        public static RegistrySnapshot Capture(RegistryKey root)
+        public static RegistrySnapshot Capture(RegistryKey root, bool legacy = false)
         {
-            var snap = new RegistrySnapshot();
+            var snap = new RegistrySnapshot(legacy);
             foreach (var group in snap.fields.GroupBy(f => f.Path))
                 using (var key = root.OpenSubKey(group.Key))
                 {
@@ -73,7 +76,7 @@ namespace BowCursor
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream, Encoding.UTF8))
             {
-                writer.Write("BowCursor/1");
+                writer.Write(SchemeName + "/1");
                 foreach (var f in fields)
                 {
                     writer.Write(f.Key);
@@ -95,8 +98,9 @@ namespace BowCursor
                     throw InvalidBackup();
             using (var reader = new BinaryReader(new MemoryStream(data, 0, data.Length - 32), Encoding.UTF8))
             {
-                var result = new RegistrySnapshot();
-                if (reader.ReadString() != "BowCursor/1") throw InvalidBackup();
+                var header = reader.ReadString();
+                if (header != "BowCursor/1" && header != "KittyApp/1") throw InvalidBackup();
+                var result = new RegistrySnapshot(header == "BowCursor/1");
                 foreach (var f in result.fields)
                 {
                     if (reader.ReadString() != f.Key) throw InvalidBackup();

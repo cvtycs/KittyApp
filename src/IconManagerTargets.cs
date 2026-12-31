@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+namespace BowCursor
+{
+    internal sealed partial class IconManager
+    {
+        const string DesktopIcons = @"Software\Microsoft\Windows\CurrentVersion\Explorer\CLSID\";
+        readonly RegistryKey root;
+        readonly string storage, testRoot;
+        public static IconManager Windows() => new IconManager(Registry.CurrentUser, SchemeManager.UserFolder, true);
+
+        internal IconManager(RegistryKey root, string folder, bool live = false)
+        {
+            this.root = root;
+            storage = Path.GetFullPath(Path.Combine(folder, "Icons"));
+            testRoot = live ? null : Path.GetFullPath(Path.Combine(folder, "TestWindows"));
+        }
+
+        string Folder(string name, Environment.SpecialFolder folder) =>
+            testRoot != null ? Path.Combine(testRoot, name) : Environment.GetFolderPath(folder);
+
+        string Programs => Folder("Programs", Environment.SpecialFolder.Programs);
+        string Extra => Path.Combine(Programs, "KittyApp");
+        string Downloads()
+        {
+            if (testRoot != null) return Path.Combine(testRoot, "Downloads");
+            var id = new Guid("374DE290-123F-4565-9164-39C4925E467B");
+            int hr = SHGetKnownFolderPath(ref id, 0, IntPtr.Zero, out IntPtr name);
+            try { return hr == 0 ? Marshal.PtrToStringUni(name) : null; }
+            finally { Marshal.FreeCoTaskMem(name); }
+        }
+
+        [DllImport("shell32.dll")]
+        static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        static extern int GetPackagesByPackageFamily(string family, ref uint count, IntPtr names, ref uint length, IntPtr buffer);
+
+        enum Kind { Desktop, Folder, Link, Extra }
+        sealed class Target
+        {
+            public Kind Type;
+            public string Path, Name, Role, Label, Source, Arguments, Executable;
+            public string Id => Type + "|" + Path + "|" + Name;
+        }
+
+        static string AppRole(string name)
+        {
+            var n = name.ToLowerInvariant();
+            if (n.Contains("chrome")) return "chrome";
+            if (n.Contains("visual studio code") || n.Contains("vscode")) return "vscode";
+            if (n.Contains("microsoft edge")) return "edge";
+            if (n == "microsoft store") return "store";
+            if (n == "file explorer" || n == "explorer" || n == "проводник") return "explorer";
+            if (n == "settings" || n == "параметры") return "settings";
+            if (n == "windows update" || n == "центр обновления windows") return "windows";
+            if (n == "control panel" || n == "панель управления") return "control";
+            if (n.Contains("powershell") || n.Contains("terminal") || n.Contains("command prompt") || n == "командная строка" || n == "терминал") return "terminal";
+            if (n == "notepad" || n == "блокнот") return "notepad";
+            if (n == "paint") return "paint";
+            if (n == "calculator" || n == "калькулятор") return "calculator";
+            if (n == "почта" || n == "mail" || n.Contains("outlook")) return "mail";
+            foreach (var role in new[] { "firefox", "telegram", "discord", "steam", "word", "excel", "powerpoint" })
+                if (n == role || n.StartsWith(role + " ") || n.StartsWith("microsoft " + role) || n == "mozilla " + role)
+                    return role;
+            return "app";
+        }
+
+        // Never follow a junction, a cloud placeholder, or a network redirect.
+        static bool Local(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !Path.IsPathRooted(path) || path.StartsWith(@"\\")) return false;
+            try
+            {
+                if (new DriveInfo(Path.GetPathRoot(path)).DriveType != DriveType.Fixed) return false;
+                for (string part = path; part != null; part = Path.GetDirectoryName(part))
+                    if ((File.GetAttributes(part) & (FileAttributes.ReparsePoint | FileAttributes.Offline)) != 0) return false;
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return false; }
+        }
+
+        static bool Eligible(string path)
+        {
+            if (!Local(path)) return false;
+            var file = new FileInfo(path);
+            return file.Exists && file.Length <= 512 * 1024 && !file.IsReadOnly;
+        }
+
+        static IEnumerable<string> Links(string directory, int depth)
+        {
+            if (!Local(directory)) yield break;
+            string[] files, subdirs;
+            try
+            {
+                files = Directory.GetFiles(directory, "*.lnk");
+                subdirs = depth > 0 ? Directory.GetDirectories(directory) : Array.Empty<string>();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { yield break; }
+            foreach (string file in files)
+            {
+                var name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+                if (name == "kittyapp" || name == "bowcursor" || name.Contains("uninstall") || name.Contains("удалить")) continue;
+                if (Path.GetExtension(file).Equals(".lnk", StringComparison.OrdinalIgnoreCase) && Eligible(file)) yield return file;
+            }
+            foreach (string sub in subdirs)
+            {
+                var name = Path.GetFileName(sub).ToLowerInvariant();
+                if (name == "startup" || name == "автозагрузка" || name == "kittyapp") continue;
+                foreach (string file in Links(sub, depth - 1)) yield return file;
+            }
+        }
+
+        List<Target> Inventory(Journal journal = null)
+        {
+            var targets = new List<Target>();
+            void Desktop(string clsid, string label, string role, string name = "")
+            {
+                targets.Add(new Target { Type = Kind.Desktop, Path = DesktopIcons + "{" + clsid + @"}\DefaultIcon",
+                    Role = role, Name = name, Label = "Рабочий стол · " + label });
+            }
+            Desktop("20D04FE0-3AEA-1069-A2D8-08002B30309D", "Этот компьютер", "pc");
+            Desktop("59031A47-3F72-44A7-89C5-5595FE6B30EE", "Файлы пользователя", "user");
+            Desktop("F02C1A0D-BE21-4350-88B0-7367FC96EF3C", "Сеть", "network");
+            Desktop("5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0", "Панель управления", "control");
+            const string bin = "645FF040-5081-101B-9F08-00AA002F954E";
+            Desktop(bin, "Корзина", "recycle-full");
+            Desktop(bin, "Корзина", "recycle-full", "full");
+            Desktop(bin, "Корзина", "recycle", "empty");
+
+            string desktop = Folder("Desktop", Environment.SpecialFolder.DesktopDirectory);
+            void Known(string path, string role, string label)
+            {
+                // Only change existing customized folders. Never create metadata in arbitrary directories.
+                if (!Local(path) || (File.GetAttributes(path) & (FileAttributes.ReadOnly | FileAttributes.System)) == 0) return;
+                var file = Path.Combine(path, "desktop.ini");
+                if (Eligible(file) && !targets.Any(t => t.Path.Equals(file, StringComparison.OrdinalIgnoreCase)))
+                    targets.Add(new Target { Type = Kind.Folder, Path = file, Role = role, Label = "Папки · " + label });
+            }
+            Known(desktop, "desktop", "Рабочий стол");
+            Known(Downloads(), "downloads", "Загрузки");
+            Known(Folder("Documents", Environment.SpecialFolder.MyDocuments), "documents", "Документы");
+            Known(Folder("Pictures", Environment.SpecialFolder.MyPictures), "pictures", "Изображения");
+            Known(Folder("Music", Environment.SpecialFolder.MyMusic), "music", "Музыка");
+            Known(Folder("Videos", Environment.SpecialFolder.MyVideos), "videos", "Видео");
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Personal(string location, string dir, bool recursive)
+            {
+                foreach (var path in Links(dir, recursive ? 6 : 0))
+                {
+                    if (!seen.Add(path)) continue;
+                    var name = Path.GetFileNameWithoutExtension(path);
+                    targets.Add(new Target { Type = Kind.Link, Path = path, Role = AppRole(name), Label = location + " · " + name });
+                }
+            }
+            Personal("Рабочий стол", desktop, false);
+            Personal("Пуск", Programs, true);
+            var existing = new HashSet<string>(targets.Where(t => t.Type == Kind.Link).Select(t => t.Role));
+            Personal("Панель задач", testRoot != null ? Path.Combine(testRoot, "Taskbar") :
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), false);
+
+            if (!Local(Programs) || (Directory.Exists(Extra) && !Local(Extra))) return targets;
+            foreach (string path in Links(Extra, 0))
+            {
+                string name = Path.GetFileNameWithoutExtension(path);
+                var link = new Target { Type = Kind.Extra, Path = path, Role = AppRole(name), Label = "Пуск / KittyApp · " + name };
+                existing.Add(link.Role);
+                if (journal?.Entries.ContainsKey(link.Id) == true) targets.Add(link);
+            }
+            // No changes in ProgramData or the public desktop. Supply missing per-user
+            // Start menu links so that shared shortcuts can keep their original appearance.
+            void Add(string name, string role, string source = null, string args = "", string executable = null)
+            {
+                if (!existing.Add(role)) return;
+                var file = Path.Combine(Extra, name + ".lnk");
+                targets.Add(new Target { Type = Kind.Extra, Path = file, Role = role, Source = source,
+                    Arguments = args, Executable = executable, Label = "Пуск / KittyApp · " + name });
+            }
+            Add("Параметры", "settings", null, "ms-settings:");
+            Add("Центр обновления Windows", "windows", null, "ms-settings:windowsupdate");
+            Add("Проводник", "explorer");
+            void SystemApp(string name, string role, string exe)
+            {
+                string path = Path.Combine(Environment.SystemDirectory, exe);
+                if (File.Exists(path)) Add(name, role, executable: path);
+            }
+            SystemApp("Калькулятор", "calculator", "calc.exe");
+            SystemApp("Блокнот", "notepad", "notepad.exe");
+            SystemApp("Paint", "paint", "mspaint.exe");
+            SystemApp("Панель управления", "control", "control.exe");
+            void Inbox(string name, string role, string package, string appId = "App")
+            {
+                if (testRoot != null || existing.Contains(role)) return;
+                string family = "Microsoft." + package + "_8wekyb3d8bbwe";
+                uint count = 0, length = 0;
+                if (GetPackagesByPackageFamily(family, ref count, IntPtr.Zero, ref length, IntPtr.Zero) == 122 && count > 0)
+                    Add(name, role, args: @"shell:AppsFolder\" + family + "!" + appId);
+            }
+            Inbox("Paint", "paint", "Paint");
+            Inbox("Microsoft Store", "store", "WindowsStore");
+            Inbox("Калькулятор", "calculator", "WindowsCalculator");
+            Inbox("Блокнот", "notepad", "WindowsNotepad");
+            Inbox("Почта", "mail", "OutlookForWindows", "Microsoft.OutlookforWindows");
+            Inbox("Терминал", "terminal", "WindowsTerminal");
+            SystemApp("Windows PowerShell", "terminal", @"WindowsPowerShell\v1.0\powershell.exe");
+            foreach (var path in Links(Folder("CommonPrograms", Environment.SpecialFolder.CommonPrograms), 6)
+                .Concat(Links(Folder("CommonDesktop", Environment.SpecialFolder.CommonDesktopDirectory), 0)))
+            {
+                var name = Path.GetFileNameWithoutExtension(path);
+                var role = AppRole(name);
+                if (role != "app") Add(name, role, path);
+            }
+            return targets;
+        }
+
+        HashSet<string> preview;
+        [Flags]
+        internal enum Group { Desktop = 1, Folders = 2, Shortcuts = 4, All = Desktop | Folders | Shortcuts }
+        public string[] DescribeTargets(Group groups = Group.All)
+        {
+            var targets = Inventory(CanRestore ? ReadJournal() : null);
+            preview = new HashSet<string>(targets.Select(t => t.Id));
+            return targets.Where(t => groups.HasFlag(t.Type == Kind.Folder ? Group.Folders : t.Type == Kind.Desktop
+                ? Group.Desktop : Group.Shortcuts)).Select(t => t.Label).Distinct().OrderBy(s => s).ToArray();
+        }
+    }
+}

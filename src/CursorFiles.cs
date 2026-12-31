@@ -20,7 +20,7 @@ namespace BowCursor
 
         // Average a supersampled premultiplied rendering before converting to
         // straight BGRA. Doing these steps in reverse darkens translucent edges.
-        static byte[] Bitmap(DrawingImage picture, int side)
+        internal static byte[] Bitmap(DrawingImage picture, int side)
         {
             int ss = side <= 64 ? 4 : 2;
             int width = side * ss;

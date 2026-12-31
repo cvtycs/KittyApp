@@ -12,6 +12,11 @@ namespace BowCursor
 {
     public partial class MainWindow
     {
+        enum Section { Cursors, Icons, Themes }
+        Section section;
+        bool WithIcons => section != Section.Cursors;
+        bool WithCursors => section != Section.Icons;
+        string SectionTitle => section == Section.Icons ? "Иконки" : section == Section.Themes ? "Темы" : "Курсоры";
         bool inHub = true, savedOnly;
         readonly HashSet<string> favorites = new HashSet<string>(StringComparer.Ordinal);
 
@@ -51,21 +56,45 @@ namespace BowCursor
         void ShowScreen(bool hub)
         {
             inHub = hub;
-            Title = hub ? "BowCursor — Каталог курсоров" : "BowCursor — " + selected.Owner.Title;
+            Title = "KittyApp — " + SectionTitle + (hub ? "" : " · " + selected.Owner.Title);
+            HubTitle.Text = section == Section.Themes ? "Темы оформления" : "Наборы " + SectionTitle.ToLowerInvariant();
+            foreach (var tab in new[] { CursorTab, IconTab, ThemeTab })
+            {
+                bool on = tab == (section == Section.Themes ? ThemeTab : WithIcons ? IconTab : CursorTab);
+                tab.Background = on ? Ink.Color("#FCE4EE") : Brushes.Transparent;
+                tab.Foreground = Ink.Color(on ? "#C62962" : "#685367");
+            }
             Hub.Visibility = hub ? Visibility.Visible : Visibility.Collapsed;
-            Gallery.Visibility = GalleryBar.Visibility = GalleryHeader.Visibility = ApplyButton.Visibility =
+            GalleryScroll.Visibility = GalleryBar.Visibility = GalleryHeader.Visibility = ApplyButton.Visibility =
                 hub ? Visibility.Collapsed : Visibility.Visible;
-            CatalogGlyph.Data = (Geometry)FindResource(hub ? "GridIcon" : "BackIcon");
+            GalleryScroll.ScrollToTop();
             RestoreButton.Margin = new Thickness(0, 0, hub ? 0 : 12, 0);
             HeroTitle.Text = selected.Owner.Title;
-            HeroSubtitle.Text = "Выберите цвет набора";
+            bool theme = section == Section.Themes;
+            PartsPanel.Visibility = theme && !hub ? Visibility.Visible : Visibility.Collapsed;
+            if (theme) GalleryScroll.Visibility = Visibility.Collapsed;
+            GalleryTools.Visibility = theme ? Visibility.Collapsed : Visibility.Visible;
+            ThemeTools.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
+            HeroSubtitle.Text = theme ? "Выберите цвет и части оформления" : "Выберите цвет набора";
             HideToast();
             if (hub) ShowPacks();
+        }
+
+        void ChooseSection(object sender, RoutedEventArgs e)
+        {
+            if (Overlay.IsVisible || busy) return;
+            section = sender == CursorTab ? Section.Cursors : sender == IconTab ? Section.Icons : Section.Themes;
+            savedOnly = false;
+            Search.Clear();
+            PackScroll.ScrollToTop();
+            ShowScreen(true);
+            DisplayStatus();
         }
 
         void OpenPack(Palette color)
         {
             selected = color;
+            if (section == Section.Themes) InitializeParts();
             ShowScreen(false);
             FillSwatches();
             UpdatePalette();
@@ -116,13 +145,19 @@ namespace BowCursor
         Grid PackCard(Palette color)
         {
             var pack = color.Owner;
-            var examples = Role.Gallery.Select(role => new { role.Caption, Icon = role.Draw(color) }).ToArray();
+            var pointers = Role.Gallery.Select(r => new { r.Caption, Icon = r.Draw(color) });
+            string[] featured = { "explorer", "chrome", "vscode", "edge", "settings", "pc", "recycle", "pictures", "music",
+                "downloads", "windows", "telegram", "paint", "terminal", "mail", "calculator", "documents", "user" };
+            var icons = featured.Select(key => new { Caption = IconArt.Label(key), Icon = IconArt.Preview(key, color, 56) });
+            var examples = (section == Section.Icons ? icons : section == Section.Themes
+                ? icons.Take(9).Concat(pointers.Take(9)) : pointers).ToArray();
             int split = (examples.Length + 1) / 2;
             var preview = new
             {
                 pack.Title,
                 Cover = pack.Banner(color),
-                Summary = $"{Role.All.Length} курсоров  ·  {pack.Variants.Length} расцветок",
+                Summary = (WithCursors ? Role.All.Length + " курсоров  ·  " : "") +
+                    (WithIcons ? IconArt.Roles.Length + " иконки  ·  " : "") + pack.Variants.Length + " расцветок",
                 Rows = new[] { examples.Take(split), examples.Skip(split) }
             };
             var container = new Grid { Margin = new Thickness(0, 0, 0, 16) };

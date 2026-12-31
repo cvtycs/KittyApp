@@ -13,7 +13,7 @@ namespace BowCursor
 {
     internal static class Releases
     {
-        const string Repository = "cvtycs/cursor_win";
+        const string Repository = "cvtycs/KittyApp";
         public const string Repo = "https://github.com/" + Repository;
         // A public release asset scales independently of GitHub's shared REST rate limit.
         const string Feed = Repo + "/releases/latest/download/update.json";
@@ -42,18 +42,21 @@ namespace BowCursor
             return Version.TryParse(text, out v) && v.Build >= 0 && v.Revision < 0 && v.ToString(3) == text;
         }
 
+        public static string Display(Version v) => v.Build == 0 ? v.ToString(2) : v.ToString(3);
+
         internal static Asset Parse(byte[] data, out Version version)
         {
             Asset asset;
             using (var input = new MemoryStream(data))
                 asset = (Asset)new DataContractJsonSerializer(typeof(Asset)).ReadObject(input);
             if (asset == null || asset.repository != Repository || asset.tag == null ||
-                !asset.tag.StartsWith("v", StringComparison.Ordinal) || !ValidVersion(asset.tag.Substring(1), out version))
+                !asset.tag.StartsWith("v", StringComparison.Ordinal) ||
+                !ValidVersion(asset.tag == "v0.5" ? "0.5.0" : asset.tag.Substring(1), out version))
                 throw new InvalidDataException("Не удалось подтвердить источник и версию релиза.");
-            if (asset.name != "BowCursor.exe" || asset.size < 1024 || asset.size > MaxSize ||
+            if (asset.name != "KittyApp.exe" || asset.size < 1024 || asset.size > MaxSize ||
                 asset.digest?.Length != 71 || !asset.digest.StartsWith("sha256:", StringComparison.Ordinal) ||
                 !asset.digest.Skip(7).All(Uri.IsHexDigit))
-                throw new InvalidDataException("В релизе нет проверяемого файла BowCursor.exe.");
+                throw new InvalidDataException("В релизе нет проверяемого файла KittyApp.exe.");
             return asset;
         }
 
@@ -72,7 +75,7 @@ namespace BowCursor
                 if (!ValidDestination(uri)) throw new InvalidDataException("Неизвестный адрес обновления.");
                 using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
                 {
-                    request.Headers.UserAgent.ParseAdd("BowCursor/" + UpdateStore.Current);
+                    request.Headers.UserAgent.ParseAdd("KittyApp/" + UpdateStore.Current);
                     request.Headers.Accept.ParseAdd("application/octet-stream");
                     using (var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false))
                     {
@@ -119,7 +122,7 @@ namespace BowCursor
                 if (newer)
                 {
                     // Version is numeric and the origin and filename are fixed in the client.
-                    string url = Repo + "/releases/download/v" + latest.ToString(3) + "/BowCursor.exe";
+                    string url = Repo + "/releases/download/" + asset.tag + "/KittyApp.exe";
                     var bytes = await Download(url, asset.size, timeout.Token).ConfigureAwait(false);
                     if (!force && !store.Enabled) return null;
                     store.Install(latest, asset, bytes);

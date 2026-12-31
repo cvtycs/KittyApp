@@ -32,7 +32,7 @@ static partial class Checks
     static void Artwork()
     {
         var p = Palette.All.First();
-        File.WriteAllBytes("src/BowCursor.ico", CursorFiles.Encode(Role.All.First(), p, true));
+        File.WriteAllBytes("src/KittyApp.ico", IconArt.FileBytes("hub", p));
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
@@ -84,6 +84,12 @@ static partial class Checks
             Directory.CreateDirectory("artifacts");
             Updates(args.Contains("--live"));
             Artwork();
+            IconArtChecks();
+            IconManagement();
+            InstallationTests();
+            CompanionStartupTests();
+            CompanionTests();
+            TaskbarTrimTests();
             Persistence();
             SeparateProcesses();
             if (args.Contains("--export")) Export();

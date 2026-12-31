@@ -52,17 +52,17 @@ namespace BowCursor
 
         void RefreshUpdates()
         {
-            VersionText.Text = "BowCursor " + UpdateStore.Current;
+            VersionText.Text = "KittyApp " + Releases.Display(UpdateStore.Current);
             AutoCheck.IsChecked = store?.Enabled ?? true;
             var local = store?.Installed();
             restartReady = local != null && local > UpdateStore.Current;
             UpdateDot.Visibility = restartReady ? Visibility.Visible : Visibility.Collapsed;
             var last = store?.LastCheck;
             CheckStatus.Text = checking ? "Ищем обновления на GitHub…" :
-                restartReady ? "Версия " + local + " установлена и готова к запуску." :
-                updateMessage ?? (last == null ? "Источник обновлений — cvtycs/cursor_win" :
+                restartReady ? "Версия " + Releases.Display(local) + " установлена и готова к запуску." :
+                updateMessage ?? (last == null ? "Источник обновлений — cvtycs/KittyApp" :
                 "Последняя проверка " + last.Value.ToString("dd.MM.yyyy в HH:mm"));
-            CheckNow.Content = checking ? "Проверяю…" : restartReady ? "Перезапустить BowCursor" : "Проверить сейчас";
+            CheckNow.Content = checking ? "Проверяю…" : restartReady ? "Перезапустить KittyApp" : "Проверить сейчас";
             CheckNow.IsEnabled = store != null && !checking;
             if (UpdateStore.Elevated)
             {

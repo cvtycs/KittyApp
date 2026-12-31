@@ -5,10 +5,10 @@
     <UseWPF>true</UseWPF>
     <LangVersion>latest</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon Condition="Exists('BowCursor.ico')">BowCursor.ico</ApplicationIcon>
-    <Product>BowCursor</Product>
-    <Description>BowCursor · Коллекции курсоров для Windows</Description>
-    <Version>1.0.0</Version>
+    <ApplicationIcon Condition="Exists('KittyApp.ico')">KittyApp.ico</ApplicationIcon>
+    <Product>KittyApp</Product>
+    <Description>KittyApp · Курсоры, иконки и темы для Windows</Description>
+    <Version>0.5.0</Version>
     <DebugType>embedded</DebugType>
     <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
   </PropertyGroup>
@@ -16,6 +16,8 @@
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="Microsoft.CSharp" />
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
   </ItemGroup>

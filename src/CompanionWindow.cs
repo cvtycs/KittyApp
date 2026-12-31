@@ -1,0 +1,136 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+
+namespace BowCursor
+{
+    // Both overlays are our own top-level windows. No handles to other apps
+    // are used for anything except identifying the foreground and reading bounds.
+    internal sealed partial class Companion : Window
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        struct Bounds
+        {
+            public int Left, Top, Right, Bottom;
+            public Rect Rect => new Rect(Left, Top, Math.Max(0, Right - Left), Math.Max(0, Bottom - Top));
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct MonitorInfo { public int Size; public Bounds Monitor, Work; public uint Flags; }
+        delegate bool ChildCallback(IntPtr child, IntPtr param);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int pid);
+        [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr hwnd, ChildCallback callback, IntPtr param);
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+        [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out Bounds bounds, int cb);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowLong(IntPtr hwnd, int index);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+
+        static string ProcessName(int pid)
+        {
+            try { using (var app = Process.GetProcessById(pid)) return app.ProcessName; }
+            catch (Exception e) when (e is ArgumentException || e is Win32Exception || e is InvalidOperationException) { return ""; }
+        }
+
+        static Decorations Identify(string name)
+        {
+            if (name.Equals("SystemSettings", StringComparison.OrdinalIgnoreCase)) return Decorations.Settings;
+            if (name.Equals("WinStore.App", StringComparison.OrdinalIgnoreCase)) return Decorations.Store;
+            return Decorations.None;
+        }
+
+        static Decorations Identify(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return Decorations.None;
+            var name = new StringBuilder(128);
+            GetClassName(hwnd, name, name.Capacity);
+            GetWindowThreadProcessId(hwnd, out int pid);
+            var app = ProcessName(pid);
+            if (name.ToString() == "CabinetWClass" && app.Equals("explorer", StringComparison.OrdinalIgnoreCase))
+                return Decorations.Explorer;
+            if (!app.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase) ||
+                name.ToString() != "ApplicationFrameWindow") return Identify(app);
+            var found = Decorations.None;
+            EnumChildWindows(hwnd, (child, _) =>
+            {
+                GetWindowThreadProcessId(child, out int inner);
+                if (inner != pid) found = Identify(ProcessName(inner));
+                return found == Decorations.None;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        static bool ReadFrame(IntPtr hwnd, out Rect frame, out Rect work, out double scale)
+        {
+            var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
+            frame = work = Rect.Empty;
+            scale = 1;
+            if (IsIconic(hwnd) || !IsWindowVisible(hwnd) ||
+                !GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info) ||
+                DwmGetWindowAttribute(hwnd, 9, out Bounds bounds, Marshal.SizeOf(typeof(Bounds))) != 0) return false;
+            try { scale = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
+            catch (EntryPointNotFoundException) { } // Windows 10 before 1607
+            work = info.Work.Rect;
+            frame = Rect.Intersect(bounds.Rect, work);
+            return frame.Width >= 220 * scale && frame.Height >= 170 * scale;
+        }
+
+        // All rectangles use physical screen coordinates, including negative
+        // coordinates on a monitor to the left of the primary display.
+        internal static Rect Place(Rect frame, Rect work, double scale, int corner, bool menu)
+        {
+            double w = (menu ? 228 : 62) * scale, h = (menu ? 270 : 58) * scale;
+            bool right = corner == 0 || corner == 3;
+            bool bottom = corner <= 1;
+            double x = right ? frame.Right + 3 * scale : frame.Left - w - 3 * scale;
+            if (x + w > work.Right || x < work.Left)
+                x = right ? frame.Right - w - 20 * scale : frame.Left + 12 * scale;
+            double y = bottom ? frame.Bottom - h - 26 * scale : frame.Top + 85 * scale;
+            y = Math.Max(frame.Top + 52 * scale, y);
+            x = Math.Max(work.Left, Math.Min(work.Right - w, x));
+            y = Math.Max(work.Top, Math.Min(work.Bottom - h, y));
+            return new Rect(Math.Round(x), Math.Round(y), Math.Ceiling(w), Math.Ceiling(h));
+        }
+
+        internal static void Configure(Window window, bool passive)
+        {
+            window.WindowStyle = WindowStyle.None;
+            window.AllowsTransparency = true;
+            window.Background = Brushes.Transparent;
+            window.ResizeMode = ResizeMode.NoResize;
+            window.ShowActivated = window.ShowInTaskbar = window.Focusable = false;
+            window.Width = window.Height = 1;
+            window.Topmost = true;
+            window.SourceInitialized += (_, __) =>
+            {
+                const int extended = -20, noActivate = 0x08000000, toolWindow = 0x80, transparent = 0x20;
+                var handle = new WindowInteropHelper(window).Handle;
+                // AllowsTransparency creates a layered window. WS_EX_TRANSPARENT
+                // then passes all pointer input through the decorative frame.
+                int flags = noActivate | toolWindow | (passive ? transparent : 0);
+                SetWindowLong(handle, extended, GetWindowLong(handle, extended) | flags);
+                if ((GetWindowLong(handle, extended) & flags) != flags)
+                    throw new InvalidOperationException("Не удалось включить оформление без перехвата ввода.");
+            };
+        }
+
+        internal static void MoveOverlay(Window window, Rect target)
+        {
+            var handle = new WindowInteropHelper(window).EnsureHandle();
+            const int noZOrder = 4, noActivate = 16;
+            if (!SetWindowPos(handle, IntPtr.Zero, (int)target.X, (int)target.Y, (int)target.Width,
+                (int)target.Height, noActivate | noZOrder)) throw new Win32Exception();
+            if (!window.IsVisible) window.Show();
+        }
+    }
+}

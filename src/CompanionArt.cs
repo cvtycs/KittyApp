@@ -1,0 +1,102 @@
+using System;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using static BowCursor.Ink;
+
+namespace BowCursor
+{
+    internal sealed partial class Companion
+    {
+        internal sealed class Trim : FrameworkElement
+        {
+            public Palette Palette { get; set; }
+            protected override void OnRender(DrawingContext dc)
+            {
+                var p = Palette;
+                double w = ActualWidth, h = ActualHeight;
+                if (p == null || w < 60 || h < 60) return;
+                var d = new Ink(dc, p);
+                dc.DrawRoundedRectangle(null, new Pen(Fade(p.Main, p.Soft, 30), 2.5),
+                    new Rect(1.25, 1.25, w - 2.5, h - 2.5), 7, 7);
+                d.Heart(8, 8, 12, -16, p.Main, White, 3.8);
+                d.Sparkle(23, 5, 6, 9, Gold, White);
+                d.Bow(w - 18, h - 9, 24, -8, false, 5);
+                d.Heart(7, h - 9, 9, 13, p.Main, White);
+                d.Heart(19, h - 6, 6, -8, p.Soft, White);
+            }
+        }
+
+        internal static DrawingImage Badge(Palette p) => Picture(p, 62, 58, d =>
+        {
+            d.Oval(31, 31, 25, 24, Fade(p.Mist, p.Tint, 90), White, 4);
+            d.Oval(31, 31, 25, 24, null, p.Main, 2);
+            d.Kitty(31, 27, 55, -6, true);
+            d.Oval(19, 46, 5, 4, White, Plum, 1.7);
+            d.Oval(43, 46, 5, 4, White, Plum, 1.7);
+            d.Heart(31, 48, 10, 0, p.Main, White, 4);
+            d.Heart(10, 9, 11, -18, p.Main, White, 5);
+            d.Sparkle(54, 9, 9, -8, Gold, Plum);
+        });
+
+        // Avoid focusable child controls so keyboard input stays in the host app.
+        internal Border Panel(Palette p, bool expanded)
+        {
+            Border Hit(UIElement child, string name, Action click, bool accent = false)
+            {
+                var normal = accent ? p.Mist : Brushes.Transparent;
+                var item = new Border { Background = normal, Child = child, CornerRadius = new CornerRadius(10),
+                    Cursor = Cursors.Hand };
+                AutomationProperties.SetName(item, name);
+                item.MouseEnter += (_, __) => { if (expanded) item.Background = p.Tint; else item.Opacity = .88; };
+                item.MouseLeave += (_, __) => { item.Background = normal; item.Opacity = 1; };
+                bool pressed = false;
+                item.MouseLeftButtonDown += (_, e) => { pressed = e.ClickCount == 1; e.Handled = true; };
+                item.MouseLeftButtonUp += (_, e) =>
+                {
+                    if (!pressed) return;
+                    pressed = false;
+                    e.Handled = true;
+                    Act(click);
+                };
+                return item;
+            }
+            if (!expanded)
+            {
+                var badge = Hit(new Image { Source = Badge(p) }, "Меню KittyApp", () => menu = true);
+                badge.ToolTip = "KittyApp · Нажмите для быстрого доступа";
+                badge.MouseRightButtonUp += (_, __) => Act(() => menu = true);
+                return badge;
+            }
+            var list = new StackPanel();
+            var header = new DockPanel { Height = 50, Margin = new Thickness(4, 0, 0, 3) };
+            header.Children.Add(new Image { Source = Badge(p), Width = 45 });
+            var close = Hit(new TextBlock { Text = "×", FontSize = 21, Width = 28, Foreground = Plum,
+                VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center }, "Свернуть", () => { });
+            DockPanel.SetDock(close, Dock.Right);
+            header.Children.Add(close);
+            header.Children.Add(new TextBlock { Text = "KittyApp", Foreground = Plum, FontSize = 18, FontWeight = FontWeights.Bold,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 0, 0) });
+            list.Children.Add(header);
+            void Row(string caption, string role, Action action, bool accent = false)
+            {
+                var line = new StackPanel { Height = 33, Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, 0, 0) };
+                line.Children.Add(new Image { Source = IconArt.Preview(role, p, 23), Width = 23 });
+                line.Children.Add(new TextBlock { Text = caption, FontSize = 13, Foreground = Plum,
+                    FontWeight = accent ? FontWeights.SemiBold : FontWeights.Normal,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 0, 0) });
+                list.Children.Add(Hit(line, caption, action, accent));
+            }
+            Row("Открыть KittyApp", "hub", openHub, true);
+            Row("Документы", "documents", () => OpenFolder(Environment.SpecialFolder.MyDocuments));
+            Row("Изображения", "pictures", () => OpenFolder(Environment.SpecialFolder.MyPictures));
+            Row("Переместить в угол", "desktop", () => corner = (corner + 1) % 4);
+            Row("Скрыть до смены окна", "app", () => hidden = active);
+            Row("Выключить оформление", "settings", () => { disable(); Close(); });
+            return new Border { CornerRadius = new CornerRadius(16), Background = White, BorderBrush = p.Main,
+                BorderThickness = new Thickness(2), Padding = new Thickness(7), Child = list };
+        }
+    }
+}

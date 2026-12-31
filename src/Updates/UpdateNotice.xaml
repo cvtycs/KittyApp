@@ -1,6 +1,6 @@
 <Window x:Class="BowCursor.UpdateNotice" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="354" Height="128"
-        Title="Обновление BowCursor" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="394" Height="132"
+        Title="Обновление KittyApp" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
         FontFamily="Segoe UI" Foreground="#372535">
     <Window.Resources><ResourceDictionary Source="../Controls.xaml"/></Window.Resources>
@@ -11,10 +11,13 @@
             </Border>
             <StackPanel Margin="64,1,0,0">
                 <TextBlock FontSize="16" FontWeight="Bold" x:Name="Heading"/>
-                <TextBlock FontSize="13" Foreground="#725A6D" Margin="0,4,0,5" TextWrapping="Wrap" Width="242" HorizontalAlignment="Left"
-                           Text="Обновление установлено. Новая версия откроется при следующем запуске."/>
-                <Button Style="{StaticResource Flat}" Foreground="#CD215D" Click="ReadNotes" Height="28" Padding="0" HorizontalAlignment="Left"
-                        Content="Что нового  ↗"/>
+                <TextBlock FontSize="13" Foreground="#725A6D" Margin="0,4,0,13" Text="Обновление готово к запуску"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource Action}" Click="OpenApp" Height="35" Padding="12,0" FontSize="13"
+                            Content="Открыть приложение"/>
+                    <Button Style="{StaticResource Flat}" Foreground="#CD215D" Click="ReadNotes" Height="35" Padding="12,0" FontSize="13"
+                            Content="Что нового  ↗"/>
+                </StackPanel>
             </StackPanel>
             <Button HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource Small}" Width="25" Height="25"
                     Click="CloseNotice" AutomationProperties.Name="Закрыть">

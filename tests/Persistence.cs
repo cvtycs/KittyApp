@@ -70,6 +70,8 @@ static partial class Checks
                 fail = true;
                 ExpectFailure(() => manager.Apply(p, 32, files));
                 Check(reloads == 2 && !manager.ReadState().CanRestore && original.SequenceEqual(Capture(test).Encode()), "Failed apply must roll back");
+                ExpectFailure(() => manager.Apply(p, 32, files, () => throw new IOException("Icon failure")));
+                Check(!manager.ReadState().CanRestore && original.SequenceEqual(Capture(test).Encode()), "Failed icon change must roll cursors back");
                 manager.Apply(p, 48, files);
                 var applied = Capture(test).Encode();
                 Check(original.SequenceEqual(File.ReadAllBytes(manager.BackupPath)), "Original snapshot missing");
@@ -108,6 +110,11 @@ static partial class Checks
                 manager.Apply(p, 32, files);
                 manager.Restore();
                 Check(original.SequenceEqual(Capture(test).Encode()), "Restoring absence of values");
+                File.WriteAllBytes(manager.BackupPath, Capture(test, true).Encode());
+                manager.Apply(p, 32, files);
+                Check(manager.ReadState().SavedForLogin && manager.ReadState().Scheme == LegacyName, "Legacy scheme slot");
+                manager.Restore();
+                Check(original.SequenceEqual(Capture(test).Encode()), "Restored legacy backup");
                 Console.WriteLine("OK    Isolated registry: install, restart of manager, second color, exact restore, missing values, corrupt backup, rollback after failed apply and restore.");
             }
         }
@@ -143,5 +150,27 @@ static partial class Checks
         }
         using (var archive = ZipFile.OpenRead("Hello-Kitty.zip")) Check(archive.Entries.Count == 102, "ZIP count");
         Console.WriteLine("OK    Export: 102 cursors, 816 images checked via Win32.");
+        using (var file = File.Create("Hello-Kitty-Icons.zip"))
+        using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
+        {
+            foreach (var p in Catalog.Collections[0].Variants)
+                foreach (var icon in IconArt.Pack(p))
+                {
+                    using (var entry = zip.CreateEntry(p.Folder + icon.Key + ".ico").Open())
+                        entry.Write(icon.Value, 0, icon.Value.Length);
+                }
+        }
+        using (var zip = ZipFile.OpenRead("Hello-Kitty-Icons.zip"))
+        {
+            Check(zip.Entries.Count == Palette.All.Length * IconArt.Roles.Length, "ICO count");
+            foreach (var entry in zip.Entries)
+                using (var data = entry.Open())
+                {
+                    var decoder = new System.Windows.Media.Imaging.IconBitmapDecoder(data,
+                        System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                    Check(decoder.Frames.Select(f => f.PixelWidth).OrderBy(x => x).SequenceEqual(IconArt.Sizes), "ICO sizes");
+                }
+            Console.WriteLine($"OK    Export: {zip.Entries.Count} multi-size icons.");
+        }
     }
 }

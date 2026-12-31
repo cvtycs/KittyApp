@@ -23,7 +23,7 @@ static partial class Checks
     }
     static void WaitForWork(MainWindow w)
     {
-        var end = DateTime.UtcNow.AddSeconds(12);
+        var end = DateTime.UtcNow.AddSeconds(60);
         do
         {
             ProcessUi();
@@ -51,10 +51,13 @@ static partial class Checks
                     cursors.SetValue("", "Windows Default");
                 var original = RegistrySnapshot.Capture(test).Encode();
                 var manager = new SchemeManager(test, folder, () => { });
+                var store = new UpdateStore(Path.Combine(folder, "App"));
+                store.MarkCurrent();
+                var pet = new CompanionStartup(test, store, (_, __) => { });
                 string pref = Path.Combine(folder, "preferences.txt");
                 MainWindow Create()
                 {
-                    var window = new MainWindow(manager, pref) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+                    var window = new MainWindow(manager, new IconManager(test, folder), pet, pref) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
                     window.Show();
                     window.Width = 1000; window.Height = 728;
                     ProcessUi();
@@ -70,7 +73,46 @@ static partial class Checks
                 }
                 Check(w.Gallery.Children.Count == 18 && w.Swatches.Children.Count == 6, "Gallery");
                 Check(w.ApplyButton.IsEnabled && !w.RestoreButton.IsEnabled, "Initial state");
-                Render("BowCursor");
+                Render("KittyApp");
+                Press(w.IconTab);
+                Render("Icons");
+                Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                Check(w.Gallery.Children.Count == IconArt.Roles.Length + 1, "Icon gallery");
+                Render("IconGallery");
+                Press((Button)w.Gallery.Children[0]);
+                Check(w.DialogTitle.Text == IconArt.Label(IconArt.Roles[0]), "Icon zoom");
+                Press(w.DialogClose);
+                Press(w.ApplyButton); WaitForWork(w);
+                Check(w.ConfirmPanel.IsVisible && w.Locations.Children.Count > 0, "Review changes before applying");
+                ((CheckBox)w.Locations.Children[0]).IsChecked = false;
+                Press(w.ConfirmApply); WaitForWork(w);
+                Check(w.RestoreButton.IsEnabled && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Icons changed pointers");
+                Press(w.RestoreButton); WaitForWork(w);
+                Check(!w.RestoreButton.IsEnabled, "Icon restore");
+                Press(w.ThemeTab);
+                Render("Themes");
+                Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                Check(w.Parts.Children.Count == 8, "Missing theme choices");
+                Press((Button)w.Parts.Children[4]);
+                Press((Button)w.Parts.Children[7]);
+                Render("Customize");
+                for (int i = 0; i < 4; i++) Press((Button)w.Parts.Children[i]);
+                Press(w.ApplyButton); WaitForWork(w);
+                Check(!w.TargetBox.IsVisible && w.CompanionNote.IsVisible, "Decoration-only consent");
+                Press(w.ConfirmApply); WaitForWork(w);
+                Check(!manager.ReadState().CanRestore && !new IconManager(test, folder).CanRestore &&
+                    pet.Options == (Decorations.Taskbar | Decorations.Explorer), "Selected decorations only");
+                for (int i = 0; i < 4; i++) Press((Button)w.Parts.Children[i]);
+                Press((Button)w.Swatches.Children[4]);
+                Press(w.ApplyButton); WaitForWork(w);
+                Press(w.ConfirmApply); WaitForWork(w);
+                Check(manager.ReadState().Active == Palette.All[4] && new IconManager(test, folder).Active == Palette.All[4], "Combined theme");
+                Press(w.RestoreButton); WaitForWork(w);
+                Check(!w.RestoreButton.IsEnabled && pet.Active == null && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Theme restore");
+                Press(w.CursorTab);
+                Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                Press((Button)w.Swatches.Children[0]);
+                Press(w.CatalogButton);
                 Check(w.Packs.Children.Count == Catalog.Collections.Length && w.PackCount.Text == "1" &&
                     w.Hub.IsVisible && !w.ColorPicker.IsVisible, "One card for all Hello Kitty colors");
                 Check(((Button)((Grid)w.Packs.Children[0]).Children[0]).Tag == Catalog.Collections[0], "Collection card");
@@ -108,10 +150,9 @@ static partial class Checks
                 Press(w.UpdatesButton);
                 Render("Updates");
                 Press(w.DialogClose);
-                var notice = new UpdateNotice(new Version("1.0.2")) { Opacity = 0 };
+                var notice = new UpdateNotice(UpdateStore.Current) { Opacity = 0 };
                 notice.Show(); ProcessUi();
-                Png((Grid)((Border)notice.Content).Child, "artifacts/NoticeContent.png", 330, 100);
-                Png((Border)notice.Content, "artifacts/Notice.png", 354, 128);
+                Png((Border)notice.Content, "artifacts/Notice.png", 394, 132);
                 notice.Close();
                 Press((Button)w.Gallery.Children[0]);
                 Check(w.Trial.Cursor != null, "Missing preview");

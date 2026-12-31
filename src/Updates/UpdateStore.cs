@@ -20,7 +20,20 @@ namespace BowCursor
         string ActiveFile => Path.Combine(Root, "installed.txt");
         string CheckedFile => Path.Combine(Root, "checked.txt");
         string DisabledFile => Path.Combine(Root, "manual-only");
-        public string AppPath(Version v) => Path.Combine(Root, v.ToString(3), "BowCursor.exe");
+        public string AppPath(Version v) => Path.Combine(Root, v.ToString(3), "KittyApp.exe");
+
+        public void MarkCurrent()
+        {
+            Directory.CreateDirectory(Root);
+            using (var gate = TryLock())
+            {
+                if (gate == null || Installed() > Current) return;
+                string path = LocalRunner();
+                if (!ValidAssembly(path, Current)) throw new InvalidDataException("Ошибка проверки установленной версии.");
+                var digest = Releases.Digest(File.ReadAllBytes(path));
+                LocalFiles.AtomicWrite(ActiveFile, Encoding.UTF8.GetBytes(Current.ToString(3) + "\n" + digest), true);
+            }
+        }
 
         public bool Enabled
         {
@@ -63,7 +76,7 @@ namespace BowCursor
         static bool ValidAssembly(string file, Version version)
         {
             var info = AssemblyName.GetAssemblyName(file);
-            return info.Name == "BowCursor" && info.Version.ToString(3) == version.ToString(3);
+            return info.Name == "KittyApp" && info.Version.ToString(3) == version.ToString(3);
         }
 
         public Version Installed()

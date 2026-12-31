@@ -18,13 +18,15 @@ static partial class Checks
             store.Enabled = true;
             var v = UpdateStore.Current;
             var binary = File.ReadAllBytes(UpdateStore.Executable);
-            var json = "{\"tag\":\"v" + v + "\",\"repository\":\"cvtycs/cursor_win\"," +
-                "\"name\":\"BowCursor.exe\",\"size\":" + binary.Length +
+            var json = "{\"tag\":\"v" + v + "\",\"repository\":\"cvtycs/KittyApp\"," +
+                "\"name\":\"KittyApp.exe\",\"size\":" + binary.Length +
                 ",\"digest\":\"" + Releases.Digest(binary) + "\"}";
             var asset = Releases.Parse(Encoding.UTF8.GetBytes(json), out var version);
             Check(version == v, "Release version");
-            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("BowCursor.exe", "unknown.exe")), out _));
-            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("cvtycs/cursor_win", "other/repo")), out _));
+            Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("v" + v, "v0.5")), out var first);
+            Check(first == new Version(0, 5, 0) && Releases.Display(first) == "0.5", "First KittyApp release");
+            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("KittyApp.exe", "unknown.exe")), out _));
+            ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("cvtycs/KittyApp", "other/repo")), out _));
             ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("v"+v, "v"+v+"-beta")), out _));
             Check(!Releases.ValidDestination(new Uri("http://github.com/x")) &&
                 !Releases.ValidDestination(new Uri("https://github.com.example.com/x")) &&

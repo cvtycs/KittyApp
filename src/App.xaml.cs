@@ -12,6 +12,14 @@ namespace BowCursor
             base.OnStartup(e);
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             var store = UpdateStore.User();
+            if (e.Args.Length > 0 && e.Args[0] == CompanionStartup.Argument)
+            {
+                try { if (CompanionStartup.User().Run()) return; }
+                catch (Exception error) { MessageBox.Show(error.Message, "Оформление KittyApp"); }
+                Shutdown();
+                return;
+            }
+            if (Installation.HandleStartup(store, e.Args)) { Shutdown(); return; }
             bool daily = e.Args.Length == 1 && e.Args[0] == DailySchedule.Argument;
             if (daily && (!store.Enabled || UpdateStore.Elevated)) { Shutdown(); return; }
             try
@@ -19,6 +27,7 @@ namespace BowCursor
                 if (store.StartNewer(daily)) { Shutdown(); return; }
             }
             catch (Exception) { /* The original copy is still usable offline. */ }
+            if (!Installation.Prepare(store, daily)) { Shutdown(); return; }
             if (!daily)
             {
                 var window = new MainWindow();

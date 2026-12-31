@@ -21,6 +21,11 @@ namespace BowCursor
     public partial class MainWindow : Window
     {
         readonly SchemeManager manager;
+        readonly IconManager icons;
+        readonly CompanionStartup companion;
+        int PointerCount => WithCursors ? Role.Gallery.Length : 0;
+        int IconCount => WithIcons ? IconArt.Roles.Length : 0;
+        int TotalCount => PointerCount + IconCount;
         readonly string preferences;
         readonly List<Cursor> cursors = new List<Cursor>();
         readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
@@ -30,19 +35,26 @@ namespace BowCursor
         bool dark, hotspots, busy, ready;
         IInputElement previousFocus;
 
-        public MainWindow() : this(SchemeManager.Windows(), Path.Combine(SchemeManager.UserFolder, "view.txt")) { }
+        public MainWindow() : this(SchemeManager.Windows(), IconManager.Windows(), CompanionStartup.User(), Path.Combine(SchemeManager.UserFolder, "view.txt")) { }
 
-        internal MainWindow(SchemeManager manager, string preferences)
+        internal MainWindow(SchemeManager manager, IconManager icons, CompanionStartup companion, string preferences)
         {
+            this.companion = companion;
             this.manager = manager;
+            this.icons = icons;
             this.preferences = preferences;
             InitializeComponent();
+            ProfilePath.Text = @"%LOCALAPPDATA%\" + Path.GetFileName(SchemeManager.UserFolder);
             var available = SystemParameters.WorkArea;
             MinHeight = Math.Min(MinHeight, available.Height);
             MinWidth = Math.Min(MinWidth, available.Width);
             double scale = Math.Min(1, Math.Min(available.Width / 1000, (available.Height - 60) / 668));
             Height = 60 + 668 * scale; Width = 1000 * scale;
-            Logo.Source = Role.All[0].Draw(Palette.All[0]);
+            SizeChanged += (_, __) =>
+            {
+                UpdatesCaption.Visibility = SettingsCaption.Visibility = ActualWidth >= 900 ? Visibility.Visible : Visibility.Collapsed;
+            };
+            Logo.Source = IconArt.Preview("hub", Palette.All[0], 40);
             Icon = Logo.Source;
             toastTimer.Tick += (_, __) => HideToast();
             Closing += (_, e) => e.Cancel = busy;
@@ -186,7 +198,29 @@ namespace BowCursor
         {
             ReleaseCursors();
             Gallery.Children.Clear();
-            foreach (var role in Role.Gallery)
+            if (section == Section.Themes)
+            {
+                DrawParts();
+                return;
+            }
+            GalleryTitle.Text = section == Section.Themes ? "Иконки и курсоры" : SectionTitle;
+            GalleryCount.Text = TotalCount.ToString();
+            GalleryTip.Text = WithIcons ? "Нажмите, чтобы рассмотреть · прокрутите для просмотра" : "Наведите на курсор, чтобы примерить";
+            if (WithIcons)
+            {
+                foreach (var key in IconArt.Roles)
+                {
+                    var content = new StackPanel();
+                    content.Children.Add(new Image { Width = 54, Height = 54, Source = IconArt.Preview(key, selected, 54) });
+                    content.Children.Add(new TextBlock { Text = IconArt.Label(key), HorizontalAlignment = HorizontalAlignment.Center,
+                        Margin = new Thickness(0, 3, 0, 0) });
+                    var tile = new Button { Style = (Style)FindResource("Tile"), Tag = key, Content = content };
+                    AutomationProperties.SetName(tile, IconArt.Label(key));
+                    tile.Click += (_, __) => OpenDetail(Array.IndexOf(IconArt.Roles, key));
+                    Gallery.Children.Add(tile);
+                }
+            }
+            if (WithCursors) foreach (var role in Role.Gallery)
             {
                 var box = new Grid { Width = 49, Height = 49 };
                 DrawPointer(box, role);
@@ -195,7 +229,7 @@ namespace BowCursor
                 content.Children.Add(new TextBlock { Text = role.Caption, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) });
                 var button = new Button { Style = (Style)FindResource("Tile"), Tag = role, Content = content };
                 AutomationProperties.SetName(button, role.Description);
-                button.Click += (_, __) => OpenDetail(Array.IndexOf(Role.Gallery, role));
+                button.Click += (_, __) => OpenDetail(IconCount + Array.IndexOf(Role.Gallery, role));
                 Gallery.Children.Add(button);
             }
             var stack = new StackPanel();
@@ -217,11 +251,12 @@ namespace BowCursor
                 Background = Ink.Color("#FCECF3"),
                 Foreground = Ink.Color("#BE305F"),
                 BorderBrush = Ink.Color("#F7D5E2"),
-                ToolTip = "Сохранить 17 файлов .cur в ZIP-архив"
+                ToolTip = "Сохранить набор в ZIP-архив"
             };
             AutomationProperties.SetName(export, "Сохранить ZIP");
             export.Click += ExportClick;
             Gallery.Children.Add(export);
+            foreach (Button tile in Gallery.Children) tile.Margin = new Thickness(0, 5, 0, 5);
             if (ready) RefreshCursors();
         }
 
@@ -242,6 +277,7 @@ namespace BowCursor
         void RefreshCursors()
         {
             ReleaseCursors();
+            if (section != Section.Cursors || inHub) return;
             int pixels = Math.Min(256, (int)Math.Round(baseSize * VisualTreeHelper.GetDpi(this).DpiScaleX));
             try
             {
@@ -249,9 +285,9 @@ namespace BowCursor
                 {
                     var cursor = CursorFiles.Preview(Role.Gallery[i], selected, pixels);
                     cursors.Add(cursor);
-                    ((Button)Gallery.Children[i]).Cursor = cursor;
+                    ((Button)Gallery.Children[IconCount + i]).Cursor = cursor;
                 }
-                Trial.Cursor = cursors[detail];
+                if (detail >= IconCount && detail < TotalCount) Trial.Cursor = cursors[detail - IconCount];
             }
             catch (System.ComponentModel.Win32Exception)
             {
@@ -279,6 +315,7 @@ namespace BowCursor
         void DisplayStatus()
         {
             if (inHub && ready) ShowPacks();
+            if (WithIcons) { DisplayIconStatus(); return; }
             bool installed = desktop?.Active != null;
             bool saved = desktop?.CanRestore == true;
             bool matches = desktop?.Active == selected && desktop.Size == baseSize && desktop.SavedForLogin;
@@ -299,7 +336,7 @@ namespace BowCursor
         {
             HideToast();
             previousFocus = Keyboard.FocusedElement;
-            foreach (var item in new[] { HelpPanel, SettingsPanel, DetailPanel, InfoPanel, UpdatesPanel })
+            foreach (var item in new[] { HelpPanel, SettingsPanel, DetailPanel, InfoPanel, UpdatesPanel, ConfirmPanel })
                 item.Visibility = item == panel ? Visibility.Visible : Visibility.Collapsed;
             DialogTitle.Text = title;
             MainContent.IsEnabled = false;
@@ -330,6 +367,7 @@ namespace BowCursor
         void OpenSettings(object sender, RoutedEventArgs e)
         {
             pendingSize = baseSize;
+            DisableTrim.Visibility = companion.Active == null ? Visibility.Collapsed : Visibility.Visible;
             ShowHotspot.IsChecked = hotspots;
             Sizes.Children.Clear();
             foreach (int size in new[] { 32, 48, 64, baseSize, desktop?.Size ?? baseSize }.Distinct().OrderBy(x => x))
@@ -386,12 +424,27 @@ namespace BowCursor
 
         void DisplayRole(int index)
         {
-            int length = Role.Gallery.Length;
+            int length = TotalCount;
             detail = (index + length) % length;
-            var role = Role.Gallery[detail];
-            DialogTitle.Text = role.Description;
-            DrawPointer(LargeIcon, role);
-            Trial.Cursor = cursors.Count == length ? cursors[detail] : Cursors.Arrow;
+            if (detail < IconCount)
+            {
+                string key = IconArt.Roles[detail];
+                DialogTitle.Text = IconArt.Label(key);
+                DetailTip.Text = key == "windows" ? "Значок для ярлыка центра обновления Windows." :
+                    "Иконка · " + selected.Name + " · от 16 до 256 пикселей";
+                LargeIcon.Children.Clear();
+                LargeIcon.Children.Add(new Image { Source = IconArt.Preview(key, selected, 157) });
+                Trial.Cursor = Cursors.Arrow;
+            }
+            else
+            {
+                int i = detail - IconCount;
+                var role = Role.Gallery[i];
+                DialogTitle.Text = role.Description;
+                DetailTip.Text = "Наведите мышь на поле для примерки.";
+                DrawPointer(LargeIcon, role);
+                Trial.Cursor = cursors.Count == PointerCount ? cursors[i] : Cursors.Arrow;
+            }
             DetailCount.Text = (detail + 1) + " из " + length;
         }
 
@@ -454,7 +507,7 @@ namespace BowCursor
             try
             {
                 await RunSta(work);
-                Notify(success);
+                if (success != null) Notify(success);
             }
             catch (Exception e) { Info("Не удалось завершить действие", e.Message); }
             finally
@@ -469,12 +522,23 @@ namespace BowCursor
         {
             var color = selected;
             int size = baseSize;
+            if (WithIcons) { await ConfirmIcons(); return; }
             await Perform("Применяю…", () => manager.Apply(color, size, CursorFiles.Pack(color)),
                 "Набор «" + color.Label + "» установлен. Приложение можно закрыть.");
         }
 
         async void RestoreClick(object sender, RoutedEventArgs e)
         {
+            if (WithIcons)
+            {
+                await Perform("Возвращаю…", () =>
+                {
+                    if (WithCursors) companion.Disable();
+                    if (icons.CanRestore) icons.Restore();
+                    if (WithCursors && manager.ReadState().CanRestore) manager.Restore();
+                }, WithCursors ? "Прежние иконки и курсоры восстановлены." : "Прежние иконки восстановлены.");
+                return;
+            }
             await Perform("Возвращаю…", manager.Restore, "Прежние курсоры и настройки Windows восстановлены.");
         }
 
@@ -483,10 +547,10 @@ namespace BowCursor
             var color = selected;
             var dialog = new SaveFileDialog
             {
-                Title = "Сохранить курсоры Hello Kitty",
+                Title = "Сохранить набор Hello Kitty",
                 Filter = "ZIP-архив|*.zip",
                 DefaultExt = ".zip",
-                FileName = color.Owner.Title + " - " + color.Name + ".zip",
+                FileName = SectionTitle + " - " + color.Owner.Title + " - " + color.Name + ".zip",
                 OverwritePrompt = true
             };
             if (dialog.ShowDialog(this) != true) return;
@@ -496,10 +560,17 @@ namespace BowCursor
                 using (var data = new MemoryStream())
                 {
                     using (var zip = new ZipArchive(data, ZipArchiveMode.Create, true))
-                        CursorFiles.WritePack(zip, color.Folder, CursorFiles.Pack(color));
+                    {
+                        if (WithCursors) CursorFiles.WritePack(zip, color.Folder, CursorFiles.Pack(color));
+                        if (WithIcons) foreach (var item in IconArt.Pack(color))
+                        {
+                            using (var destination = zip.CreateEntry("Icons/" + item.Key + ".ico").Open())
+                                destination.Write(item.Value, 0, item.Value.Length);
+                        }
+                    }
                     LocalFiles.AtomicWrite(target, data.ToArray(), true);
                 }
-            }, "Готово! Все 17 курсоров сохранены в ZIP.");
+            }, "Готово! Набор сохранён в ZIP.");
         }
 
         void MinimizeWindow(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

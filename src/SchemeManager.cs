@@ -21,7 +21,11 @@ namespace BowCursor
 
     internal sealed class SchemeManager
     {
-        public static string UserFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BowCursor");
+        static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        // Keep absolute paths of active cursor files when upgrading from BowCursor.
+        public static readonly string UserFolder = Path.Combine(Local,
+            Directory.Exists(Path.Combine(Local, "BowCursor")) && !Directory.Exists(Path.Combine(Local, "KittyApp"))
+                ? "BowCursor" : "KittyApp");
         public static SchemeManager Windows() => new SchemeManager(Registry.CurrentUser, UserFolder, ReloadWindows);
         readonly RegistryKey root;
         readonly string folder;
@@ -54,10 +58,10 @@ namespace BowCursor
                         Role.All.Select(r => PathFor(p, r)), StringComparer.OrdinalIgnoreCase) && paths.All(File.Exists));
                     using (var schemes = root.OpenSubKey(Schemes))
                     using (var themes = root.OpenSubKey(Themes))
-                        state.SavedForLogin = state.Active != null && name == Name &&
+                        state.SavedForLogin = state.Active != null && (name == Name || name == LegacyName) &&
                             Equals(key.GetValue("Scheme Source"), 1) &&
                             Equals(themes?.GetValue(ThemeOption), 0) &&
-                            string.Equals(schemes?.GetValue(Name) as string, string.Join(",", paths), StringComparison.OrdinalIgnoreCase);
+                            string.Equals(schemes?.GetValue(name) as string, string.Join(",", paths), StringComparison.OrdinalIgnoreCase);
                 }
             }
             return state;
@@ -71,7 +75,7 @@ namespace BowCursor
                 FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
         }
 
-        public void Apply(Palette palette, int size, Dictionary<Role, byte[]> files)
+        public void Apply(Palette palette, int size, Dictionary<Role, byte[]> files, Action applyIcons = null)
         {
             if (size < 32 || size > 256) throw new ArgumentOutOfRangeException(nameof(size));
             using (Lock())
@@ -79,7 +83,7 @@ namespace BowCursor
                 var old = ReadState();
                 if (old.UsesOurFiles && !old.CanRestore)
                     throw new InvalidOperationException("Не найдена копия прежней схемы. Сначала выберите другую схему в параметрах мыши Windows.");
-                if (old.CanRestore) Read(BackupPath);
+                bool legacy = old.CanRestore && Read(BackupPath).SchemeName == LegacyName;
                 Directory.CreateDirectory(ThemeDir(palette));
                 var paths = Role.All.Select(r => PathFor(palette, r)).ToArray();
                 if (paths.Any(f => f.IndexOf(',') >= 0))
@@ -93,7 +97,7 @@ namespace BowCursor
                         LocalFiles.AtomicWrite(path, bytes, true);
                     using (CursorFiles.Load(path, size)) { }
                 }
-                var before = Capture(root);
+                var before = Capture(root, legacy);
                 if (!old.CanRestore)
                 {
                     LocalFiles.AtomicWrite(BackupPath, before.Encode(), false);
@@ -105,7 +109,7 @@ namespace BowCursor
                     {
                         using (var key = root.CreateSubKey(Schemes))
                         {
-                            key.SetValue(Name, string.Join(",", paths), RegistryValueKind.ExpandString);
+                            key.SetValue(before.SchemeName, string.Join(",", paths), RegistryValueKind.ExpandString);
                             key.Flush();
                         }
                         using (var key = root.CreateSubKey(Themes))
@@ -117,7 +121,7 @@ namespace BowCursor
                         {
                             foreach (var role in Role.All)
                                 key.SetValue(role.Key, PathFor(palette, role), RegistryValueKind.ExpandString);
-                            key.SetValue("", Name, RegistryValueKind.String);
+                            key.SetValue("", before.SchemeName, RegistryValueKind.String);
                             key.SetValue("Scheme Source", 1, RegistryValueKind.DWord);
                             key.SetValue("CursorBaseSize", size, RegistryValueKind.DWord);
                             key.Flush();
@@ -126,7 +130,7 @@ namespace BowCursor
                     {
                         var state = ReadState();
                         return state.Active == palette && state.Size == size && state.SavedForLogin;
-                    });
+                    }, applyIcons);
                 }
                 catch (Exception ex) when (!(ex is AggregateException))
                 {
@@ -141,19 +145,22 @@ namespace BowCursor
             using (Lock())
             {
                 var original = Read(BackupPath);
-                var before = Capture(root);
-                Commit(before, () => original.Write(root), () => Capture(root).Encode().SequenceEqual(original.Encode()));
+                bool legacy = original.SchemeName == LegacyName;
+                var before = Capture(root, legacy);
+                Commit(before, () => original.Write(root), () => Capture(root, legacy).Encode().SequenceEqual(original.Encode()));
                 File.Delete(BackupPath);
             }
         }
 
-        void Commit(RegistrySnapshot before, Action write, Func<bool> verify)
+        void Commit(RegistrySnapshot before, Action write, Func<bool> verify, Action afterVerify = null)
         {
             try
             {
                 write();
                 reload();
                 if (!verify()) throw new IOException("Windows не сохранила все изменения схемы.");
+                // Keep the cursor transaction open while the second part of a theme commits.
+                afterVerify?.Invoke();
             }
             catch (Exception failure)
             {

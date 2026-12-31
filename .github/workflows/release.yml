@@ -1,4 +1,4 @@
-name: Publish BowCursor
+name: Publish KittyApp
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && github.repository == 'cvtycs/cursor_win'
+    if: github.ref == 'refs/heads/main' && github.repository == 'cvtycs/KittyApp'
     runs-on: windows-2025
     timeout-minutes: 15
     permissions:
@@ -23,20 +23,25 @@ jobs:
       - name: Build, test and export the cursor packs
         shell: pwsh
         run: |
-          $version = "1.0.$env:GITHUB_RUN_NUMBER"
+          # The four previous workflow runs shipped BowCursor 1.x.
+          $patch = [int]$env:GITHUB_RUN_NUMBER - 5
+          if ($patch -lt 0) { throw 'Unexpected release run number' }
+          $version = "0.5.$patch"
+          $tag = if ($patch -eq 0) { 'v0.5' } else { "v$version" }
+          "RELEASE_TAG=$tag" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           ./build.ps1 -Version $version
-          $binary = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path ./BowCursor.exe).Path)
-          if ($binary.Name -ne 'BowCursor' -or $binary.Version.ToString(3) -ne $version) {
+          $binary = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path ./KittyApp.exe).Path)
+          if ($binary.Name -ne 'KittyApp' -or $binary.Version.ToString(3) -ne $version) {
             throw 'Unexpected release binary'
           }
-          $hash = (Get-FileHash ./BowCursor.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  BowCursor.exe" | Set-Content -Encoding ascii SHA256SUMS.txt
+          $hash = (Get-FileHash ./KittyApp.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  KittyApp.exe" | Set-Content -Encoding ascii SHA256SUMS.txt
           @{
             repository = $env:GITHUB_REPOSITORY
-            tag = "v$version"
-            name = 'BowCursor.exe'
+            tag = $tag
+            name = 'KittyApp.exe'
             digest = "sha256:$hash"
-            size = (Get-Item ./BowCursor.exe).Length
+            size = (Get-Item ./KittyApp.exe).Length
           } | ConvertTo-Json -Compress | Set-Content -Encoding utf8NoBOM update.json
           $summary = git log -1 --format=%s
           @(
@@ -44,8 +49,8 @@ jobs:
             ""
             $summary
             ""
-            "Скачайте **BowCursor.exe** и откройте каталог. Приложение само проверяет новые версии."
-            "В архиве **Hello-Kitty.zip** находятся отдельные файлы CUR для ручной установки."
+            "Скачайте **KittyApp.exe** и подтвердите установку. Для перехода с BowCursor запустите этот файл один раз вручную. Дальше KittyApp обновляется автоматически."
+            "В архивах **Hello-Kitty.zip** и **Hello-Kitty-Icons.zip** доступны курсоры и иконки для ручной установки."
             ""
             "Сборка по коммиту $env:GITHUB_SHA."
           ) | Set-Content -Encoding utf8 notes.md
@@ -54,12 +59,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v1.0.$env:GITHUB_RUN_NUMBER"
+          $tag = $env:RELEASE_TAG
           $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[0].tag_name // ""'
           if ($LASTEXITCODE -ne 0) { throw 'Cannot list releases' }
           $flag = '--latest'
-          if ($latest -match '^v\d+\.\d+\.\d+$' -and [version]$latest.Substring(1) -gt [version]$tag.Substring(1)) {
+          if ($latest -match '^v0\.5\.\d+$' -and [version]$latest.Substring(1) -gt [version]$tag.Substring(1)) {
             $flag = '--latest=false'
           }
-          gh release create $tag ./BowCursor.exe ./Hello-Kitty.zip ./SHA256SUMS.txt ./update.json --target $env:GITHUB_SHA --title "BowCursor $tag" --notes-file notes.md $flag
+          gh release create $tag ./KittyApp.exe ./Hello-Kitty.zip ./Hello-Kitty-Icons.zip ./SHA256SUMS.txt ./update.json --target $env:GITHUB_SHA --title "KittyApp $tag" --notes-file notes.md $flag
           if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed' }
