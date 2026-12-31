@@ -22,7 +22,7 @@ Choose from **Strawberry, Cherry, Peach, Mint, Sky, and Lilac**. Match everythin
 
 ## Meet your desktop companion
 
-Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. Her frame steps out of the way while you move or resize a window. When there’s room between your taskbar buttons, Kitty can pop up there too.
+Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. Kitty and her frame follow along when you move or resize the window. When there’s room between your taskbar buttons, Kitty can pop up there too.
 
 Prefer a simple taskbar? [Pick your pinned shortcuts and folders](docs/screenshots/surfaces.png) and leave the extra decorations off. Your icons keep their own shapes, with no pink tiles behind them. You can also dress up Desktop, Downloads, Documents, Pictures, Music, and Videos in File Explorer. Look for your other favorite folders in Quick access and select the ones you want.
 

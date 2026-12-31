@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using System.Windows.Interop;
 
 namespace BowCursor
 {
@@ -18,14 +19,14 @@ namespace BowCursor
         readonly Window[] edges = { new Window(), new Window(), new Window(), new Window() };
         readonly TaskbarTrim bar = new TaskbarTrim();
         readonly ShellTiles tiles = new ShellTiles();
-        Palette current, edgeColor, iconColor;
+        readonly IntPtr[] frameHandles = new IntPtr[5];
+        readonly Rect[] targets = new Rect[5], placed = new Rect[5];
+        Palette current, iconColor;
         Decorations selection, app;
-        IntPtr active, hidden;
-        Rect previous = Rect.Empty, anchor = Rect.Empty;
+        IntPtr foreground, active, hidden;
         bool menu, closed;
-        double edgeScale;
         int corner;
-        long nextPreferences, nextBar, dismissMenu, retryAfter;
+        long nextPreferences, dismissMenu, retryAfter;
 
         internal Companion(Func<Palette> readPreference, Action openHub, Action disable, Func<Decorations> readDecorations, Func<Palette> readIcons = null)
         {
@@ -43,6 +44,7 @@ namespace BowCursor
             {
                 closed = true;
                 timer.Stop();
+                StopWatching();
                 tiles.Dispose();
                 bar.Dispose();
                 foreach (var edge in edges) edge.Close();
@@ -51,6 +53,7 @@ namespace BowCursor
 
         public void Start()
         {
+            StartWatching();
             timer.Start();
             Refresh();
         }
@@ -72,10 +75,10 @@ namespace BowCursor
             if (!closed) Refresh();
         }
 
-        void Refresh()
+        void Refresh(bool positionOnly = false)
         {
             if (clock.ElapsedMilliseconds < retryAfter) return;
-            try { Follow(); }
+            try { Follow(positionOnly); }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception ||
                 ex is System.Runtime.InteropServices.COMException || ex is IOException)
             {
@@ -85,7 +88,8 @@ namespace BowCursor
                 HideOverlays();
                 tiles.Reset();
                 bar.Update(null);
-                active = IntPtr.Zero;
+                TrackWindow(IntPtr.Zero);
+                foreground = active = IntPtr.Zero;
                 app = Decorations.None;
                 retryAfter = clock.ElapsedMilliseconds + 1000;
             }
@@ -96,21 +100,27 @@ namespace BowCursor
             }
         }
 
-        // Windows reports native move/size loops even when the pointer pauses.
-        // Snap animations and custom window chrome can also change the bounds
-        // without such a loop. Wait for those changes to settle before showing.
+        // Only the artwork is deferred during a resize. The actual frame
+        // geometry keeps following the window, including during native drags.
         internal sealed class FrameMotion
         {
-            Rect last = Rect.Empty;
-            long resume;
+            Size painted, latest;
+            double dpi;
+            Palette color;
+            long settled;
 
-            public void Reset() { last = Rect.Empty; resume = 0; }
-
-            public bool Ready(bool moving, Rect frame, long now)
+            public bool NeedsArt(Size size, double scale, Palette palette, long now)
             {
-                if (moving || (!last.IsEmpty && last != frame)) resume = now + 75;
-                last = moving ? Rect.Empty : frame;
-                return !moving && now >= resume;
+                if (latest != size)
+                {
+                    latest = size;
+                    settled = now + 90;
+                }
+                if (color == palette && dpi == scale && (painted == size || now < settled)) return false;
+                color = palette;
+                dpi = scale;
+                painted = size;
+                return true;
             }
         }
 
@@ -124,23 +134,42 @@ namespace BowCursor
             dismissMenu = 0;
         }
 
-        void ShowEdges(Rect frame, double scale)
+        void ShowFrame(Rect frame, Rect work, double scale, long now)
         {
-            bool redraw = edgeColor != current || edgeScale != scale || previous.Size != frame.Size;
-            if (!redraw && previous == frame && edges[0].IsVisible) return;
-            var positions = Edges(frame, scale);
-            if (redraw)
+            if (motion.NeedsArt(frame.Size, scale, current, now))
             {
-                var art = EdgeBrushes(current, frame, positions, scale);
-                for (int i = 0; i < edges.Length; i++) edges[i].Content = new Border { Background = art[i] };
-                edgeColor = current;
-                edgeScale = scale;
+                var art = EdgeBrushes(current, frame, Edges(frame, scale), scale);
+                for (int i = 0; i < edges.Length; i++)
+                {
+                    if (!(edges[i].Content is Border strip)) edges[i].Content = strip = new Border();
+                    strip.Background = art[i];
+                }
             }
-            for (int i = 0; i < edges.Length; i++) MoveOverlay(edges[i], positions[i]);
-            previous = frame;
+            if (Content == null) Content = Panel(current, menu);
+            ArrangeEdges(frame, scale, targets);
+            targets[4] = Place(frame, work, scale, corner, menu);
+            if (IsVisible && edges[0].IsVisible)
+            {
+                bool changed = false;
+                for (int i = 0; i < targets.Length; i++) changed |= placed[i] != targets[i];
+                if (!changed) return;
+                if (PositionBatch(frameHandles, targets, placed))
+                {
+                    Array.Copy(targets, placed, placed.Length);
+                    return;
+                }
+            }
+            // First show, restored visibility, or a failed positioning batch.
+            for (int i = 0; i < targets.Length; i++)
+            {
+                var layer = i < edges.Length ? edges[i] : this;
+                MoveOverlay(layer, targets[i]);
+                frameHandles[i] = new WindowInteropHelper(layer).Handle;
+            }
+            Array.Copy(targets, placed, placed.Length);
         }
 
-        void Follow()
+        void Follow(bool positionOnly)
         {
             long now = clock.ElapsedMilliseconds;
             bool contrast = SystemParameters.HighContrast;
@@ -158,38 +187,36 @@ namespace BowCursor
                 }
             }
             const Decorations barOptions = Decorations.Taskbar | Decorations.TaskIcons;
-            var hwnd = contrast || (selection & ~barOptions) == 0 ? IntPtr.Zero : GetForegroundWindow();
+            var front = contrast || (selection & ~barOptions) == 0 ? IntPtr.Zero : GetForegroundWindow();
+            var hwnd = front == foreground ? active : DecoratedOwner(front);
+            foreground = front;
             if (active != hwnd)
             {
                 active = hwnd;
                 app = Identify(hwnd);
                 hidden = IntPtr.Zero;
-                motion.Reset();
                 if (menu) Content = null;
                 menu = false;
             }
             bool track = !contrast && app != Decorations.StartIcons && (selection & app) != 0 && hidden != hwnd;
             bool start = app == Decorations.StartIcons && (selection & Decorations.StartIcons) != 0;
 
-            var interval = TimeSpan.FromMilliseconds(track ? 32 : start ? 60 : 100);
+            TrackWindow(track ? hwnd : IntPtr.Zero);
+            // Events handle movement immediately. The timer checks preferences
+            // and provides a fallback when a provider can't send events.
+            var interval = TimeSpan.FromMilliseconds(track && locationHook == IntPtr.Zero ? 16 : start ? 60 : 100);
             if (timer.Interval != interval) timer.Interval = interval;
 
-            bar.CheckDrag();
-            bool moving = (track || (now >= nextBar && (selection & barOptions) != 0)) && Moving();
-            if (!moving && now >= nextBar)
+            if (!positionOnly)
             {
-                nextBar = now + 500;
                 bool icons = (selection & Decorations.TaskIcons) != 0;
                 bool lace = (selection & Decorations.Taskbar) != 0;
-                bar.Update(contrast || !(icons || lace) ? null : icons ? iconColor : current, icons, lace);
+                bar.Tick(contrast || !(icons || lace) ? null : icons ? iconColor : current, icons, lace);
             }
             if (start && !contrast && iconColor != null)
                 tiles.Update(hwnd, iconColor, now);
             else tiles.Reset();
-            Rect bounds = Rect.Empty, work = Rect.Empty;
-            double scale = 1;
-            if (!track || (!moving && !ReadFrame(hwnd, out bounds, out work, out scale)) ||
-                !motion.Ready(moving, bounds, now))
+            if (!track || !ReadFrame(hwnd, out Rect bounds, out Rect work, out double scale))
             {
                 HideOverlays();
                 return;
@@ -200,14 +227,7 @@ namespace BowCursor
                 else if (now >= dismissMenu) { menu = false; Content = null; }
             }
             else dismissMenu = 0;
-            ShowEdges(bounds, scale);
-            if (Content == null) Content = Panel(current, menu);
-            var position = Place(bounds, work, scale, corner, menu);
-            if (!IsVisible || anchor != position)
-            {
-                MoveOverlay(this, position);
-                anchor = position;
-            }
+            ShowFrame(bounds, work, scale, now);
         }
     }
 }

@@ -36,21 +36,53 @@ static partial class Checks
                 }
         }
 
+        var host = new IntPtr(1234);
+        Check(Companion.IsFrameEvent(host, host, 0, 0) &&
+            !Companion.IsFrameEvent(host, new IntPtr(5678), 0, 0) &&
+            !Companion.IsFrameEvent(host, host, -4, 0) &&
+            !Companion.IsFrameEvent(host, host, 0, 3) &&
+            !Companion.IsFrameEvent(IntPtr.Zero, IntPtr.Zero, 0, 0),
+            "Only location events for the actual decorated frame should move it");
+
         var motion = new Companion.FrameMotion();
-        Check(motion.Ready(false, work, 0), "First foreground window appears immediately");
-        for (int i = 1; i <= 120; i++)
-            Check(!motion.Ready(true, Rect.Empty, i * 32), "No frames during native move/size, even when paused");
-        Check(!motion.Ready(false, work, 3872) && motion.Ready(false, work, 3936), "Frame returns after drop");
-        var moving = work;
+        var palette = Palette.All[0];
+        var moving = new Rect(-1850, 200, 980, 620);
+        Check(motion.NeedsArt(moving.Size, 1, palette, 0), "Create initial frame artwork");
+        for (int i = 1; i <= 240; i++)
+        {
+            moving.Offset(1, 1);
+            Check(!motion.NeedsArt(moving.Size, 1, palette, i * 8), "Never repaint artwork for a plain translation");
+            var strips = Companion.Edges(moving, 1);
+            Check(strips[0].Top == moving.Top && strips[1].Bottom == moving.Bottom &&
+                strips[2].Left == moving.Left && strips[3].Right == moving.Right &&
+                Companion.Place(moving, work, 1, 0, false).Left == moving.Right + 3,
+                "Every drag step has a complete frame and badge");
+        }
         for (int i = 1; i <= 100; i++)
         {
-            moving.Offset(3, -2);
             moving.Width += 1;
-            Check(!motion.Ready(false, moving, 4000 + i * 32), "No redraws during animated resize");
+            Check(!motion.NeedsArt(moving.Size, 1, palette, 2000 + i * 16),
+                "Reuse artwork during resize while the strips stretch");
+            Check(Companion.Edges(moving, 1)[3].Right == moving.Right, "Resize retains the right edge");
         }
-        Check(motion.Ready(false, moving, 7296), "Restore after animated resize");
-        motion.Reset();
-        Check(motion.Ready(false, work, 7300), "New foreground window is independent");
+        Check(motion.NeedsArt(moving.Size, 1, palette, 3700) && !motion.NeedsArt(moving.Size, 1, palette, 3800),
+            "Repaint once when resizing settles");
+        Check(motion.NeedsArt(moving.Size, 1.5, palette, 3801) && motion.NeedsArt(moving.Size, 1.5, Palette.All[1], 3802),
+            "Refresh artwork immediately for DPI and color changes");
+        foreach (var scale in new[] { 1, 1.25, 1.5, 1.75, 2 })
+        foreach (int side in new[] { 0, 1 })
+        {
+            Rect previous = Rect.Empty;
+            for (int gap = 160; gap >= 0; gap--)
+            {
+                moving.X = side == 0 ? work.Right - moving.Width - gap : work.Left + gap;
+                var badge = Companion.Place(moving, work, scale, side, false);
+                Check(work.Contains(badge) && (previous.IsEmpty || Math.Abs(previous.Left - badge.Left) <= 1),
+                    "The badge slides into the work area instead of jumping to the opposite side");
+                previous = badge;
+            }
+        }
+        CompanionBatchTests();
 
         // Offscreen render only. No timer, native window tracking or registration.
         var p = Palette.All[0];
@@ -83,6 +115,6 @@ static partial class Checks
             Png(canvas, "artifacts/Companion.png", 370, 310);
         }
         finally { pet.Close(); }
-        Console.WriteLine("OK    Companion: move/resize suppression, thin edges, mixed DPI and menus.");
+        Console.WriteLine("OK    Companion: continuous drag, resize, thin edges, mixed DPI and menus.");
     }
 }

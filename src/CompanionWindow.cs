@@ -21,16 +21,13 @@ namespace BowCursor
         }
         [StructLayout(LayoutKind.Sequential)]
         struct MonitorInfo { public int Size; public Bounds Monitor, Work; public uint Flags; }
-        [StructLayout(LayoutKind.Sequential)]
-        struct GuiThreadInfo
-        {
-            public int Size, Flags;
-            public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret;
-            public Bounds CaretRect;
-        }
         delegate bool ChildCallback(IntPtr child, IntPtr param);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint threadId, ref GuiThreadInfo info);
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+        [DllImport("user32.dll")] static extern IntPtr BeginDeferWindowPos(int count);
+        [DllImport("user32.dll")] static extern IntPtr DeferWindowPos(IntPtr batch, IntPtr hwnd,
+            IntPtr after, int x, int y, int width, int height, int flags);
+        [DllImport("user32.dll")] static extern bool EndDeferWindowPos(IntPtr batch);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
@@ -79,11 +76,20 @@ namespace BowCursor
             return found;
         }
 
-        static bool Moving()
+        // Explorer's own modal dialog can temporarily own the foreground.
+        // Keep the frame on its parent, never on a dialog or a different app.
+        static IntPtr DecoratedOwner(IntPtr hwnd)
         {
-            const int guiInMoveSize = 2;
-            var info = new GuiThreadInfo { Size = Marshal.SizeOf(typeof(GuiThreadInfo)) };
-            return GetGUIThreadInfo(0, ref info) && (info.Flags & guiInMoveSize) != 0;
+            if (hwnd == IntPtr.Zero) return hwnd;
+            var name = new StringBuilder(64);
+            GetClassName(hwnd, name, name.Capacity);
+            if (name.ToString() != "#32770") return hwnd;
+            const uint rootOwner = 3;
+            var parent = GetAncestor(hwnd, rootOwner);
+            if (parent == hwnd || parent == IntPtr.Zero || !IsWindowVisible(parent)) return hwnd;
+            GetWindowThreadProcessId(hwnd, out int childProcess);
+            GetWindowThreadProcessId(parent, out int ownerProcess);
+            return ownerProcess == childProcess && Identify(parent) == Decorations.Explorer ? parent : hwnd;
         }
 
         static bool ReadFrame(IntPtr hwnd, out Rect frame, out Rect work, out double scale)
@@ -105,29 +111,39 @@ namespace BowCursor
         // coordinates on a monitor to the left of the primary display.
         internal static Rect[] Edges(Rect frame, double scale)
         {
+            var edges = new Rect[4];
+            ArrangeEdges(frame, scale, edges);
+            return edges;
+        }
+
+        static void ArrangeEdges(Rect frame, double scale, Rect[] edges)
+        {
             double band = Math.Ceiling(22 * scale), stroke = Math.Ceiling(3 * scale);
-            return new[]
-            {
-                new Rect(frame.Left, frame.Top, frame.Width, band),
-                new Rect(frame.Left, frame.Bottom - band, frame.Width, band),
-                new Rect(frame.Left, frame.Top + band, stroke, frame.Height - band * 2),
-                new Rect(frame.Right - stroke, frame.Top + band, stroke, frame.Height - band * 2)
-            };
+            edges[0] = new Rect(frame.Left, frame.Top, frame.Width, band);
+            edges[1] = new Rect(frame.Left, frame.Bottom - band, frame.Width, band);
+            edges[2] = new Rect(frame.Left, frame.Top + band, stroke, frame.Height - band * 2);
+            edges[3] = new Rect(frame.Right - stroke, frame.Top + band, stroke, frame.Height - band * 2);
         }
 
         internal static Rect Place(Rect frame, Rect work, double scale, int corner, bool menu)
         {
-            double w = (menu ? 228 : 62) * scale, h = (menu ? 270 : 58) * scale;
+            double w = Math.Ceiling((menu ? 228 : 62) * scale), h = Math.Ceiling((menu ? 270 : 58) * scale);
             bool right = corner == 0 || corner == 3;
             bool bottom = corner <= 1;
-            double x = right ? frame.Right + 3 * scale : frame.Left - w - 3 * scale;
-            if (x + w > work.Right || x < work.Left)
-                x = right ? frame.Right - w - 20 * scale : frame.Left + 12 * scale;
+            // Ease the badge inside the frame as space runs out. Switching
+            // sides in one step used to jump by an entire badge width.
+            double margin = 3 * scale;
+            double gap = right ? work.Right - frame.Right : frame.Left - work.Left;
+            double inset = Math.Max(0, 1 - gap / (w + margin)) * (right ? 20 : 12) * scale;
+            double offset = Math.Min(margin, gap - w) - inset;
+            double x = right ? frame.Right + offset : frame.Left - w - offset;
             double y = bottom ? frame.Bottom - h - 26 * scale : frame.Top + 85 * scale;
             y = Math.Max(frame.Top + 52 * scale, y);
             x = Math.Max(work.Left, Math.Min(work.Right - w, x));
             y = Math.Max(work.Top, Math.Min(work.Bottom - h, y));
-            return new Rect(Math.Round(x), Math.Round(y), Math.Ceiling(w), Math.Ceiling(h));
+            // Round half pixels in a consistent direction at 125%/150% DPI.
+            // Rounding to even alternates between a zero and a two-pixel step.
+            return new Rect(Math.Floor(x + .5), Math.Floor(y + .5), w, h);
         }
 
         internal static void Configure(Window window, bool passive)
@@ -150,6 +166,25 @@ namespace BowCursor
                 if ((GetWindowLong(handle, extended) & flags) != flags)
                     throw new InvalidOperationException("Не удалось включить оформление без перехвата ввода.");
             };
+        }
+
+        // Position all four strips and the badge together. A move without
+        // a resize reuses the already rendered layered window surfaces.
+        internal static bool PositionBatch(IntPtr[] handles, Rect[] next, Rect[] last)
+        {
+            const int noSize = 1, noZOrder = 4, noActivate = 16;
+            IntPtr batch = BeginDeferWindowPos(handles.Length);
+            if (batch == IntPtr.Zero) return false;
+            for (int i = 0; i < handles.Length; i++)
+            {
+                var rect = next[i];
+                if (rect == last[i]) continue;
+                int flags = noActivate | noZOrder | (rect.Size == last[i].Size ? noSize : 0);
+                batch = DeferWindowPos(batch, handles[i], IntPtr.Zero, (int)rect.Left, (int)rect.Top,
+                    (int)rect.Width, (int)rect.Height, flags);
+                if (batch == IntPtr.Zero) return false;
+            }
+            return EndDeferWindowPos(batch);
         }
 
         internal static void MoveOverlay(Window window, Rect target)

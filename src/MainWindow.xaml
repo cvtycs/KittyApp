@@ -255,7 +255,7 @@
                             <TextBlock Style="{StaticResource Subtitle}">Иконки</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Отметьте папки и ярлыки в списке. Чтобы на панели задач были только обычные значки в стиле Китти, оставьте дополнительный декор выключенным. Приложения без доступного ярлыка могут сохранить свой значок.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Темы</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Выберите нужные части темы. KittyApp запомнит ваш выбор после применения. Пока вы двигаете окно, рамка и Китти временно скрываются. Декор можно отключить в настройках.</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">Выберите нужные части темы. KittyApp запомнит ваш выбор после применения. Рамка и Китти перемещаются вместе с окном. Декор можно отключить в настройках.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Как вернуть всё обратно?</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">«Вернуть прежние» восстанавливает выбранный раздел. Во вкладке «Темы» вернутся и иконки, и курсоры.</TextBlock>
                             <Button Style="{StaticResource Action}" Margin="0,24,0,0" Content="Понятно" Click="Dismiss"/>

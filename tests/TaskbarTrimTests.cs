@@ -17,6 +17,41 @@ static partial class Checks
         Check(!TaskbarTrim.Visible(bar, monitor, work, monitor), "Covering foreground hides trim");
         Check(TaskbarTrim.ShellSurface("StartMenuExperienceHost") && TaskbarTrim.ShellSurface("SearchHost") &&
             !TaskbarTrim.ShellSurface("Game"), "Start is not a full-screen application");
+        foreach (var host in new[] { "StartMenuExperienceHost", "SearchHost", "SearchUI", "ShellExperienceHost", "shellhost" })
+            Check(TaskbarTrim.Visible(bar, monitor, work, monitor, TaskbarTrim.ShellSurface(host)),
+                "Keep lace during a monitor-sized shell transition");
+        Check(!TaskbarTrim.Visible(bar, monitor, work, monitor, TaskbarTrim.ShellSurface("explorer")),
+            "A fullscreen Explorer window is not Start");
+        Check(!TaskbarTrim.Visible(bar, monitor, monitor, monitor, true), "Start does not override auto-hide");
+        var trimHandle = new IntPtr(1);
+        var trayHandle = new IntPtr(2);
+        var startHandle = new IntPtr(3);
+        var other = new IntPtr(4);
+        IntPtr Previous(IntPtr handle, uint command)
+        {
+            Check(command == 3, "Inspect only windows above the trim");
+            return handle == trimHandle ? other : handle == other ? startHandle : IntPtr.Zero;
+        }
+        Check(TaskbarTrim.Covered(trimHandle, trayHandle, startHandle, Previous), "Start host above the lace");
+        Check(TaskbarTrim.Covered(trimHandle, trayHandle, IntPtr.Zero, (_, __) => trayHandle), "Raised tray after a click");
+        Check(!TaskbarTrim.Covered(trimHandle, trayHandle, IntPtr.Zero, Previous), "Leave other foreground apps alone");
+        var cadence = new TaskbarTrim.Cadence();
+        Check(cadence.Due(0, true, false) == TaskbarTrim.Check.Layout &&
+            cadence.Due(32, false, false) == TaskbarTrim.Check.Idle &&
+            cadence.Due(100, false, false) == TaskbarTrim.Check.Order,
+            "Check z-order independent of icons without rebuilding the layer");
+        foreach (long time in new long[] { 200, 320, 420 })
+            Check(cadence.Due(time, true, false) == TaskbarTrim.Check.Layout,
+                "React to each Start open/close before the regular refresh");
+        Check(cadence.Due(450, false, true) == TaskbarTrim.Check.Layout, "Consume a fresh lace-only UIA result immediately");
+        int layouts = 0, orderChecks = 0;
+        for (long time = 550; time <= 6450; time += 100)
+        {
+            var due = cadence.Due(time, false, false);
+            if (due == TaskbarTrim.Check.Layout) layouts++;
+            if (due == TaskbarTrim.Check.Order) orderChecks++;
+        }
+        Check(layouts == 12 && orderChecks == 48, "Keep tracking during a six-second drag with only two layout checks per second");
         Check(!TaskbarTrim.Visible(bar, monitor, monitor, work), "Auto-hide does not reserve taskbar space");
         Check(TaskbarTrim.Visible(new Rect(-1920, 0, 72, 1080), monitor,
             new Rect(-1848, 0, 1848, 1080), Rect.Empty), "Left-docked taskbar");
@@ -37,6 +72,8 @@ static partial class Checks
             new TaskbarTrim.ButtonInfo(new Rect(300, 1008, 66, 72), app)
         };
         var slots = TaskbarTrim.Slots(bar, 1.5, buttons);
+        Check(!TaskbarTrim.Ready(new[] { buttons[1], buttons[4] }, slots, false, true) &&
+            TaskbarTrim.Ready(buttons, slots, false, true), "Do not move Kitty into a missing app row during Start animations");
         Check(slots.Length == 2 && slots[0].Role == "explorer" && slots[1].Role == null,
             "App buttons only, excluding tray, labels, clipping and other monitors");
         Check(slots[0].Icon == new Rect(488, 10, 28, 28) && slots[1].Icon == new Rect(688, 10, 28, 28),
