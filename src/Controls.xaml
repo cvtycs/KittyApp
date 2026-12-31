@@ -1,0 +1,182 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Ink" Color="#372535"/>
+    <SolidColorBrush x:Key="Muted" Color="#796779"/>
+    <SolidColorBrush x:Key="Accent" Color="#E73570"/>
+    <SolidColorBrush x:Key="Hover" Color="#FFF0F5"/>
+    <SolidColorBrush x:Key="Hairline" Color="#ECE3E9"/>
+    <SolidColorBrush x:Key="TileBg" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TileLine" Color="#EEE3EA"/>
+    <SolidColorBrush x:Key="TileText" Color="#574658"/>
+    <SolidColorBrush x:Key="TileHover" Color="#FFF1F6"/>
+    <SolidColorBrush x:Key="TileActive" Color="#F8759E"/>
+    <Style TargetType="Button" x:Key="Base">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="12,7"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Box" CornerRadius="11" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource Hover}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="Box" Property="BorderThickness" Value="2"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Box" Property="Opacity" Value=".72"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value=".56"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="Button" x:Key="Flat" BasedOn="{StaticResource Base}">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="#665469"/>
+        <Setter Property="Height" Value="36"/>
+    </Style>
+    <Style TargetType="Button" x:Key="Small" BasedOn="{StaticResource Flat}">
+        <Setter Property="Width" Value="36"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style TargetType="Button" x:Key="Secondary" BasedOn="{StaticResource Base}">
+        <Setter Property="Height" Value="46"/>
+        <Setter Property="Padding" Value="19,0"/>
+        <Setter Property="Background" Value="White"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="#E3D8E0"/>
+    </Style>
+    <Style TargetType="Button" x:Key="Action" BasedOn="{StaticResource Base}">
+        <Setter Property="Height" Value="46"/>
+        <Setter Property="Padding" Value="24,0"/>
+        <Setter Property="Background" Value="#E73069"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Style.Resources>
+            <SolidColorBrush x:Key="Hover" Color="#C62156"/>
+            <SolidColorBrush x:Key="Accent" Color="#551B39"/>
+        </Style.Resources>
+    </Style>
+    <Style TargetType="Button" x:Key="WindowButton" BasedOn="{StaticResource Base}">
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Width" Value="40"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+    <Style x:Key="Glyph" TargetType="Path">
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        <Setter Property="StrokeThickness" Value="1.75"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Title" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="23"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Paragraph" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="LineHeight" Value="21"/>
+        <Setter Property="Margin" Value="0,4,0,0"/>
+    </Style>
+    <Style x:Key="Subtitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Margin" Value="0,20,0,0"/>
+    </Style>
+    <Style TargetType="Button" x:Key="Tile" BasedOn="{StaticResource Base}">
+        <Setter Property="Width" Value="147.66"/>
+        <Setter Property="Height" Value="91"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TileText}"/>
+        <Setter Property="Background" Value="{DynamicResource TileBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource TileLine}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Panel" Background="{TemplateBinding Background}" CornerRadius="14"
+                            BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Panel" Property="Background" Value="{DynamicResource TileHover}"/>
+                            <Setter TargetName="Panel" Property="BorderBrush" Value="{DynamicResource TileActive}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Panel" Property="BorderBrush" Value="{DynamicResource TileActive}"/>
+                            <Setter TargetName="Panel" Property="BorderThickness" Value="2"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Panel" Property="Opacity" Value=".75"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Geometry x:Key="HelpIcon">M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 Z M9 9 A3 3 0 1 1 14 11.25 Q12 12 12 13.5 M12 17 V17.2</Geometry>
+    <Geometry x:Key="GridIcon">M1 1 H8 V8 H1 Z M12 1 H19 V8 H12Z M1 12 H8 V19 H1 Z M12 12 H19 V19 H12 Z</Geometry>
+    <Geometry x:Key="UpdateIcon">M21 5 V10 H16 M21 10 A9 9 0 0 0 4 7 M3 19 V14 H8 M3 14 A9 9 0 0 0 20 17</Geometry>
+    <Geometry x:Key="HeartIcon">M12 21 C8 17 2 13 2 8 A5.4 5.4 0 0 1 12 5 A5.4 5.4 0 0 1 22 8 C22 13 16 17 12 21 Z</Geometry>
+    <Geometry x:Key="BackIcon">M20 10 H2 M10 2 L2 10 L10 18</Geometry>
+    <Style x:Key="Pack" TargetType="Button" BasedOn="{StaticResource Base}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="White" x:Name="Card" BorderBrush="#EDE1E9" BorderThickness="1" CornerRadius="16">
+                        <ContentPresenter VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Card" Property="BorderBrush" Value="#F56595"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Card" Property="BorderBrush" Value="#DD3973"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Card" Property="Opacity" Value=".72"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Geometry x:Key="SettingsIcon">M10 2 L14 2 14.8 4.65 17 6 19.8 5.4 21.8 8.8 19.9 11 19.9 13.2 21.8 15.3 19.8 18.7 16.9 18.1 14.8 19.35 14 22 10 22 9.2 19.35 7.1 18.1 4.2 18.7 2.2 15.3 4.1 13.2 4.1 11 2.2 8.8 4.2 5.4 7 6 9.2 4.65 Z M15.35 12 A3.35 3.35 0 1 1 8.65 12 A3.35 3.35 0 1 1 15.35 12 Z</Geometry>
+    <Geometry x:Key="SunIcon">M17 12 A5 5 0 1 1 7 12 A5 5 0 1 1 17 12 Z M12 1 V3 M12 21 V23 M1 12 H3 M21 12 H23 M4.3 4.3 L5.7 5.7 M18.3 18.3 L19.7 19.7 M4.3 19.7 L5.7 18.3 M18.3 5.7 L19.7 4.3</Geometry>
+    <Geometry x:Key="MoonIcon">M10 2.5 A9.65 9.65 0 1 0 21.5 14 A9 9 0 0 1 10 2.5 Z</Geometry>
+    <Geometry x:Key="UndoIcon">M3 4 V10 H9 M3 10 A9 9 0 1 1 5 18</Geometry>
+    <Geometry x:Key="MonitorIcon">M4 3 H20 Q22 3 22 5 V15 Q22 17 20 17 H4 Q2 17 2 15 V5 Q2 3 4 3 M12 17 V21 M8 21 H16</Geometry>
+    <Geometry x:Key="ExportIcon">M5 10 V7 Q5 5 7 5 H12 L15 8 H23 Q25 8 25 10 V22 Q25 24 23 24 H5 Q3 24 3 22 V11 Q3 10 5 10 H25 M14 13 V21 M11 18 L14 21 17 18</Geometry>
+    <Geometry x:Key="CloseIcon">M3 3 L15 15 M3 15 L15 3</Geometry>
+    <Geometry x:Key="CheckIcon">M3 12 L9 18 21 6</Geometry>
+</ResourceDictionary>

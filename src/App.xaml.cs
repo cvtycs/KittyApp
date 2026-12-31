@@ -1,0 +1,46 @@
+using System;
+using System.Runtime.CompilerServices;
+using System.Windows;
+
+[assembly: InternalsVisibleTo("Tests")]
+namespace BowCursor
+{
+    public partial class App : Application
+    {
+        protected override async void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var store = UpdateStore.User();
+            bool daily = e.Args.Length == 1 && e.Args[0] == DailySchedule.Argument;
+            if (daily && (!store.Enabled || UpdateStore.Elevated)) { Shutdown(); return; }
+            try
+            {
+                if (store.StartNewer(daily)) { Shutdown(); return; }
+            }
+            catch (Exception) { /* The original copy is still usable offline. */ }
+            if (!daily)
+            {
+                var window = new MainWindow();
+                MainWindow = window;
+                ShutdownMode = ShutdownMode.OnMainWindowClose;
+                window.Show();
+                window.StartUpdates(store);
+                return;
+            }
+            try
+            {
+                var version = await Releases.Check(store, false);
+                if (version != null)
+                {
+                    var notice = new UpdateNotice(version);
+                    notice.Closed += (_, __) => Shutdown();
+                    notice.Show();
+                    return;
+                }
+            }
+            catch (Exception) { /* A missed daily check is retried at the next launch. */ }
+            Shutdown();
+        }
+    }
+}

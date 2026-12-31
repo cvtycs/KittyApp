@@ -1,0 +1,509 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Path = System.IO.Path;
+using ShapePath = System.Windows.Shapes.Path;
+
+namespace BowCursor
+{
+    public partial class MainWindow : Window
+    {
+        readonly SchemeManager manager;
+        readonly string preferences;
+        readonly List<Cursor> cursors = new List<Cursor>();
+        readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        DesktopState desktop;
+        Palette selected;
+        int baseSize, pendingSize, detail;
+        bool dark, hotspots, busy, ready;
+        IInputElement previousFocus;
+
+        public MainWindow() : this(SchemeManager.Windows(), Path.Combine(SchemeManager.UserFolder, "view.txt")) { }
+
+        internal MainWindow(SchemeManager manager, string preferences)
+        {
+            this.manager = manager;
+            this.preferences = preferences;
+            InitializeComponent();
+            var available = SystemParameters.WorkArea;
+            MinHeight = Math.Min(MinHeight, available.Height);
+            MinWidth = Math.Min(MinWidth, available.Width);
+            double scale = Math.Min(1, Math.Min(available.Width / 1000, (available.Height - 60) / 668));
+            Height = 60 + 668 * scale; Width = 1000 * scale;
+            Logo.Source = Role.All[0].Draw(Palette.All[0]);
+            Icon = Logo.Source;
+            toastTimer.Tick += (_, __) => HideToast();
+            Closing += (_, e) => e.Cancel = busy;
+            desktop = GetDesktop();
+            baseSize = desktop?.Size ?? 32;
+            selected = desktop?.Active ?? Palette.All[0];
+            ReadPreferences();
+            LoadFavorites();
+            FillSwatches();
+            UpdateBackground();
+            UpdatePalette();
+            ShowScreen(true);
+            Activated += (_, __) => { if (ready && !busy) UpdateStatus(); };
+            Loaded += (_, __) => { ready = true; RefreshCursors(); };
+        }
+
+        void ReadPreferences()
+        {
+            if (preferences == null || !File.Exists(preferences)) return;
+            try
+            {
+                string[] fields = File.ReadAllLines(preferences);
+                if (fields.Length != 3) return;
+                if (desktop?.Active == null) selected = Palette.All.FirstOrDefault(p => p.Key == fields[0] || p.Id == fields[0]) ?? selected;
+                dark = fields[1] == "dark";
+                hotspots = fields[2] == "show";
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        void WindowClosed(object sender, EventArgs e)
+        {
+            HideToast();
+            ReleaseCursors();
+            if (preferences == null) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(preferences));
+                string text = string.Join("\n", selected.Key, dark ? "dark" : "light", hotspots ? "show" : "hide");
+                LocalFiles.AtomicWrite(preferences, System.Text.Encoding.UTF8.GetBytes(text), true);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        void FillSwatches()
+        {
+            Swatches.Children.Clear();
+            foreach (var color in selected.Owner.Variants)
+            {
+                var check = new ShapePath
+                {
+                    Data = (Geometry)FindResource("CheckIcon"),
+                    Width = 14,
+                    Height = 12,
+                    Stroke = Brushes.White,
+                    StrokeThickness = 2.3,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    Stretch = Stretch.Uniform,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var disc = new Border { Width = 25, Height = 25, CornerRadius = new CornerRadius(14), Background = color.Main, Child = check };
+                var ring = new Border { Width = 35, Height = 35, CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(2), Child = disc };
+                var button = new Button
+                {
+                    Tag = color,
+                    Content = ring,
+                    ToolTip = color.Name,
+                    Style = (Style)FindResource("Base"),
+                    Width = 39,
+                    Height = 39,
+                    Padding = new Thickness(0)
+                };
+                AutomationProperties.SetName(button, color.Name);
+                button.Click += (_, __) => { selected = color; UpdatePalette(); };
+                Swatches.Children.Add(button);
+            }
+        }
+
+        void UpdatePalette()
+        {
+            PaletteName.Text = selected.Name;
+            HeroHeart.Stroke = selected.Main;
+            Banner.ImageSource = selected.Owner.Banner(selected);
+            foreach (Button button in Swatches.Children)
+            {
+                bool active = button.Tag == selected;
+                var ring = (Border)button.Content;
+                ring.BorderBrush = active ? selected.Main : Brushes.Transparent;
+                ring.Background = active ? Brushes.White : Brushes.Transparent;
+                ((Border)ring.Child).Child.Visibility = active ? Visibility.Visible : Visibility.Hidden;
+            }
+            RebuildGallery();
+            DisplayStatus();
+        }
+
+        void ChangeBackground(object sender, RoutedEventArgs e)
+        {
+            dark = sender == DarkMode;
+            UpdateBackground();
+        }
+
+        void UpdateBackground()
+        {
+            Resources["TileBg"] = Ink.Color(dark ? "#322938" : "#FFFFFF");
+            Resources["TileLine"] = Ink.Color(dark ? "#42374A" : "#EDE2E9");
+            Resources["TileText"] = Ink.Color(dark ? "#FFF6FA" : "#584659");
+            Resources["TileHover"] = Ink.Color(dark ? "#48354C" : "#FFF1F6");
+            LightMode.Background = dark ? Brushes.Transparent : Brushes.White;
+            DarkMode.Background = dark ? Brushes.White : Brushes.Transparent;
+            DarkMode.Foreground = Ink.Color(dark ? "#D73169" : "#816F81");
+            LightMode.Foreground = Ink.Color(dark ? "#816F81" : "#D73169");
+        }
+
+        void DrawPointer(Grid box, Role role)
+        {
+            box.Children.Clear();
+            box.Children.Add(new Image { Source = role.Draw(selected), Stretch = Stretch.Fill });
+            if (!hotspots) return;
+            double radius = box.Width > 100 ? 5 : 3.5;
+            var dot = new Ellipse
+            {
+                Width = radius * 2,
+                Height = radius * 2,
+                Fill = Ink.Color("#0084FB"),
+                Stroke = Brushes.White,
+                StrokeThickness = 1.2
+            };
+            var layer = new Canvas { IsHitTestVisible = false };
+            Canvas.SetLeft(dot, box.Width * role.Tip.X / 64 - radius);
+            Canvas.SetTop(dot, box.Width * role.Tip.Y / 64 - radius);
+            layer.Children.Add(dot);
+            box.Children.Add(layer);
+        }
+
+        void RebuildGallery()
+        {
+            ReleaseCursors();
+            Gallery.Children.Clear();
+            foreach (var role in Role.Gallery)
+            {
+                var box = new Grid { Width = 49, Height = 49 };
+                DrawPointer(box, role);
+                var content = new StackPanel();
+                content.Children.Add(box);
+                content.Children.Add(new TextBlock { Text = role.Caption, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) });
+                var button = new Button { Style = (Style)FindResource("Tile"), Tag = role, Content = content };
+                AutomationProperties.SetName(button, role.Description);
+                button.Click += (_, __) => OpenDetail(Array.IndexOf(Role.Gallery, role));
+                Gallery.Children.Add(button);
+            }
+            var stack = new StackPanel();
+            stack.Children.Add(new ShapePath
+            {
+                Style = (Style)FindResource("Glyph"),
+                Data = (Geometry)FindResource("ExportIcon"),
+                Width = 29,
+                Height = 29,
+                StrokeThickness = 2,
+                Margin = new Thickness(0, 6, 0, 11),
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            stack.Children.Add(new TextBlock { Text = "Сохранить ZIP" });
+            var export = new Button
+            {
+                Style = (Style)FindResource("Tile"),
+                Content = stack,
+                Background = Ink.Color("#FCECF3"),
+                Foreground = Ink.Color("#BE305F"),
+                BorderBrush = Ink.Color("#F7D5E2"),
+                ToolTip = "Сохранить 17 файлов .cur в ZIP-архив"
+            };
+            AutomationProperties.SetName(export, "Сохранить ZIP");
+            export.Click += ExportClick;
+            Gallery.Children.Add(export);
+            if (ready) RefreshCursors();
+        }
+
+        void ReleaseCursors()
+        {
+            Trial.Cursor = null;
+            foreach (Button tile in Gallery.Children) tile.ClearValue(CursorProperty);
+            foreach (var cursor in cursors) cursor.Dispose();
+            cursors.Clear();
+        }
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            if (ready) Dispatcher.BeginInvoke(new Action(RefreshCursors));
+        }
+
+        void RefreshCursors()
+        {
+            ReleaseCursors();
+            int pixels = Math.Min(256, (int)Math.Round(baseSize * VisualTreeHelper.GetDpi(this).DpiScaleX));
+            try
+            {
+                for (int i = 0; i < Role.Gallery.Length; i++)
+                {
+                    var cursor = CursorFiles.Preview(Role.Gallery[i], selected, pixels);
+                    cursors.Add(cursor);
+                    ((Button)Gallery.Children[i]).Cursor = cursor;
+                }
+                Trial.Cursor = cursors[detail];
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                ReleaseCursors();
+                Notify("Не удалось загрузить курсор для примерки.");
+            }
+        }
+
+        DesktopState GetDesktop()
+        {
+            try { return manager.ReadState(); }
+            catch (Exception e)
+            {
+                Info("Не удалось прочитать настройки Windows", e.Message);
+                return null;
+            }
+        }
+
+        void UpdateStatus()
+        {
+            desktop = GetDesktop();
+            DisplayStatus();
+        }
+
+        void DisplayStatus()
+        {
+            if (inHub && ready) ShowPacks();
+            bool installed = desktop?.Active != null;
+            bool saved = desktop?.CanRestore == true;
+            bool matches = desktop?.Active == selected && desktop.Size == baseSize && desktop.SavedForLogin;
+            string current = desktop?.Scheme ?? "Нет доступа";
+            if (current == "Windows Default" || current == "Windows Aero") current = "Стандартные курсоры";
+            if (installed) current = desktop.Active.Label;
+            if (desktop != null) current += "  ·  " + desktop.Size + " px";
+            CurrentTheme.Text = current;
+            CurrentTheme.ToolTip = desktop?.Scheme;
+            RestoreButton.IsEnabled = saved;
+            RestoreButton.ToolTip = saved ? "Восстановить указатели, которые были до установки первого набора" : "Станет доступно после первого применения темы";
+            ApplyButton.IsEnabled = desktop != null && !matches;
+            ApplyLabel.Text = matches ? "Тема применена" : "Применить тему";
+            ApplyButton.ToolTip = matches ? "Эта расцветка уже установлена" : "Установить 17 курсоров · " + baseSize + " px";
+        }
+
+        void ShowPanel(StackPanel panel, string title)
+        {
+            HideToast();
+            previousFocus = Keyboard.FocusedElement;
+            foreach (var item in new[] { HelpPanel, SettingsPanel, DetailPanel, InfoPanel, UpdatesPanel })
+                item.Visibility = item == panel ? Visibility.Visible : Visibility.Collapsed;
+            DialogTitle.Text = title;
+            MainContent.IsEnabled = false;
+            Overlay.Visibility = Visibility.Visible;
+            DialogClose.Focus();
+        }
+
+        void Dismiss(object sender, RoutedEventArgs e)
+        {
+            Overlay.Visibility = Visibility.Collapsed;
+            MainContent.IsEnabled = true;
+            if (previousFocus != null) Keyboard.Focus(previousFocus);
+        }
+
+        void OverlayClick(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource == Overlay) Dismiss(sender, e);
+        }
+
+        void Info(string title, string message)
+        {
+            InfoText.Text = message;
+            ShowPanel(InfoPanel, title);
+        }
+
+        void OpenHelp(object sender, RoutedEventArgs e) => ShowPanel(HelpPanel, "Как пользоваться");
+
+        void OpenSettings(object sender, RoutedEventArgs e)
+        {
+            pendingSize = baseSize;
+            ShowHotspot.IsChecked = hotspots;
+            Sizes.Children.Clear();
+            foreach (int size in new[] { 32, 48, 64, baseSize, desktop?.Size ?? baseSize }.Distinct().OrderBy(x => x))
+            {
+                double side = Math.Min(52, size * .79);
+                var content = new StackPanel();
+                var icon = new Image { Width = side, Height = side, Source = Role.All[0].Draw(selected), VerticalAlignment = VerticalAlignment.Center };
+                content.Children.Add(new Border { Height = 53, Child = icon });
+                content.Children.Add(new TextBlock { Text = size + " px", Margin = new Thickness(0, 5, 0, 0), HorizontalAlignment = HorizontalAlignment.Center });
+                var button = new Button
+                {
+                    Style = (Style)FindResource("Secondary"),
+                    Tag = size,
+                    Content = content,
+                    Height = 104,
+                    Margin = new Thickness(4, 0, 4, 0),
+                    Padding = new Thickness(0)
+                };
+                AutomationProperties.SetName(button, size + " пикселей");
+                button.Click += (_, __) => { pendingSize = size; UpdateSizeButtons(); };
+                Sizes.Children.Add(button);
+            }
+            UpdateSizeButtons();
+            ShowPanel(SettingsPanel, "Настройки");
+        }
+
+        void UpdateSizeButtons()
+        {
+            foreach (Button button in Sizes.Children)
+            {
+                bool active = (int)button.Tag == pendingSize;
+                button.BorderBrush = Ink.Color(active ? "#F35386" : "#EBE1E9");
+                button.Background = active ? Ink.Color("#FFF3F8") : Brushes.White;
+                button.BorderThickness = new Thickness(active ? 2 : 1);
+            }
+        }
+
+        void SaveSettings(object sender, RoutedEventArgs e)
+        {
+            bool sizeChanged = pendingSize != baseSize;
+            baseSize = pendingSize;
+            hotspots = ShowHotspot.IsChecked == true;
+            RebuildGallery();
+            DisplayStatus();
+            Dismiss(sender, e);
+            if (sizeChanged) Notify("Выбран размер " + baseSize + " px. Нажмите «Применить тему» для установки.");
+        }
+
+        void OpenDetail(int index)
+        {
+            ShowPanel(DetailPanel, "");
+            DisplayRole(index);
+        }
+
+        void DisplayRole(int index)
+        {
+            int length = Role.Gallery.Length;
+            detail = (index + length) % length;
+            var role = Role.Gallery[detail];
+            DialogTitle.Text = role.Description;
+            DrawPointer(LargeIcon, role);
+            Trial.Cursor = cursors.Count == length ? cursors[detail] : Cursors.Arrow;
+            DetailCount.Text = (detail + 1) + " из " + length;
+        }
+
+        void PreviousRole(object sender, RoutedEventArgs e) => DisplayRole(detail - 1);
+        void NextRole(object sender, RoutedEventArgs e) => DisplayRole(detail + 1);
+
+        void KeyPressed(object sender, KeyEventArgs e)
+        {
+            if (busy) return;
+            if (Overlay.IsVisible)
+            {
+                if (e.Key == Key.Escape) { Dismiss(sender, e); e.Handled = true; }
+                else if (DetailPanel.IsVisible && (e.Key == Key.Left || e.Key == Key.Right))
+                {
+                    DisplayRole(detail + (e.Key == Key.Left ? -1 : 1));
+                    e.Handled = true;
+                }
+            }
+            else if (!inHub && e.Key == Key.Escape) { ShowScreen(true); e.Handled = true; }
+            else if (e.Key == Key.F1) { OpenHelp(sender, e); e.Handled = true; }
+        }
+
+        void Notify(string message)
+        {
+            HideToast();
+            ToastText.Text = message;
+            Toast.Visibility = Visibility.Visible;
+            toastTimer.Start();
+        }
+
+        void HideToast()
+        {
+            toastTimer.Stop();
+            Toast.Visibility = Visibility.Collapsed;
+        }
+
+        // WPF's renderer needs a dedicated STA for background export.
+        static Task RunSta(Action work)
+        {
+            var task = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var thread = new Thread(() =>
+            {
+                try { work(); task.SetResult(true); }
+                catch (Exception e) { task.SetException(e); }
+                finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+            return task.Task;
+        }
+
+        async Task Perform(string progress, Action work, string success)
+        {
+            if (busy) return;
+            busy = true;
+            HideToast();
+            ApplyLabel.Text = progress;
+            Frame.IsEnabled = false;
+            try
+            {
+                await RunSta(work);
+                Notify(success);
+            }
+            catch (Exception e) { Info("Не удалось завершить действие", e.Message); }
+            finally
+            {
+                Frame.IsEnabled = true;
+                busy = false;
+                UpdateStatus();
+            }
+        }
+
+        async void ApplyClick(object sender, RoutedEventArgs e)
+        {
+            var color = selected;
+            int size = baseSize;
+            await Perform("Применяю…", () => manager.Apply(color, size, CursorFiles.Pack(color)),
+                "Набор «" + color.Label + "» установлен. Приложение можно закрыть.");
+        }
+
+        async void RestoreClick(object sender, RoutedEventArgs e)
+        {
+            await Perform("Возвращаю…", manager.Restore, "Прежние курсоры и настройки Windows восстановлены.");
+        }
+
+        async void ExportClick(object sender, RoutedEventArgs e)
+        {
+            var color = selected;
+            var dialog = new SaveFileDialog
+            {
+                Title = "Сохранить курсоры Hello Kitty",
+                Filter = "ZIP-архив|*.zip",
+                DefaultExt = ".zip",
+                FileName = color.Owner.Title + " - " + color.Name + ".zip",
+                OverwritePrompt = true
+            };
+            if (dialog.ShowDialog(this) != true) return;
+            string target = dialog.FileName;
+            await Perform("Сохраняю…", () =>
+            {
+                using (var data = new MemoryStream())
+                {
+                    using (var zip = new ZipArchive(data, ZipArchiveMode.Create, true))
+                        CursorFiles.WritePack(zip, color.Folder, CursorFiles.Pack(color));
+                    LocalFiles.AtomicWrite(target, data.ToArray(), true);
+                }
+            }, "Готово! Все 17 курсоров сохранены в ZIP.");
+        }
+
+        void MinimizeWindow(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+        void ToggleMaximized(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        void CloseWindow(object sender, RoutedEventArgs e) => Close();
+    }
+}

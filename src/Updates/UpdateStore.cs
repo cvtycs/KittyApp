@@ -1,0 +1,136 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Security.Principal;
+using System.Text;
+
+namespace BowCursor
+{
+    // Keep each release in a separate directory. Even an old copy left in
+    // Downloads forwards to the latest verified local version on the next run.
+    internal sealed class UpdateStore
+    {
+        public static readonly string Executable = typeof(UpdateStore).Assembly.Location;
+        public static readonly Version Current = new Version(typeof(UpdateStore).Assembly.GetName().Version.ToString(3));
+        public readonly string Root;
+        public UpdateStore(string root) { Root = Path.GetFullPath(root); }
+        public static UpdateStore User() => new UpdateStore(Path.Combine(SchemeManager.UserFolder, "App"));
+        string ActiveFile => Path.Combine(Root, "installed.txt");
+        string CheckedFile => Path.Combine(Root, "checked.txt");
+        string DisabledFile => Path.Combine(Root, "manual-only");
+        public string AppPath(Version v) => Path.Combine(Root, v.ToString(3), "BowCursor.exe");
+
+        public bool Enabled
+        {
+            get => !File.Exists(DisabledFile);
+            set
+            {
+                Directory.CreateDirectory(Root);
+                if (value) File.Delete(DisabledFile);
+                else LocalFiles.AtomicWrite(DisabledFile, Array.Empty<byte>(), true);
+            }
+        }
+
+        public DateTime? LastCheck
+        {
+            get
+            {
+                try
+                {
+                    if (File.Exists(CheckedFile) && DateTime.TryParseExact(File.ReadAllText(CheckedFile), "O",
+                        CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var date)) return date.ToLocalTime();
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                return null;
+            }
+        }
+        public bool Due => LastCheck?.Date != DateTime.Today;
+        public void MarkChecked() => LocalFiles.AtomicWrite(CheckedFile, Encoding.UTF8.GetBytes(
+            DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)), true);
+        public FileStream TryLock()
+        {
+            try
+            {
+                return new FileStream(Path.Combine(Root, "check.lock"), FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            }
+            catch (IOException) { return null; }
+        }
+
+        static bool ValidAssembly(string file, Version version)
+        {
+            var info = AssemblyName.GetAssemblyName(file);
+            return info.Name == "BowCursor" && info.Version.ToString(3) == version.ToString(3);
+        }
+
+        public Version Installed()
+        {
+            try
+            {
+                if (!File.Exists(ActiveFile)) return null;
+                var fields = File.ReadAllLines(ActiveFile);
+                if (fields.Length != 2 || !Releases.ValidVersion(fields[0], out var v)) return null;
+                var file = AppPath(v);
+                if (!File.Exists(file) || new FileInfo(file).Length > 32 * 1024 * 1024 ||
+                    fields[1] != Releases.Digest(File.ReadAllBytes(file)) || !ValidAssembly(file, v)) return null;
+                return v;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is BadImageFormatException) { return null; }
+        }
+
+        public void Install(Version version, Releases.Asset asset, byte[] bytes)
+        {
+            if (bytes.Length != asset.size || Releases.Digest(bytes) != asset.digest)
+                throw new InvalidDataException("Контрольная сумма обновления не совпала. Текущая версия сохранена.");
+            var file = AppPath(version);
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            string temp = file + "." + Guid.NewGuid().ToString("N") + ".download";
+            try
+            {
+                LocalFiles.AtomicWrite(temp, bytes, false);
+                if (!ValidAssembly(temp, version)) throw new InvalidDataException("Версия EXE не совпала с тегом GitHub.");
+                if (File.Exists(file)) File.Replace(temp, file, null);
+                else File.Move(temp, file);
+                LocalFiles.AtomicWrite(ActiveFile, Encoding.UTF8.GetBytes(version.ToString(3) + "\n" + asset.digest), true);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
+        public static bool Elevated
+        {
+            get
+            {
+                using (var identity = WindowsIdentity.GetCurrent())
+                    return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+            }
+        }
+
+        public bool StartNewer(bool daily)
+        {
+            if (Elevated) return false;
+            var installed = Installed();
+            if (installed == null || installed <= Current) return false;
+            using (var child = Process.Start(new ProcessStartInfo
+            {
+                FileName = AppPath(installed),
+                Arguments = daily ? "--daily-check" : "",
+                WorkingDirectory = Path.GetDirectoryName(AppPath(installed)),
+                UseShellExecute = false
+            }))
+                return child != null;
+        }
+
+        public string LocalRunner()
+        {
+            var target = AppPath(Current);
+            if (string.Equals(target, Executable, StringComparison.OrdinalIgnoreCase)) return target;
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            if (!File.Exists(target) || Releases.Digest(File.ReadAllBytes(Executable)) != Releases.Digest(File.ReadAllBytes(target)))
+                LocalFiles.AtomicWrite(target, File.ReadAllBytes(Executable), true);
+            return target;
+        }
+    }
+}
