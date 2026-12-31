@@ -8,7 +8,7 @@ namespace BowCursor
     {
         public readonly string Id, Name;
         public readonly Brush Main, Dark, Soft, Tint, Mist;
-        public static Palette[] All => Catalog.Packs;
+        public static Palette[] All => Catalog.Palettes;
         public Collection Owner { get; internal set; }
         public string Key => Owner.Id + "-" + Id;
         public string Folder => Owner.Title + " - " + Id + "/";

@@ -71,18 +71,33 @@ static partial class Checks
                 Check(w.Gallery.Children.Count == 18 && w.Swatches.Children.Count == 6, "Gallery");
                 Check(w.ApplyButton.IsEnabled && !w.RestoreButton.IsEnabled, "Initial state");
                 Render("BowCursor");
-                Check(w.Packs.Children.Count == Palette.All.Length && w.Hub.IsVisible, "Hub home");
+                Check(w.Packs.Children.Count == Catalog.Collections.Length && w.PackCount.Text == "1" &&
+                    w.Hub.IsVisible && !w.ColorPicker.IsVisible, "One card for all Hello Kitty colors");
+                Check(((Button)((Grid)w.Packs.Children[0]).Children[0]).Tag == Catalog.Collections[0], "Collection card");
+                w.Search.Text = "Нет совпадения";
+                Check(w.Packs.Children.Count == 0 && w.EmptyHub.IsVisible, "Empty results");
                 w.Search.Text = "сирень";
-                Check(w.Packs.Children.Count == 1, "Search by color");
+                Check(w.Packs.Children.Count == 1, "Search by color returns its collection");
+                Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                Check(w.PaletteName.Text == "Сирень", "Color search preselects the matching palette");
+                Press(w.CatalogButton);
                 Press((Button)((Grid)w.Packs.Children[0]).Children[1]);
                 Press(w.ClearSearch);
                 Press(w.OnlySaved);
                 Check(w.Packs.Children.Count == 1, "Favorite filter");
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
-                Check(w.Gallery.IsVisible && w.PaletteName.Text == "Сирень", "Open variant");
+                Check(w.Gallery.IsVisible && w.ColorPicker.IsVisible && w.Swatches.Children.Count == 6, "Open color picker");
+                foreach (Button swatch in w.Swatches.Children)
+                {
+                    Press(swatch);
+                    Check(w.PaletteName.Text == ((Palette)swatch.Tag).Name, "Switch variant");
+                }
+                Check(original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Preview should not apply the theme");
                 Press(w.CatalogButton);
                 Press(w.OnlySaved);
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                Check(w.PaletteName.Text == "Сирень", "Keep last color on return");
+                Press((Button)w.Swatches.Children[0]);
                 Render("Gallery");
                 w.Width = 755; w.Height = 565;
                 Render("Compact");
@@ -118,11 +133,20 @@ static partial class Checks
                 Check(!w.ApplyButton.IsEnabled && w.RestoreButton.IsEnabled && w.PaletteName.Text == Palette.All[5].Name, "Reopened UI");
                 Press(w.OnlySaved);
                 Check(w.Packs.Children.Count == 1, "Saved favorites");
-                Press(w.CollectionButton);
+                Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                Check(w.PaletteName.Text == "Сирень", "Keep installed color");
                 Render("Applied");
                 Press(w.RestoreButton);
                 WaitForWork(w);
                 Check(!w.RestoreButton.IsEnabled && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Restore from UI");
+                w.Close();
+                string favorites = Path.Combine(folder, "favorites.txt");
+                File.WriteAllLines(favorites, new[] { "kitty-v1-berry", "kitty-v1-lilac" });
+                w = Create();
+                Press(w.OnlySaved);
+                Check(w.Packs.Children.Count == 1, "Legacy favorites merge");
+                Press((Button)((Grid)w.Packs.Children[0]).Children[1]);
+                Check(w.Packs.Children.Count == 0 && File.ReadAllText(favorites) == "", "Remove merged favorite");
                 w.Close();
                 Console.WriteLine("OK    UI: help, preview, color, size, background, apply, close and reopen, restore.");
             }

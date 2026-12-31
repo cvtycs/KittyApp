@@ -76,7 +76,7 @@
                     <RowDefinition Height="15"/>
                     <RowDefinition Height="88"/>
                 </Grid.RowDefinitions>
-                <Border Margin="32,0" CornerRadius="23">
+                <Border x:Name="GalleryHeader" Margin="32,0" CornerRadius="23">
                     <Border.Background>
                         <ImageBrush x:Name="Banner" Stretch="Fill"/>
                     </Border.Background>
@@ -90,13 +90,6 @@
                             </Path>
                         </StackPanel>
                         <TextBlock x:Name="HeroSubtitle" FontSize="16" Foreground="#714957" Margin="1,1,0,0"/>
-                        <Button Style="{StaticResource Action}" x:Name="CollectionButton" HorizontalAlignment="Left" Margin="0,20,0,0"
-                                Click="OpenFeatured" Height="43" FontSize="14" Padding="19,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Открыть коллекцию"/>
-                                <Path Style="{StaticResource Glyph}" Data="M2 10 H19 M12 3 L19 10 12 17" Margin="13,0,0,0" Width="16" Height="16"/>
-                            </StackPanel>
-                        </Button>
                         <StackPanel x:Name="ColorPicker" Orientation="Horizontal" Margin="-3,22,0,0">
                             <StackPanel x:Name="Swatches" Orientation="Horizontal"/>
                             <TextBlock x:Name="PaletteName" FontSize="14" FontWeight="SemiBold" Foreground="#614150"
@@ -128,7 +121,7 @@
                     </StackPanel>
                 </Grid>
                 <UniformGrid x:Name="Gallery" Grid.Row="2" Margin="27,-5,27,2" Columns="6" Rows="3"/>
-                <Grid x:Name="Hub" Grid.Row="1" Grid.RowSpan="2">
+                <Grid x:Name="Hub" Grid.RowSpan="3">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="65"/>
                         <RowDefinition/>
@@ -162,8 +155,8 @@
                             </Border>
                         </StackPanel>
                     </Grid>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="26,-6,26,0" x:Name="PackScroll">
-                        <UniformGrid x:Name="Packs" Columns="3" VerticalAlignment="Top"/>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="32,0" x:Name="PackScroll">
+                        <StackPanel x:Name="Packs" VerticalAlignment="Top"/>
                     </ScrollViewer>
                     <StackPanel Grid.Row="1" x:Name="EmptyHub" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <TextBlock x:Name="EmptyCaption" Style="{StaticResource Subtitle}" HorizontalAlignment="Center"/>
@@ -219,7 +212,7 @@
                         </Grid>
                         <StackPanel x:Name="HelpPanel" Visibility="Collapsed">
                             <TextBlock Style="{StaticResource Subtitle}">1. Примерьте курсоры</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Откройте набор из каталога. Наведите мышь на курсор, чтобы примерить его, или нажмите для увеличения. Сердечко в каталоге сохраняет набор в избранное.</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">Откройте набор и выберите цвет под названием. Наведите мышь на курсор для примерки или нажмите для увеличения. Сердечко сохраняет весь набор в избранное.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">2. Нажмите «Применить тему»</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Все 17 указателей сменятся в вашей учётной записи Windows. Игры и программы со своими курсорами могут выглядеть по-прежнему.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">3. Закройте приложение</TextBlock>

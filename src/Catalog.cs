@@ -32,13 +32,15 @@ namespace BowCursor
             new Palette("lilac", "Сирень", "#AC7BFF", "#7C42D3", "#D1B3FF", "#E0D2FF", "#F5EFFF"))
         };
 
-        public static readonly Palette[] Packs = Collections.SelectMany(c => c.Variants).ToArray();
+        public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();
 
-        public static Palette[] Search(string text, Func<Palette, bool> include)
+        public static IGrouping<Collection, Palette>[] Search(string text, Func<Collection, bool> include)
         {
             var words = text.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-            return Packs.Where(include).Where(p => words.All(word =>
-                (p.Label + " " + p.Key).IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0)).ToArray();
+            return Collections.Where(include).SelectMany(c => c.Variants)
+                .Where(p => words.All(word =>
+                    (p.Label + " " + p.Key).IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0))
+                .GroupBy(p => p.Owner).ToArray();
         }
     }
 }

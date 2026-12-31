@@ -149,12 +149,53 @@
     <Geometry x:Key="UpdateIcon">M21 5 V10 H16 M21 10 A9 9 0 0 0 4 7 M3 19 V14 H8 M3 14 A9 9 0 0 0 20 17</Geometry>
     <Geometry x:Key="HeartIcon">M12 21 C8 17 2 13 2 8 A5.4 5.4 0 0 1 12 5 A5.4 5.4 0 0 1 22 8 C22 13 16 17 12 21 Z</Geometry>
     <Geometry x:Key="BackIcon">M20 10 H2 M10 2 L2 10 L10 18</Geometry>
+    <DataTemplate x:Key="PackPreview">
+        <StackPanel>
+            <Border CornerRadius="15,15,0,0" Height="200">
+                <Border.Background>
+                    <ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill"/>
+                </Border.Background>
+                <StackPanel Margin="32,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <TextBlock FontSize="46" FontWeight="Bold" Foreground="#422336" Text="{Binding Title}"/>
+                    <TextBlock FontSize="16" FontWeight="Normal" Foreground="#714957" Margin="1,1,0,0" Text="{Binding Summary}"/>
+                    <Border Background="#E73069" CornerRadius="11" Margin="0,19,0,0" Padding="20,12" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Выбрать цвет" Foreground="White" FontSize="15"/>
+                            <Path Style="{StaticResource Glyph}" Stroke="White" Data="M2 10 H19 M12 3 L19 10 12 17" Margin="14,0,0,0" Width="16" Height="16"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Rows}" Margin="10,14,10,16">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ItemsControl ItemsSource="{Binding}" HorizontalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Width="99" Height="126">
+                                        <StackPanel VerticalAlignment="Center">
+                                            <Image Source="{Binding Icon}" Width="55" Height="55"/>
+                                            <TextBlock Text="{Binding Caption}" Foreground="#665365" FontSize="12" TextAlignment="Center" Margin="0,9,0,0"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </DataTemplate>
     <Style x:Key="Pack" TargetType="Button" BasedOn="{StaticResource Base}">
+        <Setter Property="ContentTemplate" Value="{StaticResource PackPreview}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border Background="White" x:Name="Card" BorderBrush="#EDE1E9" BorderThickness="1" CornerRadius="16">
-                        <ContentPresenter VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
+                          <ContentPresenter VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
