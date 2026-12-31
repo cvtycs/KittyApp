@@ -178,6 +178,29 @@ namespace BowCursor
             for (int i = 0; i < 936; i += 46) dc.DrawRectangle(White, null, new Rect(i, 0, 23, 200));
             for (int i = 0; i < 200; i += 46) dc.DrawRectangle(White, null, new Rect(0, i, 936, 23));
             dc.Pop(); dc.Pop();
+            BannerArt(d, p);
+        });
+
+        public static ImageSource Cover(Palette p) => Picture(p, 936, 200, d =>
+        {
+            var dc = d.Dc;
+            var surface = Color("#19191D");
+            dc.DrawRectangle(surface, null, new Rect(0, 0, 936, 200));
+            dc.PushOpacityMask(Fade(Brushes.Transparent, White));
+            dc.PushOpacity(.23);
+            dc.DrawRectangle(p.Main, null, new Rect(0, 0, 936, 200));
+            dc.Pop();
+            dc.PushOpacity(.045);
+            for (int x = 0; x < 936; x += 24)
+                for (int y = x % 48; y < 200; y += 48)
+                    dc.DrawRectangle(White, null, new Rect(x, y, 24, 24));
+            dc.Pop();
+            dc.Pop();
+            d.At(97, 16, .91, 0, () => BannerArt(d, p, true));
+        });
+
+        static void BannerArt(Ink d, Palette p, bool cover = false)
+        {
             d.Heart(434, 49, 24, 16, p.Main, White, 4);
             d.Sparkle(503, 124, 27, -7, Gold, Plum);
             d.Sparkle(463, 150, 13, 6, White, p.Main);
@@ -187,8 +210,8 @@ namespace BowCursor
             d.Stroke("M856 104 Q859 101 861 103", White, 2.6);
             d.Sparkle(816, 49, 22, 10, Gold, Plum);
             d.Sparkle(904, 83, 14, -4, White, p.Main);
-            d.Flower(869, 32, 29);
-            d.Flower(404, 174, 25);
+            if (!cover) d.Flower(869, 32, 29);
+            d.Flower(cover ? 445 : 404, 174, 25);
             d.Strawberry(368, 79, 47, 19);
             d.Strawberry(819, 190, 53, 21);
             d.Path("M631 216 Q639 151 681 145 Q722 149 731 216", p.Main, Plum, 6);
@@ -196,6 +219,6 @@ namespace BowCursor
             d.Strawberry(609, 178, 67, -19);
             d.Oval(641, 181, 17, 15.5, White, Plum, 4);
             d.Oval(721, 185, 17, 15.5, White, Plum, 4);
-        });
+        }
     }
 }

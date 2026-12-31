@@ -23,7 +23,7 @@ namespace BowCursor
     {
         // IDs are durable. Changing an existing ID would break installed file paths.
         public static readonly Collection[] Collections = {
-            new Collection("kitty-v1","Hello Kitty",Ink.Banner,(role,ink)=>role.PaintKitty(ink),
+            new Collection("kitty-v1","Hello Kitty",Ink.Cover,(role,ink)=>role.PaintKitty(ink),
             new Palette("berry", "Клубника", "#FF578A", "#DB275E", "#FFABC6", "#FFD3E1", "#FFF0F5"),
             new Palette("cherry", "Вишня", "#F3394C", "#CA1231", "#FF9299", "#FFCECF", "#FFF0ED"),
             new Palette("peach", "Персик", "#FF9753", "#CD501E", "#FFC290", "#FFDDC4", "#FFF3E8"),

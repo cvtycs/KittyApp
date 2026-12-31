@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.5.7')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.5.8')
 
 $ErrorActionPreference = 'Stop'
 $project = Get-Item -LiteralPath $PSScriptRoot
@@ -9,7 +9,7 @@ try {
     dotnet build .\tests\Tests.csproj -c Release -p:NuGetAudit=false "-p:Version=$Version"
     if ($LASTEXITCODE -ne 0) { throw "Test project did not build." }
 
-    # Also renders the app icon and gallery using the same vector sources as the executable.
+    # Check the embedded app icon and render the theme gallery.
     & .\tests\bin\Release\net48\Tests.exe --export
     if ($LASTEXITCODE -ne 0) { throw "Checks failed. The published executable has not been replaced." }
 

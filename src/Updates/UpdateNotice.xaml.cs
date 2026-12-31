@@ -16,7 +16,7 @@ namespace BowCursor
             this.restart = restart;
             if (restart != null) OpenButton.Content = "Перезапустить";
             Heading.Text = "KittyApp " + Releases.Display(version);
-            Badge.Source = IconArt.Preview("hub", Palette.All[0], 48);
+            Badge.Source = Brand.Logo;
             var area = SystemParameters.WorkArea;
             Left = area.Right - Width - 18;
             Top = area.Bottom - Height - 18;

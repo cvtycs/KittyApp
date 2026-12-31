@@ -7,7 +7,8 @@ namespace BowCursor
     // retain their native mark so two different programs never look identical.
     internal static class ShellIconMap
     {
-        public static DrawingImage Preview(string role, Palette p, int size) => IconArt.Preview(role, p, size);
+        public static ImageSource Preview(string role, Palette p, int size) =>
+            role == "hub" ? (ImageSource)Brand.Logo : IconArt.Preview(role, p, size);
 
         public static string Role(string id, string label = null)
         {

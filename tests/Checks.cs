@@ -32,7 +32,11 @@ static partial class Checks
     static void Artwork()
     {
         var p = Palette.All.First();
-        File.WriteAllBytes("src/KittyApp.ico", IconArt.FileBytes("hub", p));
+        var frames = Brand.Logo.Decoder.Frames;
+        Check(Brand.Logo.IsFrozen && new[] { 16, 24, 32, 48, 64, 128, 256 }.All(size =>
+            frames.Any(f => f.PixelWidth == size && f.PixelHeight == size)), "Missing KittyApp icon sizes");
+        Check(ShellIconMap.Preview(ShellIconMap.Role("KittyApp.exe"), p, 32) == Brand.Logo,
+            "Taskbar decoration must preserve the KittyApp logo");
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {

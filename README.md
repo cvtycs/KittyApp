@@ -1,14 +1,16 @@
 # KittyApp
 
-Bring Hello Kitty to your Windows desktop. Start with a tiny bow on your cursor, give your favorite folders a matching look, or dress up your whole taskbar with lace and hearts.
+KittyApp is a hub for Windows cursors, icons, and desktop themes. Open a collection to customize the whole desktop, or go straight to its cursors or icons. Search by name or color with **Ctrl+F** and use the heart to save a collection to Favorites.
 
 **[Download KittyApp](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe)** · [Get the cursors](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty.zip) · [Get the icons](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty-Icons.zip)
 
+![KittyApp catalog with Hello Kitty cursors, icons, and theme settings](docs/screenshots/catalog.png)
+
+## Hello Kitty
+
+The first collection includes 17 cursors, 41 icons, and an optional desktop companion. Choose from **Strawberry, Cherry, Peach, Mint, Sky, and Lilac**. Match everything in one shade or pair a mint cursor with lilac folders and a strawberry pink taskbar.
+
 ![Hello Kitty with a strawberry and the pink cursor collection on light and dark backgrounds](docs/previews/cursors.png)
-
-## Pick a color
-
-Choose from **Strawberry, Cherry, Peach, Mint, Sky, and Lilac**. Match everything in one shade or pair a mint cursor with lilac folders and a strawberry pink taskbar.
 
 ![The six taskbar colors with lace, hearts, sparkles, and Hello Kitty](docs/previews/taskbar.png)
 

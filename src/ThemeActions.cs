@@ -136,24 +136,35 @@ namespace BowCursor
             {
                 int index = i;
                 var entry = choices[i];
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Width = 198 };
-                row.Children.Add(new Image { Width = 42, Height = 42, Margin = new Thickness(0,0,10,0),
-                    Source = i == 0 ? Role.All[0].Draw(selected) : IconArt.Preview(entry.role, selected, 48) });
-                var label = new StackPanel { Width = 125, VerticalAlignment = VerticalAlignment.Center };
-                label.Children.Add(new TextBlock { Text = entry.name, FontWeight = FontWeights.SemiBold });
-                label.Children.Add(new TextBlock { Text = entry.detail, FontSize = 12, Margin = new Thickness(0,3,0,0),
-                    FontWeight = FontWeights.Normal, Foreground = Ink.Color("#725A6D") });
-                row.Children.Add(label);
-                var tick = new Border { Width = 19, Height = 19, CornerRadius = new CornerRadius(7),
-                    BorderBrush = picked[i] ? selected.Dark : Ink.Color("#DFD2DB"),
-                    Background = picked[i] ? selected.Dark : Brushes.White, BorderThickness = new Thickness(1.4) };
-                if (picked[i]) tick.Child = new System.Windows.Shapes.Path { Style = (Style)FindResource("Glyph"),
-                    Data = (Geometry)FindResource("CheckIcon"), Stroke = Brushes.White, Width = 11, Height = 9, StrokeThickness = 2 };
-                row.Children.Add(tick);
-                var item = new Button { Style = (Style)FindResource("Secondary"), Content = row, Height = 82,
-                    Margin = new Thickness(5,3,5,3), Padding = new Thickness(0), BorderThickness = new Thickness(picked[i] ? 1.6 : 1),
-                    Background = picked[i] ? selected.Mist : Brushes.White,
-                    BorderBrush = picked[i] ? selected.Main : Ink.Color("#EBDCE6") };
+                var selectedPart = picked[i];
+                var symbol = new Image { Width = 36, Height = 36, HorizontalAlignment = HorizontalAlignment.Left,
+                    Source = i == 0 ? Role.All[0].Draw(selected) : IconArt.Preview(entry.role, selected, 48) };
+                var tick = new Border
+                {
+                    Width = 18, Height = 18, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right,
+                    BorderBrush = selectedPart ? BrushFor("Accent") : Ink.Color("#65636B"),
+                    Background = selectedPart ? BrushFor("Accent") : Brushes.Transparent, BorderThickness = new Thickness(1)
+                };
+                if (selectedPart) tick.Child = new System.Windows.Shapes.Path { Style = (Style)FindResource("Glyph"),
+                    Data = (Geometry)FindResource("CheckIcon"), Stroke = BrushFor("CanvasBrush"), Width = 11, Height = 9, StrokeThickness = 2,
+                    HorizontalAlignment = HorizontalAlignment.Center };
+                var header = new Grid();
+                header.Children.Add(symbol);
+                header.Children.Add(tick);
+                var content = new StackPanel();
+                content.Children.Add(header);
+                content.Children.Add(new TextBlock { Text = entry.name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,4,0,1) });
+                var description = new TextBlock { Text = entry.detail, FontSize = 12,
+                    FontWeight = FontWeights.Normal, Foreground = BrushFor("Muted") };
+                description.SetResourceReference(VisibilityProperty, "PartDetail");
+                content.Children.Add(description);
+                var item = new Button
+                {
+                    Style = (Style)FindResource("Base"), Content = content, ToolTip = entry.detail,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(4), Padding = new Thickness(13,0,13,0),
+                    BorderThickness = new Thickness(1), Background = BrushFor(selectedPart ? "AccentWash" : "Surface"),
+                    BorderBrush = BrushFor(selectedPart ? "Accent" : "Hairline")
+                };
                 AutomationProperties.SetName(item, entry.name + (picked[i] ? " · выбрано" : " · не выбрано"));
                 item.Click += (_, __) => {
                     picked[index] = !picked[index];
@@ -177,7 +188,8 @@ namespace BowCursor
             if (WithCursors)
             {
                 var pointer = desktop?.Active;
-                current = active != null && active == pointer
+                current = pointer == null && active == null ? "Исходные курсоры и значки" :
+                    active != null && active == pointer
                     ? active.Label + "  ·  " + desktop.Size + " px"
                     : (pointer?.Name ?? "Ваши курсоры") + "  +  " + (active?.Name ?? "ваши иконки");
                 if (companion.Active != null) current += "  ·  Декор";

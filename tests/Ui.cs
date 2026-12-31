@@ -143,9 +143,31 @@ static partial class Checks
                     w.UpdateLayout();
                     Png(w.Frame, "artifacts/" + name + ".png", (int)Math.Round(w.Frame.ActualWidth), (int)Math.Round(w.Frame.ActualHeight));
                 }
-                Check(w.Gallery.Children.Count == 18 && w.Swatches.Children.Count == 6, "Gallery");
-                Check(w.ApplyButton.IsEnabled && !w.RestoreButton.IsEnabled, "Initial state");
+                void Category(int index)
+                {
+                    var links = (Panel)((Grid)w.Packs.Children[0]).Children[2];
+                    Check(links.Children.Count == 3, "All three sections available in the collection");
+                    Press((Button)links.Children[index]);
+                }
+                Check(w.Hub.IsVisible && !w.RestoreButton.IsEnabled && w.Logo.Source == Brand.Logo, "Initial catalog");
                 Render("KittyApp");
+                w.Width = 1480; w.Height = 894;
+                Render("WideCatalog");
+                w.Width = 755; w.Height = 565;
+                Render("CompactCatalog");
+                Check(w.PackScroll.ScrollableHeight < 2 && w.PackScroll.TranslatePoint(new Point(), w.Hub).Y <= 80,
+                    "The first collection fits directly below the catalog toolbar");
+                Category(2);
+                Render("CompactTheme");
+                Check(w.PartsPanel.IsVisible, "Open theme from catalog");
+                Press(w.CatalogButton);
+                Category(1);
+                Check(w.Gallery.Children.Count == IconArt.Roles.Length + 1, "Open icons from catalog");
+                Press(w.CatalogButton);
+                w.Width = 1000; w.Height = 728;
+                Category(0);
+                Check(w.Gallery.Children.Count == 18 && w.Swatches.Children.Count == 6 && w.ApplyButton.IsEnabled, "Open cursors from catalog");
+                Press(w.HomeTab);
                 Press(w.IconTab);
                 Render("Icons");
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
@@ -270,6 +292,7 @@ static partial class Checks
                 Check(w.Packs.Children.Count == 0 && w.EmptyHub.IsVisible, "Empty results");
                 w.Search.Text = "сирень";
                 Check(w.Packs.Children.Count == 1, "Search by color returns its collection");
+                Render("Search");
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
                 Check(w.PaletteName.Text == "Сирень", "Color search preselects the matching palette");
                 Press(w.CatalogButton);
@@ -277,7 +300,7 @@ static partial class Checks
                 Press(w.ClearSearch);
                 Press(w.OnlySaved);
                 Check(w.Packs.Children.Count == 1, "Favorite filter");
-                Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                Category(0);
                 ProcessUi();
                 Check(w.Gallery.IsVisible && w.ColorPicker.IsVisible && w.Swatches.Children.Count == 6, "Open color picker");
                 foreach (Button swatch in w.Swatches.Children)
@@ -288,9 +311,10 @@ static partial class Checks
                 Check(original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Preview should not apply the theme");
                 Press(w.CatalogButton);
                 Press(w.OnlySaved);
-                Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                Category(0);
                 Check(w.PaletteName.Text == "Сирень", "Keep last color on return");
                 Press((Button)w.Swatches.Children[0]);
+                Press(w.LightMode);
                 Render("Gallery");
                 w.Width = 755; w.Height = 565;
                 Render("Compact");
@@ -305,6 +329,16 @@ static partial class Checks
                 notice.Show(); ProcessUi();
                 Png((Border)notice.Content, "artifacts/Notice.png", 394, 132);
                 notice.Close();
+                foreach (bool remove in new[] { false, true })
+                {
+                    var installer = new InstallationDialog(remove, true) { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+                    installer.Show(); ProcessUi();
+                    Check(installer.Icon == Brand.Logo, "Installer branding");
+                    var client = (Border)installer.Content;
+                    Png(client, remove ? "artifacts/Remove.png" : "artifacts/Install.png",
+                        (int)client.ActualWidth, (int)client.ActualHeight);
+                    installer.Close();
+                }
                 Press((Button)w.Gallery.Children[0]);
                 Check(w.Trial.Cursor != null, "Missing preview");
                 Render("Detail");
@@ -322,11 +356,11 @@ static partial class Checks
                 Check(!w.ApplyButton.IsEnabled && manager.ReadState().Size == 48 && manager.ReadState().Active == Palette.All[5], "Apply from UI");
                 w.Close();
                 w = Create();
-                Check(!w.ApplyButton.IsEnabled && w.RestoreButton.IsEnabled && w.PaletteName.Text == Palette.All[5].Name, "Reopened UI");
+                Check(w.RestoreButton.IsEnabled, "Restore is available from the reopened catalog");
                 Press(w.OnlySaved);
                 Check(w.Packs.Children.Count == 1, "Saved favorites");
-                Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
-                Check(w.PaletteName.Text == "Сирень", "Keep installed color");
+                Category(0);
+                Check(!w.ApplyButton.IsEnabled && w.PaletteName.Text == "Сирень", "Keep installed color");
                 Render("Applied");
                 Press(w.RestoreButton);
                 WaitForWork(w);
@@ -355,13 +389,15 @@ static partial class Checks
                 Press(w.SettingsButton);
                 Press(w.CleanupButton);
                 Press(w.ConfirmCleanup); WaitForWork(w);
-                Check(cleanCount == 1 && w.Hub.IsVisible && w.PackCount.Text == "1" &&
-                    w.PaletteName.Text == Palette.All[0].Name, "Reset the open UI");
+                Check(cleanCount == 1 && w.Hub.IsVisible && w.PackCount.Text == "1", "Reset the open UI");
+                Category(0);
+                Check(w.PaletteName.Text == Palette.All[0].Name, "Reset the preview palette");
                 w.Close();
                 Check(!File.Exists(pref) && !File.Exists(selection) && !File.Exists(favorites), "No settings recreated on close");
                 w = Create();
                 Press(w.OnlySaved);
                 Check(w.EmptyHub.IsVisible, "No favorites after reset");
+                Render("Empty");
                 w.Close();
                 UpdateUi(Create, folder);
                 Console.WriteLine("OK    UI: theme selections, individual exclusions, cleanup, cancel, close after reset.");

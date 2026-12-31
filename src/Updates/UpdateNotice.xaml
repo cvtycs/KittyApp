@@ -2,24 +2,24 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="394" Height="132"
         Title="Обновление KittyApp" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
-        FontFamily="Segoe UI" Foreground="#372535">
+        FontFamily="Segoe UI" Foreground="{DynamicResource Ink}" UseLayoutRounding="True">
     <Window.Resources><ResourceDictionary Source="../Controls.xaml"/></Window.Resources>
-    <Border BorderBrush="#F5B8D0" BorderThickness="1" CornerRadius="19" Background="#FFF9FB" Padding="14,12,10,10">
+    <Border BorderBrush="{StaticResource Hairline}" BorderThickness="1" CornerRadius="16"
+            Background="{StaticResource Surface}" Padding="10">
         <Grid>
-            <Border CornerRadius="15" HorizontalAlignment="Left" VerticalAlignment="Top" Width="51" Height="51" Background="#FFE4EF" Margin="0,3,0,0">
-                <Image Width="38" Height="38" x:Name="Badge"/>
-            </Border>
-            <StackPanel Margin="64,1,0,0">
-                <TextBlock FontSize="16" FontWeight="Bold" x:Name="Heading"/>
-                <TextBlock x:Name="Status" FontSize="13" Foreground="#725A6D" Margin="0,4,0,13" Text="Обновление готово к запуску"/>
+            <Image x:Name="Badge" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
+            <StackPanel Margin="65,0,0,0" VerticalAlignment="Center">
+                <TextBlock FontSize="17" FontWeight="Bold" x:Name="Heading" Margin="0,0,30,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="Status" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,3,0,14" Text="Обновление готово к запуску"/>
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="OpenButton" Style="{StaticResource Action}" Click="OpenApp" Height="35" Padding="12,0" FontSize="13"
                             Content="Открыть приложение"/>
-                    <Button Style="{StaticResource Flat}" Foreground="#CD215D" Click="ReadNotes" Height="35" Padding="12,0" FontSize="13"
+                    <Button Style="{StaticResource Flat}" Foreground="{StaticResource Accent}" Click="ReadNotes" Height="35" Padding="12,0" Margin="6,0,0,0"
                             Content="Что нового  ↗"/>
                 </StackPanel>
             </StackPanel>
-            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource Small}" Width="25" Height="25"
+            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource Small}" Width="28" Height="28"
                     Click="CloseNotice" AutomationProperties.Name="Закрыть">
                 <Path Style="{StaticResource Glyph}" Data="{StaticResource CloseIcon}" Width="11" Height="11"/>
             </Button>

@@ -50,16 +50,21 @@ namespace BowCursor
             d.Sparkle(54, 9, 9, -8, Gold, Plum);
         });
 
+        ResourceDictionary menuStyles;
+
         // Avoid focusable child controls so keyboard input stays in the host app.
         internal Border Panel(Palette p, bool expanded)
         {
+            // The desktop badge belongs to the collection. Its popup belongs to the app.
+            if (expanded && menuStyles == null) menuStyles = Brand.Styles();
+            Brush MenuBrush(string key) => (Brush)menuStyles[key];
             Border Hit(UIElement child, string name, Action click, bool accent = false)
             {
-                var normal = accent ? p.Mist : Brushes.Transparent;
+                var normal = accent ? MenuBrush("AccentWash") : Brushes.Transparent;
                 var item = new Border { Background = normal, Child = child, CornerRadius = new CornerRadius(10),
                     Cursor = Cursors.Hand };
                 AutomationProperties.SetName(item, name);
-                item.MouseEnter += (_, __) => { if (expanded) item.Background = p.Tint; else item.Opacity = .88; };
+                item.MouseEnter += (_, __) => { if (expanded) item.Background = MenuBrush("Hover"); else item.Opacity = .88; };
                 item.MouseLeave += (_, __) => { item.Background = normal; item.Opacity = 1; };
                 bool pressed = false;
                 item.MouseLeftButtonDown += (_, e) => { pressed = e.ClickCount == 1; e.Handled = true; };
@@ -82,18 +87,19 @@ namespace BowCursor
             var list = new StackPanel();
             var header = new DockPanel { Height = 50, Margin = new Thickness(4, 0, 0, 3) };
             header.Children.Add(new Image { Source = Badge(p), Width = 45 });
-            var close = Hit(new TextBlock { Text = "×", FontSize = 21, Width = 28, Foreground = Plum,
+            var close = Hit(new TextBlock { Text = "×", FontSize = 21, Width = 28, Foreground = MenuBrush("Muted"),
                 VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center }, "Свернуть", () => { });
             DockPanel.SetDock(close, Dock.Right);
             header.Children.Add(close);
-            header.Children.Add(new TextBlock { Text = "KittyApp", Foreground = Plum, FontSize = 18, FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 0, 0) });
+            var title = Brand.Wordmark(menuStyles, 18);
+            title.Margin = new Thickness(9, 0, 0, 0);
+            header.Children.Add(title);
             list.Children.Add(header);
             void Row(string caption, string role, Action action, bool accent = false)
             {
                 var line = new StackPanel { Height = 33, Orientation = Orientation.Horizontal, Margin = new Thickness(7, 0, 0, 0) };
-                line.Children.Add(new Image { Source = IconArt.Preview(role, p, 23), Width = 23 });
-                line.Children.Add(new TextBlock { Text = caption, FontSize = 13, Foreground = Plum,
+                line.Children.Add(new Image { Source = ShellIconMap.Preview(role, p, 23), Width = 23 });
+                line.Children.Add(new TextBlock { Text = caption, FontSize = 13, Foreground = MenuBrush("Ink"),
                     FontWeight = accent ? FontWeights.SemiBold : FontWeights.Normal,
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 0, 0) });
                 list.Children.Add(Hit(line, caption, action, accent));
@@ -104,8 +110,8 @@ namespace BowCursor
             Row("Переместить в угол", "desktop", () => corner = (corner + 1) % 4);
             Row("Скрыть до смены окна", "app", () => hidden = active);
             Row("Выключить оформление", "settings", () => { disable(); Close(); });
-            return new Border { CornerRadius = new CornerRadius(16), Background = White, BorderBrush = p.Main,
-                BorderThickness = new Thickness(2), Padding = new Thickness(7), Child = list };
+            return new Border { CornerRadius = new CornerRadius(16), Background = MenuBrush("Surface"), BorderBrush = MenuBrush("Hairline"),
+                BorderThickness = new Thickness(1), Padding = new Thickness(8), Child = list };
         }
     }
 }

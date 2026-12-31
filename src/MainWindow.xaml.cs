@@ -33,7 +33,7 @@ namespace BowCursor
         DesktopState desktop;
         Palette selected;
         int baseSize, pendingSize, detail;
-        bool dark, hotspots, busy, ready;
+        bool dark = true, hotspots, busy, ready;
         IInputElement previousFocus;
 
         public MainWindow() : this(SchemeManager.Windows(), IconManager.Windows(), CompanionStartup.User(), Path.Combine(SchemeManager.UserFolder, "view.txt"), Cleanup.Run) { }
@@ -50,14 +50,19 @@ namespace BowCursor
             var available = SystemParameters.WorkArea;
             MinHeight = Math.Min(MinHeight, available.Height);
             MinWidth = Math.Min(MinWidth, available.Width);
-            double scale = Math.Min(1, Math.Min(available.Width / 1000, (available.Height - 60) / 668));
-            Height = 60 + 668 * scale; Width = 1000 * scale;
+            Width = Math.Min(Width, available.Width);
+            Height = Math.Min(Height, available.Height);
+            Workspace.SizeChanged += (_, __) => FitContent();
             SizeChanged += (_, __) =>
             {
-                UpdatesCaption.Visibility = SettingsCaption.Visibility = ActualWidth >= 900 ? Visibility.Visible : Visibility.Collapsed;
+                bool compact = ActualWidth < 942;
+                Navigation.Width = compact ? 46 : 164;
+                Navigation.Tag = compact ? "Compact" : null;
+                Workspace.Margin = new Thickness(compact ? 16 : 25, 0, compact ? 16 : 25, 0);
+                Workspace.MaxWidth = Math.Min(1280, Math.Max(720, ActualHeight * 1.45));
             };
-            Logo.Source = IconArt.Preview("hub", Palette.All[0], 40);
-            Icon = Logo.Source;
+            Icon = Logo.Source = Brand.Logo;
+            BrandBar.Children.Add(Brand.Wordmark(Resources, 24));
             toastTimer.Tick += (_, __) => HideToast();
             Closing += (_, e) => e.Cancel = busy;
             desktop = GetDesktop();
@@ -66,12 +71,25 @@ namespace BowCursor
             ReadPreferences();
             LoadFavorites();
             ReadSelection();
-            FillSwatches();
             UpdateBackground();
-            UpdatePalette();
             ShowScreen(true);
             Activated += (_, __) => { if (ready && !busy) UpdateStatus(); };
             Loaded += (_, __) => { ready = true; RefreshCursors(); };
+        }
+
+        Brush BrushFor(string key) => (Brush)FindResource(key);
+
+        void FitContent()
+        {
+            double width = Workspace.ActualWidth, height = Workspace.ActualHeight;
+            StatusBar.Height = height < 575 ? 68 : 82;
+            Resources["CoverHeight"] = Math.Round(Math.Max(112, Math.Min(Math.Min(width * .208, height * .23), 215)));
+            Resources["SampleHeight"] = Math.Round(Math.Max(94, Math.Min(126, height * .17)));
+            GalleryHeader.Height = Math.Max(132, Math.Min(width * .213, height * .26));
+            GalleryTip.Visibility = width < 690 ? Visibility.Collapsed : Visibility.Visible;
+            MonitorBadge.Visibility = width < 730 ? Visibility.Collapsed : Visibility.Visible;
+            Gallery.Columns = width < 730 ? 5 : 6;
+            Resources["PartDetail"] = height < 575 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         void ReadPreferences()
@@ -167,7 +185,7 @@ namespace BowCursor
                 bool active = button.Tag == selected;
                 var ring = (Border)button.Content;
                 ring.BorderBrush = active ? selected.Main : Brushes.Transparent;
-                ring.Background = active ? Brushes.White : Brushes.Transparent;
+                ring.Background = active ? BrushFor("Surface") : Brushes.Transparent;
                 ((Border)ring.Child).Child.Visibility = active ? Visibility.Visible : Visibility.Hidden;
             }
             RebuildGallery();
@@ -183,14 +201,14 @@ namespace BowCursor
 
         void UpdateBackground()
         {
-            Resources["TileBg"] = Ink.Color(dark ? "#322938" : "#FFFFFF");
-            Resources["TileLine"] = Ink.Color(dark ? "#42374A" : "#EDE2E9");
-            Resources["TileText"] = Ink.Color(dark ? "#FFF6FA" : "#584659");
-            Resources["TileHover"] = Ink.Color(dark ? "#48354C" : "#FFF1F6");
-            LightMode.Background = dark ? Brushes.Transparent : Brushes.White;
-            DarkMode.Background = dark ? Brushes.White : Brushes.Transparent;
-            DarkMode.Foreground = Ink.Color(dark ? "#D73169" : "#816F81");
-            LightMode.Foreground = Ink.Color(dark ? "#816F81" : "#D73169");
+            Resources["TileBg"] = dark ? BrushFor("Surface") : Ink.Color("#FAF9FB");
+            Resources["TileLine"] = dark ? BrushFor("Hairline") : Ink.Color("#E2E0E5");
+            Resources["TileText"] = dark ? Ink.Color("#E2DFE6") : Ink.Color("#3F3C45");
+            Resources["TileHover"] = dark ? BrushFor("Hover") : Ink.Color("#FFE7E6");
+            LightMode.Background = dark ? Brushes.Transparent : BrushFor("AccentWash");
+            DarkMode.Background = dark ? BrushFor("AccentWash") : Brushes.Transparent;
+            DarkMode.Foreground = BrushFor(dark ? "Accent" : "Muted");
+            LightMode.Foreground = BrushFor(dark ? "Muted" : "Accent");
         }
 
         void DrawPointer(Grid box, Role role)
@@ -223,9 +241,9 @@ namespace BowCursor
                 DrawParts();
                 return;
             }
-            GalleryTitle.Text = section == Section.Themes ? "Иконки и курсоры" : SectionTitle;
+            GalleryTitle.Text = Caption(section);
             GalleryCount.Text = TotalCount.ToString();
-            GalleryTip.Text = WithIcons ? "Нажмите, чтобы рассмотреть · прокрутите для просмотра" : "Наведите на курсор, чтобы примерить";
+            GalleryTip.Text = WithIcons ? "Нажмите на иконку, чтобы увеличить" : "Наведите на курсор, чтобы примерить";
             if (WithIcons)
             {
                 foreach (var key in IconArt.Roles)
@@ -268,15 +286,14 @@ namespace BowCursor
             {
                 Style = (Style)FindResource("Tile"),
                 Content = stack,
-                Background = Ink.Color("#FCECF3"),
-                Foreground = Ink.Color("#BE305F"),
-                BorderBrush = Ink.Color("#F7D5E2"),
+                Background = BrushFor("AccentWash"),
+                Foreground = BrushFor("Accent"),
+                BorderBrush = Ink.Color("#613135"),
                 ToolTip = "Сохранить набор в ZIP-архив"
             };
             AutomationProperties.SetName(export, "Сохранить ZIP");
             export.Click += ExportClick;
             Gallery.Children.Add(export);
-            foreach (Button tile in Gallery.Children) tile.Margin = new Thickness(0, 5, 0, 5);
             if (ready) RefreshCursors();
         }
 
@@ -347,7 +364,7 @@ namespace BowCursor
             RestoreButton.IsEnabled = saved;
             RestoreButton.ToolTip = saved ? "Восстановить указатели, которые были до установки первого набора" : "Станет доступно после первого применения темы";
             ApplyButton.IsEnabled = desktop != null && !matches;
-            ApplyLabel.Text = matches ? "Тема применена" : "Применить тему";
+            ApplyLabel.Text = matches ? "Набор применён" : "Применить курсоры";
             ApplyButton.ToolTip = matches ? "Эта расцветка уже установлена" : "Установить 17 курсоров · " + baseSize + " px";
         }
 
@@ -419,8 +436,8 @@ namespace BowCursor
             foreach (Button button in Sizes.Children)
             {
                 bool active = (int)button.Tag == pendingSize;
-                button.BorderBrush = Ink.Color(active ? "#F35386" : "#EBE1E9");
-                button.Background = active ? Ink.Color("#FFF3F8") : Brushes.White;
+                button.BorderBrush = BrushFor(active ? "Accent" : "Hairline");
+                button.Background = BrushFor(active ? "AccentWash" : "Raised");
                 button.BorderThickness = new Thickness(active ? 2 : 1);
             }
         }
@@ -435,7 +452,7 @@ namespace BowCursor
             DisplayStatus();
             Dismiss(sender, e);
             SavePreferences();
-            if (sizeChanged && !Overlay.IsVisible) Notify("Выбран размер " + baseSize + " px. Нажмите «Применить тему» для установки.");
+            if (sizeChanged && !Overlay.IsVisible) Notify("Выбран размер " + baseSize + " px. Примените набор, чтобы изменить курсоры в Windows.");
         }
 
         async void RefreshShell(object sender, RoutedEventArgs e)
@@ -466,14 +483,13 @@ namespace BowCursor
             Array.Clear(picked, 0, picked.Length);
             selected = Palette.All[0];
             baseSize = pendingSize = desktop?.Size ?? 32;
-            savedOnly = dark = hotspots = false;
-            section = Section.Cursors;
+            savedOnly = hotspots = false;
+            dark = true;
+            listing = Section.Catalog;
             Search.Clear();
             PackScroll.ScrollToTop();
-            ShowScreen(true);
-            FillSwatches();
             UpdateBackground();
-            UpdatePalette();
+            ShowScreen(true);
             Notify("Данные KittyApp очищены. Прежнее оформление восстановлено.");
         }
 
@@ -524,6 +540,13 @@ namespace BowCursor
                     e.Handled = true;
                 }
             }
+            else if (inHub && e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                Search.Focus();
+                Search.SelectAll();
+                e.Handled = true;
+            }
+            else if (inHub && e.Key == Key.Escape && Search.Text.Length > 0) { ResetSearch(sender, e); e.Handled = true; }
             else if (!inHub && e.Key == Key.Escape) { ShowScreen(true); e.Handled = true; }
             else if (e.Key == Key.F1) { OpenHelp(sender, e); e.Handled = true; }
         }
@@ -619,10 +642,10 @@ namespace BowCursor
             var color = selected;
             var dialog = new SaveFileDialog
             {
-                Title = "Сохранить набор Hello Kitty",
+                Title = "Сохранить набор " + color.Owner.Title,
                 Filter = "ZIP-архив|*.zip",
                 DefaultExt = ".zip",
-                FileName = SectionTitle + " - " + color.Owner.Title + " - " + color.Name + ".zip",
+                FileName = Caption(section) + " - " + color.Owner.Title + " - " + color.Name + ".zip",
                 OverwritePrompt = true
             };
             if (dialog.ShowDialog(this) != true) return;
