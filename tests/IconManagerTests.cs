@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
 using BowCursor;
@@ -18,20 +17,13 @@ static partial class Checks
         {
             string target = Path.Combine(simulation, location, name + ".lnk");
             Directory.CreateDirectory(Path.GetDirectoryName(target));
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-            dynamic link = shell.CreateShortcut(target);
-            try
+            using (var link = new ShellShortcut(target))
             {
                 link.TargetPath = Path.Combine(Environment.SystemDirectory, "notepad.exe");
                 link.Arguments = "example.txt";
                 link.Description = "Проверка";
                 link.Save();
                 return target;
-            }
-            finally
-            {
-                Marshal.FinalReleaseComObject(link);
-                Marshal.FinalReleaseComObject(shell);
             }
         }
         try
@@ -67,6 +59,9 @@ static partial class Checks
                 manager.Apply(palette, pack);
                 Check(manager.Active == palette && manager.CanRestore, "Icon state after install");
                 Check(links.All(s => File.Exists(s)) && !File.ReadAllBytes(links[0]).SequenceEqual(originals[0]), "Shortcut changed");
+                using (var link = new ShellShortcut(links[0]))
+                    Check(link.Arguments == "example.txt" && link.IconLocation.EndsWith("vscode.ico,0") &&
+                        Path.GetFileName(link.TargetPath).Equals("notepad.exe", StringComparison.OrdinalIgnoreCase), "Preserve shortcut metadata");
                 Check(File.ReadAllText(ini).Contains("documents.ico,0") && File.ReadAllText(ini).Contains("InfoTip=Тест"), "Folder metadata");
                 Check(File.Exists(extra) && File.ReadAllBytes(common).SequenceEqual(shared), "Public shortcut never edited");
                 string edited = Path.Combine(programs, "KittyApp", "Центр обновления Windows.lnk");

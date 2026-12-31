@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: kittyapp-release
+  cancel-in-progress: false
+
 jobs:
   release:
     if: github.ref == 'refs/heads/main' && github.repository == 'cvtycs/KittyApp'
@@ -20,15 +24,26 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Build, test and export the cursor packs
+      - name: Determine next KittyApp release
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # The four previous workflow runs shipped BowCursor 1.x.
-          $patch = [int]$env:GITHUB_RUN_NUMBER - 5
-          if ($patch -lt 0) { throw 'Unexpected release run number' }
+          # Only published KittyApp releases consume a version. Ignore BowCursor 1.x.
+          $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot determine current release' }
+          $patch = if ($latest -eq 'v0.5') { 1 } elseif ($latest -match '^v0\.5\.(\d+)$') {
+            [int]$Matches[1] + 1
+          } elseif ($latest -match '^v1\.0\.\d+$') { 0 } else { throw 'Unexpected release tag' }
           $version = "0.5.$patch"
           $tag = if ($patch -eq 0) { 'v0.5' } else { "v$version" }
           "RELEASE_TAG=$tag" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "RELEASE_VERSION=$version" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Build, test and export the cursor packs
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_VERSION
+          $tag = $env:RELEASE_TAG
           ./build.ps1 -Version $version
           $binary = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path ./KittyApp.exe).Path)
           if ($binary.Name -ne 'KittyApp' -or $binary.Version.ToString(3) -ne $version) {

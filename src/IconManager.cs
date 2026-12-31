@@ -156,20 +156,16 @@ namespace BowCursor
         byte[] EditLink(Target t, byte[] bytes, string icon, byte[] original)
         {
             string temp = Path.Combine(storage, Guid.NewGuid().ToString("N") + ".lnk");
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
             try
             {
                 if (original != null)
                 {
                     File.WriteAllBytes(temp, original);
-                    dynamic old = shell.CreateShortcut(temp);
-                    try { icon = old.IconLocation; }
-                    finally { Marshal.FinalReleaseComObject(old); }
+                    using (var old = new ShellShortcut(temp)) icon = old.IconLocation;
                 }
                 if (bytes != null) File.WriteAllBytes(temp, bytes);
                 else if (t.Source != null) File.Copy(t.Source, temp);
-                dynamic link = shell.CreateShortcut(temp);
-                try
+                using (var link = new ShellShortcut(temp))
                 {
                     if (bytes == null && t.Source == null)
                     {
@@ -179,12 +175,10 @@ namespace BowCursor
                     link.IconLocation = icon;
                     link.Save();
                 }
-                finally { Marshal.FinalReleaseComObject(link); }
                 return File.ReadAllBytes(temp);
             }
             finally
             {
-                Marshal.FinalReleaseComObject(shell);
                 File.Delete(temp);
             }
         }

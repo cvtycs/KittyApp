@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Windows;
 using Microsoft.Win32;
 
@@ -132,35 +131,28 @@ namespace BowCursor
 
         void ChangeLinks(bool remove, bool first)
         {
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-            try
+            foreach (var dir in linkFolders.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                foreach (var dir in linkFolders.Distinct(StringComparer.OrdinalIgnoreCase))
+                if (string.IsNullOrEmpty(dir)) continue;
+                string path = Path.Combine(dir, "KittyApp.lnk");
+                bool exists = File.Exists(path);
+                if ((!exists && !first) || (exists && Redirected(path))) continue;
+                if (!exists) Directory.CreateDirectory(dir);
+                using (var link = new ShellShortcut(path))
                 {
-                    if (string.IsNullOrEmpty(dir)) continue;
-                    string path = Path.Combine(dir, "KittyApp.lnk");
-                    bool exists = File.Exists(path);
-                    if ((!exists && !first) || (exists && Redirected(path))) continue;
-                    if (!exists) Directory.CreateDirectory(dir);
-                    dynamic link = shell.CreateShortcut(path);
-                    try
+                    if (exists && (!OwnedTarget((string)link.TargetPath) || !string.IsNullOrEmpty((string)link.Arguments)))
+                        continue; // An unrelated shortcut with the same name belongs to the user.
+                    if (remove) File.Delete(path);
+                    else
                     {
-                        if (exists && (!OwnedTarget((string)link.TargetPath) || !string.IsNullOrEmpty((string)link.Arguments)))
-                            continue; // An unrelated shortcut with the same name belongs to the user.
-                        if (remove) File.Delete(path);
-                        else
-                        {
-                            link.TargetPath = FileName;
-                            link.Description = "KittyApp";
-                            link.WorkingDirectory = Path.GetDirectoryName(FileName);
-                            link.IconLocation = FileName + ",0";
-                            link.Save();
-                        }
+                        link.TargetPath = FileName;
+                        link.Description = "KittyApp";
+                        link.WorkingDirectory = Path.GetDirectoryName(FileName);
+                        link.IconLocation = FileName + ",0";
+                        link.Save();
                     }
-                    finally { Marshal.ReleaseComObject(link); }
                 }
             }
-            finally { Marshal.ReleaseComObject(shell); }
         }
 
         // Delete only known application binaries in matching numeric version folders.

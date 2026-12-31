@@ -2,7 +2,9 @@
 param([ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.5.0')
 
 $ErrorActionPreference = 'Stop'
-Push-Location -LiteralPath $PSScriptRoot
+$project = Get-Item -LiteralPath $PSScriptRoot
+if ($project.LinkType -eq 'Junction') { $project = Get-Item -LiteralPath $project.Target }
+Push-Location -LiteralPath $project.FullName
 try {
     dotnet build .\tests\Tests.csproj -c Release -p:NuGetAudit=false "-p:Version=$Version"
     if ($LASTEXITCODE -ne 0) { throw "Test project did not build." }
