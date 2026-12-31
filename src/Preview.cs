@@ -21,6 +21,7 @@ namespace BowCursor
                 try
                 {
                     var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+                    AppLanguage.Load(profile);
                     var store = new UpdateStore(Path.Combine(profile, "App"));
                     var window = new MainWindow(new SchemeManager(hive, profile, () => { }),
                         new IconManager(hive, profile), new CompanionStartup(hive, store, (_, __) => { }),
@@ -37,20 +38,21 @@ namespace BowCursor
     {
         internal void ConfigurePreview()
         {
-            const string disabled = "В тестовой сборке оформление Windows не меняется.";
-            var label = new TextBlock { Text = "Тест", FontSize = 12, FontWeight = FontWeights.SemiBold };
+            var label = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold };
+            label.SetResourceReference(TextBlock.TextProperty, "Text.Preview");
             label.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
             var badge = new Border
             {
                 Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(9, 2, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(6),
-                Child = label, ToolTip = disabled
+                Child = label
             };
+            badge.SetResourceReference(ToolTipProperty, "Text.PreviewDisabled");
             badge.SetResourceReference(Border.BackgroundProperty, "AccentWash");
             BrandBar.Children.Add(badge);
             ProfilePath.Text = @"%LOCALAPPDATA%\KittyAppPreview";
-            StatusCaption.Text = "Тестовый профиль";
-            ApplyButton.ToolTipOpening += (_, __) => ApplyButton.ToolTip = disabled;
+            StatusCaption.SetResourceReference(TextBlock.TextProperty, "Text.PreviewProfile");
+            ApplyButton.ToolTipOpening += (_, __) => ApplyButton.ToolTip = Strings.PreviewDisabled;
 
             // Keep navigation and the icon/decoration review screen available.
             RestoreButton.Click -= RestoreClick;
@@ -58,22 +60,22 @@ namespace BowCursor
             ApplyButton.Click -= ApplyClick;
             ApplyButton.Click += async (_, __) =>
             {
-                if (!WithIcons) { Notify(disabled); return; }
+                if (!WithIcons) { Notify(Strings.PreviewDisabled); return; }
                 await ConfirmIcons();
-                if (ConfirmPanel.IsVisible) ConfirmSummary.Text = disabled + "\n" + ConfirmSummary.Text;
+                if (ConfirmPanel.IsVisible) ConfirmSummary.Text = Strings.PreviewDisabled + "\n" + ConfirmSummary.Text;
             };
             ConfirmApply.Click -= ApplyConfirmed;
             foreach (var button in new[] { ConfirmApply, RefreshButton, CleanupButton })
             {
                 button.IsEnabled = false;
-                button.ToolTip = disabled;
+                button.SetResourceReference(ToolTipProperty, "Text.PreviewDisabled");
                 ToolTipService.SetShowOnDisabled(button, true);
             }
 
             UpdatesButton.Click -= OpenUpdates;
-            UpdatesButton.Click += (_, __) => ShowPanel(UpdatesPanel, "Обновления");
-            VersionText.Text = "KittyApp · тестовая сборка";
-            CheckStatus.Text = "Проверка обновлений отключена. Установленная версия работает отдельно.";
+            UpdatesButton.Click += (_, __) => ShowPanel(UpdatesPanel, Strings.Updates);
+            VersionText.SetResourceReference(TextBlock.TextProperty, "Text.PreviewBuild");
+            CheckStatus.SetResourceReference(TextBlock.TextProperty, "Text.PreviewUpdates");
             AutoCheck.Visibility = ScheduleHint.Visibility = RestartHint.Visibility = CheckNow.Visibility = Visibility.Collapsed;
             AutoCheck.IsChecked = false;
             AutoCheck.IsEnabled = CheckNow.IsEnabled = false;

@@ -12,7 +12,7 @@ namespace BowCursor
         // A visible interactive-user task. No password, service or elevation.
         public static void Set(UpdateStore store, bool enabled)
         {
-            if (UpdateStore.Elevated) throw new InvalidOperationException("Откройте приложение без прав администратора.");
+            if (UpdateStore.Elevated) throw new InvalidOperationException(Strings.OpenAsUser);
             dynamic scheduler = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
             scheduler.Connect();
             dynamic root = scheduler.GetFolder("\\");
@@ -42,7 +42,7 @@ namespace BowCursor
             }
             dynamic job = scheduler.NewTask(0);
             job.RegistrationInfo.Author = "KittyApp";
-            job.RegistrationInfo.Description = "Ежедневная проверка новых версий KittyApp на GitHub. Отключается в разделе «Обновления».";
+            job.RegistrationInfo.Description = Strings.DailyTask;
             job.Settings.StartWhenAvailable = true;
             job.Settings.DisallowStartIfOnBatteries = false;
             job.Settings.StopIfGoingOnBatteries = false;

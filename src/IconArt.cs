@@ -11,23 +11,23 @@ namespace BowCursor
     // Keep icon identifiers independent of localized Explorer names and paths.
     internal static partial class IconArt
     {
-        static readonly (string Key, string Name)[] Catalog = {
-            ("pc","Этот компьютер"), ("recycle","Пустая корзина"), ("recycle-full","Полная корзина"),
-            ("user","Пользователь"), ("network","Сеть"), ("control","Панель управления"),
-            ("explorer","Проводник"), ("folder","Папка"), ("documents","Документы"),
-            ("downloads","Загрузки"), ("pictures","Изображения"), ("music","Музыка"),
-            ("videos","Видео"), ("desktop","Рабочий стол"), ("settings","Параметры"),
+        static readonly (string Key, Phrase Name)[] Catalog = {
+            ("pc",Strings.ThisPC), ("recycle",Strings.EmptyBin), ("recycle-full",Strings.FullBin),
+            ("user",Strings.User), ("network",Strings.Network), ("control",Strings.ControlPanel),
+            ("explorer",Strings.Explorer), ("folder",Strings.Folder), ("documents",Strings.Documents),
+            ("downloads",Strings.Downloads), ("pictures",Strings.Pictures), ("music",Strings.Music),
+            ("videos",Strings.Videos), ("desktop",Strings.Desktop), ("settings",Strings.WindowsSettings),
             ("windows","Windows"), ("chrome","Chrome"), ("edge","Edge"), ("vscode","VS Code"),
             ("firefox","Firefox"), ("telegram","Telegram"), ("discord","Discord"),
-            ("steam","Steam"), ("terminal","Терминал"), ("notepad","Блокнот"),
-            ("paint","Paint"), ("calculator","Калькулятор"), ("mail","Почта"),
+            ("steam","Steam"), ("terminal",Strings.Terminal), ("notepad",Strings.Notepad),
+            ("paint","Paint"), ("calculator",Strings.Calculator), ("mail",Strings.Mail),
             ("word","Word"), ("excel","Excel"), ("powerpoint","PowerPoint"), ("store","Microsoft Store"),
-            ("clock","Часы"), ("spotify","Spotify"), ("notion","Notion"), ("happ","Happ"),
-            ("xampp","XAMPP"), ("codex","Codex"), ("obs","OBS Studio"), ("chatgpt","ChatGPT"), ("app","Приложения")
+            ("clock",Strings.Clock), ("spotify","Spotify"), ("notion","Notion"), ("happ","Happ"),
+            ("xampp","XAMPP"), ("codex","Codex"), ("obs","OBS Studio"), ("chatgpt","ChatGPT"), ("app",Strings.Apps)
         };
         public static readonly string[] Roles = Catalog.Select(pair => pair.Key).ToArray();
         public static string Label(string role) => role == "hub" ? "KittyApp" :
-            Catalog.FirstOrDefault(pair => pair.Key == role).Name ?? role;
+            Catalog.FirstOrDefault(pair => pair.Key == role).Name.Text ?? role;
 
         // The small sizes have bolder strokes, fewer reflections and a bow in
         // place of portraits that would be smaller than a dozen pixels.

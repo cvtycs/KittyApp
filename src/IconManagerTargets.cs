@@ -10,6 +10,66 @@ namespace BowCursor
     internal sealed partial class IconManager
     {
         const string DesktopIcons = @"Software\Microsoft\Windows\CurrentVersion\Explorer\CLSID\";
+
+        // Existing selection files hash the original labels. Only localize the
+        // caption at the UI boundary, never the ID, shortcut name or folder path.
+        internal static string DisplayLabel(string label)
+        {
+            if (!AppLanguage.English || string.IsNullOrEmpty(label)) return label;
+            const string separator = " · ";
+            int split = label.IndexOf(separator, StringComparison.Ordinal);
+            if (split < 0) return label;
+            string group = label.Substring(0, split);
+            string name = label.Substring(split + separator.Length);
+            switch (group)
+            {
+                case "Рабочий стол":
+                    group = Strings.Desktop.Text;
+                    switch (name)
+                    {
+                        case "Этот компьютер": name = Strings.ThisPC.Text; break;
+                        case "Файлы пользователя": name = Strings.UserFiles; break;
+                        case "Сеть": name = Strings.Network.Text; break;
+                        case "Панель управления": name = Strings.ControlPanel.Text; break;
+                        case "Корзина": name = Strings.Bin; break;
+                    }
+                    break;
+                case "Папки":
+                    group = Strings.Folders.Text;
+                    switch (name)
+                    {
+                        case "Рабочий стол": name = Strings.Desktop.Text; break;
+                        case "Загрузки": name = Strings.Downloads.Text; break;
+                        case "Документы": name = Strings.Documents.Text; break;
+                        case "Изображения": name = Strings.Pictures.Text; break;
+                        case "Музыка": name = Strings.Music.Text; break;
+                        case "Видео": name = Strings.Videos.Text; break;
+                    }
+                    break;
+                case "Быстрый доступ": group = Strings.QuickAccess; break;
+                case "Частые папки": group = Strings.FrequentFolders; break;
+                case "Панель задач":
+                    group = Strings.Taskbar.Text;
+                    name = name.Replace(" (дополнительный ярлык", " (" + Strings.ExtraLink);
+                    break;
+                case "Пуск": group = Strings.Start; break;
+                case "Пуск / KittyApp":
+                    group = Strings.Start + " / KittyApp";
+                    switch (name)
+                    {
+                        case "Параметры": name = Strings.WindowsSettings.Text; break;
+                        case "Центр обновления Windows": name = Strings.WindowsUpdate; break;
+                        case "Проводник": name = Strings.Explorer.Text; break;
+                        case "Панель управления": name = Strings.ControlPanel.Text; break;
+                        case "Калькулятор": name = Strings.Calculator.Text; break;
+                        case "Блокнот": name = Strings.Notepad.Text; break;
+                        case "Почта": name = Strings.Mail.Text; break;
+                        case "Терминал": name = Strings.Terminal.Text; break;
+                    }
+                    break;
+            }
+            return group + separator + name;
+        }
         readonly RegistryKey root;
         readonly string storage, testRoot;
         public static IconManager Windows() => new IconManager(Registry.CurrentUser, SchemeManager.UserFolder, true);

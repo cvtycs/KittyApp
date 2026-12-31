@@ -10,6 +10,38 @@ using BowCursor;
 
 static partial class Checks
 {
+    static void ResizeUi(MainWindow w)
+    {
+        var image = new System.Windows.Media.Imaging.RenderTargetBitmap(936, 200, 96, 96, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen()) dc.DrawImage(Ink.Cover(Palette.All[0]), new Rect(0, 0, 936, 200));
+        image.Render(visual);
+        var edge = new byte[200 * 4];
+        image.CopyPixels(new Int32Rect(0, 0, 1, 200), edge, 4, 0);
+        Check(edge.All(channel => channel == 0), "No opaque seam at the left edge of a short banner");
+
+        var particle = w.Sparks.Children[0];
+        foreach (int width in new[] { 1460, 1190, 943, 941, 755, 812, 1010, 1430, 755, 942, 1080 })
+        {
+            w.Height = width < 1100 ? 565 : 810;
+            w.Width = width;
+            ProcessUi();
+            Check((w.Navigation.ActualWidth < 60) == (w.ActualWidth < 942), "Sidebar breakpoint on rapid resize");
+            Check(w.Workspace.TranslatePoint(new Point(w.Workspace.ActualWidth, 0), w.Frame).X <= w.Frame.ActualWidth &&
+                w.PackScroll.ScrollableHeight < 2 && w.Wallpaper.IsVisible, "Resize keeps cards and wallpaper inside the frame");
+            Check(w.Sparks.Children[0] == particle, "Keep particle visuals while dragging");
+        }
+        RenderFrame(w, "ShortGlass");
+        w.WindowState = WindowState.Minimized;
+        ProcessUi();
+        w.WindowState = WindowState.Normal;
+        w.Width = 1000;
+        w.Height = 728;
+        ProcessUi();
+        Check(w.Sparks.Children.Count > 0 && w.Navigation.ActualWidth > 100 && w.Hub.IsVisible && w.Wallpaper.IsVisible,
+            "Restore sidebar, decorations and wallpaper after minimize");
+    }
+
     static void AppearanceUi(RegistryKey test, string folder)
     {
         Directory.CreateDirectory(folder);
@@ -101,6 +133,7 @@ static partial class Checks
             Check(!w.StudioLayer.IsVisible && saved.Theme == 2 && saved.Glass && saved.Transparency == 50 &&
                 saved.Frost == 20 && saved.Visibility == 70 && saved.Blur == 5, "Done flushes appearance settings");
             RenderFrame(w, "DemoGlass");
+            ResizeUi(w);
 
             Press(w.CollapseMenu);
             ProcessUi();

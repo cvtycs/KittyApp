@@ -85,7 +85,7 @@ namespace BowCursor
             {
                 int i = value.LastIndexOf(',');
                 if (i < 0 || !int.TryParse(value.Substring(i + 1), out var index))
-                    throw new InvalidDataException("Некорректный индекс иконки.");
+                    throw new InvalidDataException(Strings.InvalidIconIndex);
                 link.SetIconLocation(value.Substring(0, i), index);
             }
         }

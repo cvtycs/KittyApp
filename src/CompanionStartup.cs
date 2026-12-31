@@ -44,7 +44,7 @@ namespace BowCursor
                     WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     UseShellExecute = false
                 }))
-                    if (child == null) throw new IOException("Не удалось открыть KittyApp.");
+                    if (child == null) throw new IOException(Strings.OpenAppFailed);
             });
 
         const Decorations All = Decorations.Explorer | Decorations.Settings | Decorations.Store | Decorations.Taskbar | Decorations.Icons;
@@ -119,7 +119,7 @@ namespace BowCursor
         public Decorations Options { get { Preference(out var flags); return flags; } }
 
         string VerifiedPath() => store.AppPath(store.Installed() ??
-            throw new IOException("Не удалось проверить установленную копию KittyApp. Откройте установщик заново."));
+            throw new IOException(Strings.ReopenInstaller));
 
         internal EventWaitHandle TryEnter()
         {
@@ -137,10 +137,10 @@ namespace BowCursor
             {
                 object old = Read(startup);
                 if (old != null && Parse(old, out _, out _) == null)
-                    throw new IOException("Название KittyApp в автозагрузке уже занято. Эта запись сохранена.");
+                    throw new IOException(Strings.StartupConflict);
                 string path = VerifiedPath();
                 string command = "\"" + path + "\" " + Args(p, flags, icons);
-                if (command.Length > 260) throw new IOException("Путь к приложению слишком длинный для автозагрузки.");
+                if (command.Length > 260) throw new IOException(Strings.AppPathTooLong);
                 startup.SetValue(Name, command);
                 try
                 {
@@ -181,7 +181,7 @@ namespace BowCursor
             }
             string path = VerifiedPath();
             string command = "\"" + path + "\" " + Args(p, flags, icons);
-            if (command.Length > 260) throw new IOException("Слишком длинный путь для автозагрузки.");
+            if (command.Length > 260) throw new IOException(Strings.StartupPathTooLong);
             using (var startup = hive.OpenSubKey(RunKey, true))
             {
                 if (startup == null || !Equals(Read(startup), value)) return;
@@ -219,7 +219,7 @@ namespace BowCursor
             if (EventWaitHandle.TryOpenExisting(instance, out var running))
                 using (running)
                     if (!running.WaitOne(TimeSpan.FromSeconds(5)))
-                        throw new IOException("Закройте помощника KittyApp на рабочем столе и повторите попытку.");
+                        throw new IOException(Strings.CloseCompanion);
         }
 
         // Invoked only for the separate companion process, without opening the hub.

@@ -29,7 +29,7 @@ namespace BowCursor
             {
                 if (gate == null || Installed() >= Current) return;
                 string path = CopyCurrent();
-                if (!ValidAssembly(path, Current)) throw new InvalidDataException("Ошибка проверки установленной версии.");
+                if (!ValidAssembly(path, Current)) throw new InvalidDataException(Strings.VerifyVersion);
                 var digest = Releases.Digest(File.ReadAllBytes(path));
                 LocalFiles.AtomicWrite(ActiveFile, Encoding.UTF8.GetBytes(Current.ToString(3) + "\n" + digest), true);
             }
@@ -101,17 +101,17 @@ namespace BowCursor
         public void Install(Version version, Releases.Asset asset, byte[] bytes, bool repair = false)
         {
             if (bytes.Length != asset.size || Releases.Digest(bytes) != asset.digest)
-                throw new InvalidDataException("Контрольная сумма обновления не совпала. Текущая версия сохранена.");
+                throw new InvalidDataException(Strings.ChecksumMismatch);
             var file = AppPath(version);
             if (repair && (version != Current || Installed() != version))
-                throw new InvalidDataException("Установленная версия изменилась. Проверьте обновления ещё раз.");
+                throw new InvalidDataException(Strings.InstalledChanged);
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             string temp = file + "." + Guid.NewGuid().ToString("N") + ".download";
             string backup = repair ? file + "." + Guid.NewGuid().ToString("N") + ".tmp" : null;
             try
             {
                 LocalFiles.AtomicWrite(temp, bytes, false);
-                if (!ValidAssembly(temp, version)) throw new InvalidDataException("Версия EXE не совпала с тегом GitHub.");
+                if (!ValidAssembly(temp, version)) throw new InvalidDataException(Strings.VersionMismatch);
                 if (repair)
                 {
                     // The running hub or companion may still have the installed image mapped.
@@ -172,7 +172,7 @@ namespace BowCursor
             // Registering the daily task must not copy an external build over a
             // verified installation of the same version and invalidate installed.txt.
             var installed = Installed();
-            if (installed == null) throw new IOException("Не удалось проверить установленную копию KittyApp.");
+            if (installed == null) throw new IOException(Strings.VerifyCopy);
             return AppPath(installed);
         }
 

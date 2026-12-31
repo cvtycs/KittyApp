@@ -6,23 +6,31 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace BowCursor
 {
     public partial class MainWindow
     {
+        readonly DispatcherTimer particleResize = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
         bool Moving => look.Motion && SystemParameters.ClientAreaAnimation && IsVisible &&
             Opacity > 0 && WindowState != WindowState.Minimized;
 
         void InitializeMotion()
         {
+            particleResize.Tick += (_, __) => DrawParticles();
+            Closed += (_, __) => particleResize.Stop();
             Frame.PreviewMouseMove += (_, e) => Jewelry.React(e.GetPosition(Jewelry));
             SourceInitialized += (_, __) =>
             {
                 if (PresentationSource.FromVisual(this) is HwndSource source) source.AddHook(WatchCaption);
             };
             Loaded += (_, __) => { ApplyMotion(); Reveal(Workspace, 0, 9, 320); };
-            StateChanged += (_, __) => ApplyMotion();
+            StateChanged += (_, __) =>
+            {
+                if (WindowState != WindowState.Minimized) FitNavigation(false);
+                ApplyMotion();
+            };
             Activated += (_, __) => DrawParticles();
             Deactivated += (_, __) => DrawParticles();
             foreach (var button in new[] { PaletteButton, AppearanceButton, HomeTab, CursorTab, IconTab,
@@ -96,19 +104,20 @@ namespace BowCursor
             SaveLookSoon();
         }
 
-        void FitNavigation(bool animate)
+        void FitNavigation(bool animate, double? width = null, double? height = null)
         {
-            bool narrow = ActualWidth < 942, compact = narrow || look.Compact;
+            bool narrow = (width ?? ActualWidth) < 942, compact = narrow || look.Compact;
+            Workspace.MaxWidth = Math.Min(1280, Math.Max(720, (height ?? ActualHeight) * 1.47));
+            CollapseMenu.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+            CollapseMenu.ToolTip = CollapseMenu.Content = compact ? Strings.ExpandMenu : Strings.CollapseMenu;
             double from = Navigation.Width;
             double to = compact ? 46 : 164;
+            if (from == to && !Navigation.HasAnimatedProperties) return;
             Navigation.Width = to;
             Navigation.Tag = compact ? "Compact" : null;
-            CollapseMenu.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
             CollapseMenu.Tag = FindResource(compact ? "ExpandIcon" : "CollapseIcon");
-            CollapseMenu.ToolTip = CollapseMenu.Content = compact ? "Развернуть меню" : "Свернуть меню";
             Navigation.BeginAnimation(WidthProperty, animate && Moving ? Tween(from, to, 215) : null);
             Workspace.Margin = new Thickness(compact ? 17 : 26, 0, compact ? 17 : 26, 0);
-            Workspace.MaxWidth = Math.Min(1280, Math.Max(720, ActualHeight * 1.47));
         }
 
         void ApplyMotion()
@@ -120,12 +129,25 @@ namespace BowCursor
 
         void ResizeParticles(object sender, SizeChangedEventArgs e)
         {
-            if (look != null) DrawParticles();
+            if (look == null || look.Particles == 0 || WindowState == WindowState.Minimized) return;
+            // Reuse the same stars and snow during a drag. Rebuild the snow
+            // trajectories only after the new bounds settle.
+            if (Sparks.Children.Count == 0) { DrawParticles(); return; }
+            if (e.PreviousSize.Width > 0 && e.PreviousSize.Height > 0)
+                foreach (UIElement particle in Sparks.Children)
+                {
+                    Canvas.SetLeft(particle, Canvas.GetLeft(particle) * e.NewSize.Width / e.PreviousSize.Width);
+                    Canvas.SetTop(particle, Canvas.GetTop(particle) * e.NewSize.Height / e.PreviousSize.Height);
+                }
+            if (look.Particles != 2 || !Moving) return;
+            particleResize.Stop();
+            particleResize.Start();
         }
         void DrawParticles()
         {
+            particleResize.Stop();
             Sparks.Children.Clear();
-            if (look.Particles == 0 || WindowState == WindowState.Minimized || Sparks.ActualWidth <= 0) return;
+            if (look.Particles == 0 || WindowState == WindowState.Minimized || Sparks.ActualWidth <= 0 || Sparks.ActualHeight <= 0) return;
             bool snow = look.Particles == 2, animate = Moving && IsActive;
             var random = new Random(173);
             double width = Sparks.ActualWidth, height = Sparks.ActualHeight;

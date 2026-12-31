@@ -6,7 +6,9 @@ namespace BowCursor
 {
     internal sealed class Palette
     {
-        public readonly string Id, Name;
+        public readonly string Id;
+        internal readonly Phrase ColorName;
+        public string Name => ColorName.Text;
         public readonly Brush Main, Dark, Soft, Tint, Mist;
         public static Palette[] All => Catalog.Palettes;
         public Collection Owner { get; internal set; }
@@ -14,9 +16,9 @@ namespace BowCursor
         public string Folder => Owner.Title + " - " + Id + "/";
         public string Label => Owner.Title + " · " + Name;
 
-        internal Palette(string id, string name, string main, string dark, string soft, string tint, string mist)
+        internal Palette(string id, Phrase name, string main, string dark, string soft, string tint, string mist)
         {
-            Id = id; Name = name;
+            Id = id; ColorName = name;
             Main = Ink.Color(main); Dark = Ink.Color(dark); Soft = Ink.Color(soft);
             Tint = Ink.Color(tint); Mist = Ink.Color(mist);
         }
@@ -184,8 +186,13 @@ namespace BowCursor
         public static ImageSource Cover(Palette p) => Picture(p, 936, 200, d =>
         {
             var dc = d.Dc;
-            var surface = Color("#19191D");
-            dc.DrawRectangle(surface, null, new Rect(0, 0, 936, 200));
+            // Fade in image coordinates. At low window heights the artwork is
+            // narrower than its card, so the left edge must stay transparent.
+            var fade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+            fade.GradientStops.Add(new GradientStop(Colors.Transparent, .04));
+            fade.GradientStops.Add(new GradientStop(Colors.White, .62));
+            dc.PushOpacityMask(fade);
+            dc.DrawRectangle(Color("#19191D"), null, new Rect(0, 0, 936, 200));
             dc.PushOpacityMask(Fade(Brushes.Transparent, White));
             dc.PushOpacity(.23);
             dc.DrawRectangle(p.Main, null, new Rect(0, 0, 936, 200));
@@ -197,6 +204,7 @@ namespace BowCursor
             dc.Pop();
             dc.Pop();
             d.At(97, 16, .91, 0, () => BannerArt(d, p, true));
+            dc.Pop();
         });
 
         static void BannerArt(Ink d, Palette p, bool cover = false)

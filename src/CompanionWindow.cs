@@ -167,7 +167,7 @@ namespace BowCursor
                 int flags = noActivate | toolWindow | (passive ? transparent : 0);
                 SetWindowLong(handle, extended, GetWindowLong(handle, extended) | flags);
                 if ((GetWindowLong(handle, extended) & flags) != flags)
-                    throw new InvalidOperationException("Не удалось включить оформление без перехвата ввода.");
+                    throw new InvalidOperationException(Strings.CompanionInput);
             };
         }
 

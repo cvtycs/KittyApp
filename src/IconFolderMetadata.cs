@@ -24,7 +24,7 @@ namespace BowCursor
                     text = reader.ReadToEnd();
             }
             catch (DecoderFallbackException) { text = Encoding.Default.GetString(bytes); }
-            if (text.Contains('\0') || text.Contains('\uFFFD')) throw new InvalidDataException("Не удалось прочитать desktop.ini.");
+            if (text.Contains('\0') || text.Contains('\uFFFD')) throw new InvalidDataException(Strings.ReadDesktopIni);
             return text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n').ToList();
         }
 
@@ -59,7 +59,7 @@ namespace BowCursor
             var active = IconLines(lines, out int index);
             if (index == 0)
             {
-                if (original != null) throw new InvalidDataException("Не найдена секция значка в desktop.ini.");
+                if (original != null) throw new InvalidDataException(Strings.IconSectionMissing);
                 lines.Insert(0, ShellSection);
                 index = 1;
             }
@@ -107,7 +107,7 @@ namespace BowCursor
 
         static void WriteFolder(string path, Record record, bool replace)
         {
-            if (File.Exists(path) && !Eligible(path)) throw new IOException("Нет доступа к desktop.ini.");
+            if (File.Exists(path) && !Eligible(path)) throw new IOException(Strings.DesktopIniAccess);
             if (record.Value == null) File.Delete(path);
             else LocalFiles.AtomicWrite(path, Convert.FromBase64String(record.Value), replace);
             if (!record.FolderFlags.HasValue) return;

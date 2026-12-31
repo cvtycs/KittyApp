@@ -19,15 +19,15 @@ namespace BowCursor
         void SaveIcons(Palette p, IEnumerable<string> roles, Func<string, byte[]> render)
         {
             if (!Palette.All.Contains(p) || storage.Contains(","))
-                throw new IOException("Недоступен путь для сохранения иконок.");
+                throw new IOException(Strings.IconSavePath);
             string dir = Path.Combine(storage, p.Key);
             Directory.CreateDirectory(dir);
-            if (!Local(dir)) throw new IOException("Недоступна папка иконок.");
+            if (!Local(dir)) throw new IOException(Strings.IconFolderUnavailable);
             foreach (string role in roles.Distinct())
             {
                 byte[] bytes = render(role);
                 if (bytes == null || bytes.Length < 22)
-                    throw new InvalidDataException("Нет файла иконки " + role);
+                    throw new InvalidDataException(Strings.IconFileMissing + role);
                 string path = IconPath(p, role);
                 if (File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(bytes)) continue;
                 string test = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".ico");
@@ -39,7 +39,7 @@ namespace BowCursor
                         stream.Flush(true);
                     }
                     var handle = LoadImage(IntPtr.Zero, test, 1, 32, 32, 0x10);
-                    if (handle == IntPtr.Zero) throw new InvalidDataException("Повреждена иконка " + role);
+                    if (handle == IntPtr.Zero) throw new InvalidDataException(Strings.IconCorrupt + role);
                     DestroyIcon(handle);
                     if (File.Exists(path)) File.Replace(test, path, null);
                     else File.Move(test, path);
@@ -110,12 +110,12 @@ namespace BowCursor
                 if (live.Contains(id)) continue;
                 string[] parts = id.Split('|');
                 if (parts.Length != 3 || parts[0] == "Desktop" || parts[1].Length < 3 ||
-                    parts[1].Substring(1, 2) != @":\") throw new InvalidDataException("Список прежних иконок изменился.");
+                    parts[1].Substring(1, 2) != @":\") throw new InvalidDataException(Strings.IconListChanged);
                 try { File.GetAttributes(parts[1]); }
                 catch (FileNotFoundException) { continue; }
                 catch (DirectoryNotFoundException) { continue; }
-                throw new IOException("Не удалось получить доступ к «" + Path.GetFileName(parts[1]) +
-                    "». Проверьте права на файл и повторите операцию. Копия сохранена.");
+                throw new IOException(Strings.ObjectAccess + Path.GetFileName(parts[1]) +
+                    Strings.ObjectPermissions);
             }
         }
 
@@ -138,7 +138,7 @@ namespace BowCursor
                 var journal = previous == null ? new Journal { CreatedFolder = !Directory.Exists(Extra) } : ReadJournal(previous);
                 var targets = Inventory(journal);
                 if (preview != null && !preview.SetEquals(targets.Where(t => !t.Frequent && !t.RestoreOnly).Select(t => t.Id)))
-                    throw new IOException("Список ярлыков изменился. Откройте список ещё раз перед применением.");
+                    throw new IOException(Strings.ShortcutListChanged);
                 preview = null;
                 CheckInventory(journal, targets);
                 var edits = new List<Edit>();
@@ -167,7 +167,7 @@ namespace BowCursor
                     journal.Entries[t.Id] = original;
                     edits.Add(new Edit { Target = t, Before = before, After = after });
                 }
-                if (edits.Count == 0) throw new IOException("Нет доступных объектов для выбранных иконок.");
+                if (edits.Count == 0) throw new IOException(Strings.NoIconTargets);
                 SaveIcons(p, edits.Select(edit => edit.Target.Role), render);
                 journal.PaletteKey = p.Key;
                 LocalFiles.AtomicWrite(Backup, Encode(journal), previous != null);
@@ -181,7 +181,7 @@ namespace BowCursor
                         if (edit.Before.Digest == edit.After.Digest) continue;
                         var current = Read(edit.Target);
                         if (current.Digest != edit.Before.Digest && (current.Value != null || edit.Before.Value != null))
-                            throw new IOException("Во время применения изменился объект " + edit.Target.Label);
+                            throw new IOException(Strings.TargetChangedWhileApplying + DisplayLabel(edit.Target.Label));
                         applied.Push(edit);
                         Write(edit.Target, edit.After, edit.Before.Value != null);
                     }
@@ -198,12 +198,12 @@ namespace BowCursor
                             var current = Read(edit.Target);
                             if (current.Digest == edit.Before.Digest) continue;
                             if (current.Digest != edit.After.Digest)
-                                throw new IOException("Объект изменился: " + edit.Target.Label);
+                                throw new IOException(Strings.TargetChanged + DisplayLabel(edit.Target.Label));
                             Write(edit.Target, edit.Before);
                         }
                         catch (Exception error) { errors.Add(error); }
                     if (errors.Count > 1)
-                        throw new AggregateException("Не все иконки восстановлены. Копия сохранена. Повторите восстановление.", errors);
+                        throw new AggregateException(Strings.RestoreIconsFailed, errors);
                     if (previous != null) LocalFiles.AtomicWrite(Backup, previous, true);
                     else { File.Delete(Backup); Clean(journal); }
                     throw;
@@ -238,16 +238,16 @@ namespace BowCursor
                             var current = Read(t);
                             var desired = Original(t, current, old);
                             if (current.Digest == desired.Digest) continue;
-                            if (Read(t).Digest != current.Digest) throw new IOException("Объект изменился. Повторите восстановление.");
+                            if (Read(t).Digest != current.Digest) throw new IOException(Strings.RestoreTargetChanged);
                             changed.Add((t, current.Value != null));
                             Write(t, desired);
                         }
-                        catch (Exception ex) { errors.Add(new IOException(t.Label + " — " + ex.Message, ex)); }
+                        catch (Exception ex) { errors.Add(new IOException(DisplayLabel(t.Label) + " — " + ex.Message, ex)); }
                     }
                     if (errors.Count > 0)
-                        throw new AggregateException("Не все иконки восстановлены. Копия сохранена. " + errors[0].Message, errors);
+                        throw new AggregateException(Strings.PartialRestore + errors[0].Message, errors);
                     if (UsesOurFiles())
-                        throw new IOException("Сохранились ссылки на иконки KittyApp. Верните перемещённые ярлыки на место или смените их значки и повторите восстановление. Копия сохранена.");
+                        throw new IOException(Strings.IconReferences);
                     File.Delete(Backup);
                     lock (statusLock) status = default;
                     Clean(journal);

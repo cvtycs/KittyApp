@@ -8,34 +8,37 @@ namespace BowCursor
 {
     internal sealed class Role
     {
-        public readonly string Key, Caption, Description;
+        public readonly string Key;
+        readonly Phrase caption, description;
+        public string Caption => caption.Text;
+        public string Description => description.Text;
         public readonly Point Tip;
         public string FileName => Key + ".cur";
 
-        Role(string key, string caption, string description, double x, double y)
+        Role(string key, Phrase caption, Phrase description, double x, double y)
         {
-            Key = key; Caption = caption; Description = description; Tip = new Point(x, y);
+            Key = key; this.caption = caption; this.description = description; Tip = new Point(x, y);
         }
 
         // Windows stores this list positionally in the named pointer scheme.
         public static readonly Role[] All = {
-            new Role("Arrow", "Обычный", "Основной указатель", 3,3),
-            new Role("Help", "Справка", "Выбор объекта для справки", 3,3),
-            new Role("AppStarting", "Фоновый режим", "Работа в фоновом режиме",3,3),
-            new Role("Wait", "Ожидание", "Программа занята",32,32),
-            new Role("Crosshair", "Точный выбор", "Точное выделение",32,32),
-            new Role("IBeam", "Текст", "Выделение текста",32,32),
-            new Role("NWPen", "Перо", "Рукописный ввод",4,59),
-            new Role("No", "Недоступно", "Действие недоступно",32,32),
-            new Role("SizeNS", "По вертикали", "Изменение высоты",32,32),
-            new Role("SizeWE", "По горизонтали", "Изменение ширины",32,32),
-            new Role("SizeNWSE", "Диагональ ↘", "Размер по диагонали ↘",32,32),
-            new Role("SizeNESW", "Диагональ ↗", "Размер по диагонали ↗",32,32),
-            new Role("SizeAll", "Перемещение", "Перемещение объекта",32,32),
-            new Role("UpArrow", "Альтернатива", "Альтернативный выбор",32,3),
-            new Role("Hand", "Ссылка", "Переход по ссылке",20,5),
-            new Role("Pin", "Место", "Выбор местоположения",32,60),
-            new Role("Person", "Человек", "Выбор пользователя",32,32)
+            new Role("Arrow", Strings.Normal, Strings.NormalSelect, 3,3),
+            new Role("Help", Strings.Help, Strings.HelpSelect, 3,3),
+            new Role("AppStarting", Strings.BackgroundMode, Strings.Working,3,3),
+            new Role("Wait", Strings.Wait, Strings.Busy,32,32),
+            new Role("Crosshair", Strings.Precision, Strings.PrecisionSelect,32,32),
+            new Role("IBeam", Strings.Text, Strings.TextSelect,32,32),
+            new Role("NWPen", Strings.Pen, Strings.Handwriting,4,59),
+            new Role("No", Strings.Unavailable, Strings.ActionUnavailable,32,32),
+            new Role("SizeNS", Strings.Vertical, Strings.VerticalResize,32,32),
+            new Role("SizeWE", Strings.Horizontal, Strings.HorizontalResize,32,32),
+            new Role("SizeNWSE", Strings.DiagonalDown, Strings.DiagonalDownResize,32,32),
+            new Role("SizeNESW", Strings.DiagonalUp, Strings.DiagonalUpResize,32,32),
+            new Role("SizeAll", Strings.Move, Strings.MoveObject,32,32),
+            new Role("UpArrow", Strings.Alternate, Strings.AlternateSelect,32,3),
+            new Role("Hand", Strings.Link, Strings.LinkSelect,20,5),
+            new Role("Pin", Strings.Location, Strings.LocationSelect,32,60),
+            new Role("Person", Strings.Person, Strings.PersonSelect,32,32)
         };
 
         // Put frequently used pointers first in the UI only.

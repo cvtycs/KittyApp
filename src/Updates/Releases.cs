@@ -17,7 +17,7 @@ namespace BowCursor
         public const string Repo = "https://github.com/" + Repository;
         // A public release asset scales independently of GitHub's shared REST rate limit.
         const string Feed = Repo + "/releases/latest/download/update.json";
-        internal const string CloseInstalled = "Эта сборка отличается от релиза на GitHub. Отключите помощника, закройте KittyApp и запустите скачанный с GitHub файл KittyApp.exe. В нём повторите проверку обновлений.";
+        internal static string CloseInstalled => Strings.CloseInstalled;
         const int MaxSize = 32 * 1024 * 1024;
         static readonly HttpClient http = new HttpClient(new HttpClientHandler
         { AllowAutoRedirect = false, UseCookies = false, UseDefaultCredentials = false });
@@ -57,11 +57,11 @@ namespace BowCursor
             if (asset == null || asset.repository != Repository || asset.tag == null ||
                 !asset.tag.StartsWith("v", StringComparison.Ordinal) ||
                 !ValidVersion(asset.tag == "v0.5" ? "0.5.0" : asset.tag.Substring(1), out version))
-                throw new InvalidDataException("Не удалось подтвердить источник и версию релиза.");
+                throw new InvalidDataException(Strings.UnverifiedRelease);
             if (asset.name != "KittyApp.exe" || asset.size < 1024 || asset.size > MaxSize ||
                 asset.digest?.Length != 71 || !asset.digest.StartsWith("sha256:", StringComparison.Ordinal) ||
                 !asset.digest.Skip(7).All(Uri.IsHexDigit))
-                throw new InvalidDataException("В релизе нет проверяемого файла KittyApp.exe.");
+                throw new InvalidDataException(Strings.MissingReleaseFile);
             return asset;
         }
 
@@ -77,7 +77,7 @@ namespace BowCursor
             var uri = new Uri(url);
             for (int redirects = 0; redirects < 5; redirects++)
             {
-                if (!ValidDestination(uri)) throw new InvalidDataException("Неизвестный адрес обновления.");
+                if (!ValidDestination(uri)) throw new InvalidDataException(Strings.UnknownUpdateUrl);
                 using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
                 {
                     request.Headers.UserAgent.ParseAdd("KittyApp/" + UpdateStore.Current);
@@ -91,7 +91,7 @@ namespace BowCursor
                         }
                         if (response.StatusCode == HttpStatusCode.NotFound && url == Feed) return null;
                         response.EnsureSuccessStatusCode();
-                        if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException("Слишком большой файл обновления.");
+                        if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException(Strings.UpdateTooLarge);
                         using (var source = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
                         using (var output = new MemoryStream())
                         {
@@ -99,7 +99,7 @@ namespace BowCursor
                             int count;
                             while ((count = await source.ReadAsync(chunk, 0, chunk.Length, cancel).ConfigureAwait(false)) > 0)
                             {
-                                if (output.Length + count > limit) throw new InvalidDataException("Превышен размер файла обновления.");
+                                if (output.Length + count > limit) throw new InvalidDataException(Strings.UpdateSizeExceeded);
                                 output.Write(chunk, 0, count);
                             }
                             return output.ToArray();
@@ -107,7 +107,7 @@ namespace BowCursor
                     }
                 }
             }
-            throw new InvalidDataException("Слишком много перенаправлений.");
+            throw new InvalidDataException(Strings.TooManyRedirects);
         }
 
         public static async Task<Version> Check(UpdateStore store, bool force) =>
@@ -121,7 +121,7 @@ namespace BowCursor
             var installed = store.Installed(out var digest);
             if (latest > UpdateStore.Current) return installed == null || latest > installed ? BuildAction.Upgrade : BuildAction.None;
             if (installed > latest) return BuildAction.None;
-            if (installed == null) throw new InvalidDataException("Не удалось проверить установленную копию KittyApp. Откройте установщик заново.");
+            if (installed == null) throw new InvalidDataException(Strings.ReopenInstaller);
             if (digest == asset.digest)
                 return Digest(File.ReadAllBytes(UpdateStore.Executable)) == digest ? BuildAction.None : BuildAction.Restart;
             if (string.Equals(UpdateStore.Executable, store.AppPath(latest), StringComparison.OrdinalIgnoreCase))
@@ -138,10 +138,10 @@ namespace BowCursor
             using (var gate = store.TryLock())
             using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55)))
             {
-                if (gate == null) throw new InvalidDataException("Проверка уже запущена в другом окне.");
+                if (gate == null) throw new InvalidDataException(Strings.AlreadyChecking);
                 if (!force && !store.Due) return default;
                 var meta = await Download(Feed, 16384, timeout.Token).ConfigureAwait(false);
-                if (meta == null) throw new InvalidDataException("Пока нет опубликованных версий на GitHub.");
+                if (meta == null) throw new InvalidDataException(Strings.NoReleases);
                 Version latest;
                 var asset = Parse(meta, out latest);
                 var action = Decide(store, latest, asset, force, approved);

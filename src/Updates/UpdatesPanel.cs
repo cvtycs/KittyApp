@@ -41,8 +41,8 @@ namespace BowCursor
             }
             catch (Exception e)
             {
-                ScheduleStatus.Text = enabled ? "Планировщик недоступен. Проверка продолжит работать при открытии хаба."
-                    : "Проверка отключена, но задачу планировщика удалить не удалось.";
+                ScheduleStatus.Text = enabled ? Strings.SchedulerUnavailable
+                    : Strings.TaskRemovalFailed;
                 ScheduleStatus.ToolTip = e.Message;
             }
             finally { AutoCheck.IsEnabled = true; }
@@ -51,7 +51,7 @@ namespace BowCursor
         void OpenUpdates(object sender, RoutedEventArgs e)
         {
             RefreshUpdates();
-            ShowPanel(UpdatesPanel, "Обновления");
+            ShowPanel(UpdatesPanel, Strings.Updates);
         }
 
         void RefreshUpdates()
@@ -64,16 +64,16 @@ namespace BowCursor
                 (local == UpdateStore.Current && repairReady != null && digest == repairReady));
             UpdateDot.Visibility = restartReady ? Visibility.Visible : Visibility.Collapsed;
             var last = store?.LastCheck;
-            CheckStatus.Text = checking ? "Ищем обновления на GitHub…" :
-                restartReady ? "Версия " + Releases.Display(local) + " установлена и готова к запуску." :
-                updateMessage ?? (last == null ? "Источник обновлений — cvtycs/KittyApp" :
-                "Последняя проверка " + last.Value.ToString("dd.MM.yyyy в HH:mm"));
-            CheckNow.Content = checking ? "Проверяю…" : restartReady ? "Перезапустить KittyApp" :
-                repairOffer != null ? "Установить сборку GitHub" : "Проверить сейчас";
+            CheckStatus.Text = checking ? Strings.SearchingUpdates :
+                restartReady ? Strings.Version + Releases.Display(local) + Strings.VersionReady :
+                updateMessage ?? (last == null ? Strings.UpdateSource :
+                Strings.LastChecked + last.Value.ToString(Strings.DateFormat));
+            CheckNow.Content = checking ? Strings.Checking : restartReady ? Strings.RestartApp :
+                repairOffer != null ? Strings.InstallGitHub : Strings.CheckNow;
             CheckNow.IsEnabled = store != null && !checking;
             if (UpdateStore.Elevated)
             {
-                ScheduleStatus.Text = "Для обновления откройте приложение без прав администратора.";
+                ScheduleStatus.Text = Strings.UserUpdates;
                 CheckNow.IsEnabled = AutoCheck.IsEnabled = false;
             }
         }
@@ -104,14 +104,14 @@ namespace BowCursor
                 repairOffer = result.Version == null ? result.Digest : null;
                 repairReady = result.Version == null ? null : result.Digest;
                 updateMessage = repairOffer != null
-                    ? "Номер версии совпадает, но сборка на GitHub отличается. Можно заменить установленную копию, сохранив настройки."
-                    : "У вас последняя версия. Проверено " + DateTime.Now.ToString("dd.MM.yyyy в HH:mm") + ".";
+                    ? Strings.RepairOffer
+                    : Strings.UpToDate + DateTime.Now.ToString(Strings.DateFormat) + ".";
                 if (result.Version != null && IsLoaded && result.Version > UpdateStore.Current) ShowUpdate(result.Version);
             }
             catch (InvalidDataException e) { updateMessage = e.Message; }
             catch (Exception)
             {
-                updateMessage = "Обновление недоступно. Проверьте подключение и повторите позже.";
+                updateMessage = Strings.UpdateUnavailable;
             }
             finally
             {

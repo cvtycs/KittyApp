@@ -351,12 +351,6 @@
         <local:GlassBorder CornerRadius="14" Background="{DynamicResource Surface}">
             <Grid>
                 <Border CornerRadius="14">
-                    <Border.OpacityMask>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="Transparent" Offset=".18"/>
-                            <GradientStop Color="Black" Offset=".72"/>
-                        </LinearGradientBrush>
-                    </Border.OpacityMask>
                     <Border.Background>
                         <ImageBrush ImageSource="{Binding Cover}" Stretch="Uniform" AlignmentX="Right" AlignmentY="Bottom"/>
                     </Border.Background>

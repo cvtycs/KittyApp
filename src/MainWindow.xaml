@@ -12,7 +12,7 @@
     <Window.Resources>
         <ResourceDictionary Source="Controls.xaml"/>
     </Window.Resources>
-    <Grid x:Name="Frame" Background="{DynamicResource CanvasBrush}">
+    <local:AdaptiveGrid x:Name="Frame" Background="{DynamicResource CanvasBrush}">
         <Grid.Style>
             <Style TargetType="Grid">
                 <Style.Triggers>
@@ -49,17 +49,17 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right"
                         WindowChrome.IsHitTestVisibleInChrome="True">
                 <Button x:Name="PaletteButton" Style="{StaticResource Small}" Click="OpenStudio"
-                        ToolTip="Оформление окна (Ctrl+,)" AutomationProperties.Name="Оформление окна">
+                        ToolTip="{DynamicResource Text.AppearanceHint}" AutomationProperties.Name="{DynamicResource Text.WindowAppearance}">
                     <Path Style="{StaticResource Glyph}" Data="{StaticResource PaletteIcon}" StrokeThickness="1.55"/>
                 </Button>
                 <Rectangle Width="1" Height="16" Fill="{DynamicResource Hairline}" Margin="5,0"/>
-                <Button Style="{StaticResource WindowButton}" Click="MinimizeWindow" ToolTip="Свернуть" AutomationProperties.Name="Свернуть">
+                <Button Style="{StaticResource WindowButton}" Click="MinimizeWindow" ToolTip="{DynamicResource Text.Minimize}" AutomationProperties.Name="{DynamicResource Text.Minimize}">
                     <Path Data="M0 6 H12" Stroke="{DynamicResource Muted}" StrokeThickness="1.3" Height="12" Width="12"/>
                 </Button>
-                <Button Style="{StaticResource WindowButton}" Click="ToggleMaximized" ToolTip="Размер окна" AutomationProperties.Name="Размер окна">
+                <Button Style="{StaticResource WindowButton}" Click="ToggleMaximized" ToolTip="{DynamicResource Text.WindowSize}" AutomationProperties.Name="{DynamicResource Text.WindowSize}">
                     <Rectangle Height="11" Width="11" Stroke="{DynamicResource Muted}" StrokeThickness="1.3" RadiusX="2" RadiusY="2"/>
                 </Button>
-                <Button Style="{StaticResource WindowButton}" Click="CloseWindow" ToolTip="Закрыть" AutomationProperties.Name="Закрыть">
+                <Button Style="{StaticResource WindowButton}" Click="CloseWindow" ToolTip="{DynamicResource Text.Close}" AutomationProperties.Name="{DynamicResource Text.Close}">
                     <Button.Resources><SolidColorBrush x:Key="Hover" Color="#882529"/></Button.Resources>
                     <Path Style="{StaticResource Glyph}" Data="{StaticResource CloseIcon}" Width="13" Height="13" StrokeThickness="1.4"/>
                 </Button>
@@ -75,37 +75,37 @@
                 <DockPanel x:Name="Navigation" Width="164" Margin="8,9,8,9">
                     <StackPanel DockPanel.Dock="Bottom">
                         <Button x:Name="AppearanceButton" Style="{StaticResource Nav}" Click="OpenStudio" Tag="{StaticResource PaletteIcon}"
-                                Content="Оформление" ToolTip="Оформление окна (Ctrl+,)"/>
+                                Content="{DynamicResource Text.Appearance}" ToolTip="{DynamicResource Text.AppearanceHint}"/>
                         <Grid>
                             <Button x:Name="UpdatesButton" Style="{StaticResource Nav}" Click="OpenUpdates" Tag="{StaticResource UpdateIcon}"
-                                    Content="Обновления" ToolTip="Обновления KittyApp"/>
+                                    Content="{DynamicResource Text.Updates}" ToolTip="{DynamicResource Text.AppUpdates}"/>
                             <Ellipse x:Name="UpdateDot" Width="7" Height="7" HorizontalAlignment="Right" Margin="0,0,7,16"
                                      Fill="{DynamicResource Accent}" Visibility="Collapsed" IsHitTestVisible="False"/>
                         </Grid>
                         <Button x:Name="HelpButton" Style="{StaticResource Nav}" Click="OpenHelp" Tag="{StaticResource HelpIcon}"
-                                Content="Справка" ToolTip="Как пользоваться (F1)"/>
+                                Content="{DynamicResource Text.Help}" ToolTip="{DynamicResource Text.HelpHint}"/>
                         <Button x:Name="SettingsButton" Style="{StaticResource Nav}" Click="OpenSettings" Tag="{StaticResource SettingsIcon}"
-                                Content="Настройки" ToolTip="Настройки"/>
+                                Content="{DynamicResource Text.Settings}" ToolTip="{DynamicResource Text.Settings}"/>
                         <Rectangle Height="1" Margin="10,8" Fill="{DynamicResource Hairline}"/>
                         <Button x:Name="CollapseMenu" Style="{StaticResource Nav}" Click="ToggleNavigation" Tag="{StaticResource CollapseIcon}"
-                                Content="Свернуть меню" ToolTip="Свернуть меню"/>
+                                Content="{DynamicResource Text.CollapseMenu}" ToolTip="{DynamicResource Text.CollapseMenu}"/>
                     </StackPanel>
                     <StackPanel>
                         <Button x:Name="HomeTab" Style="{StaticResource Nav}" Click="ChooseSection" Tag="{StaticResource GridIcon}"
-                                Content="Каталог" ToolTip="Все коллекции"/>
+                                Content="{DynamicResource Text.Catalog}" ToolTip="{DynamicResource Text.AllCollections}"/>
                         <Button x:Name="CursorTab" Style="{StaticResource Nav}" Click="ChooseSection" Tag="{StaticResource PointerIcon}"
-                                Content="Курсоры" ToolTip="Наборы курсоров"/>
+                                Content="{DynamicResource Text.Cursors}" ToolTip="{DynamicResource Text.CursorPacks}"/>
                         <Button x:Name="IconTab" Style="{StaticResource Nav}" Click="ChooseSection" Tag="{StaticResource FolderIcon}"
-                                Content="Иконки" ToolTip="Наборы иконок"/>
+                                Content="{DynamicResource Text.Icons}" ToolTip="{DynamicResource Text.IconPacks}"/>
                         <Button x:Name="ThemeTab" Style="{StaticResource Nav}" Click="ChooseSection" Tag="{StaticResource LayersIcon}"
-                                Content="Темы" ToolTip="Темы оформления"/>
+                                Content="{DynamicResource Text.Themes}" ToolTip="{DynamicResource Text.ThemePacks}"/>
                         <Rectangle Height="1" Margin="10,8" Fill="{DynamicResource Hairline}"/>
                         <Button x:Name="OnlySaved" Style="{StaticResource Nav}" Click="ChooseSection" Tag="{StaticResource HeartIcon}"
-                                Content="Избранное" ToolTip="Избранные коллекции"/>
+                                Content="{DynamicResource Text.Favorites}" ToolTip="{DynamicResource Text.SavedCollections}"/>
                     </StackPanel>
                 </DockPanel>
             </local:GlassBorder>
-            <Grid Grid.Column="1" Margin="26,0,26,0" MaxWidth="1280" x:Name="Workspace">
+            <local:AdaptiveGrid Grid.Column="1" Margin="26,0,26,0" MaxWidth="1280" x:Name="Workspace">
                 <Grid.RowDefinitions>
                     <RowDefinition/>
                     <RowDefinition Height="Auto"/>
@@ -136,10 +136,10 @@
                                 <Path Stroke="{DynamicResource Muted}" Style="{StaticResource Glyph}" HorizontalAlignment="Left" Margin="12,0,0,0"
                                       Data="M16 9 A7 7 0 1 1 2 9 A7 7 0 1 1 16 9Z M14 14 L20 20" Width="15" Height="15"/>
                                 <TextBlock x:Name="SearchHint" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" FontSize="13" Margin="35,0,0,0"
-                                           Text="Поиск по названию или цвету" IsHitTestVisible="False"/>
+                                           Text="{DynamicResource Text.SearchHint}" IsHitTestVisible="False"/>
                                 <TextBox x:Name="Search" Margin="32,0,30,0" VerticalContentAlignment="Center" Foreground="{DynamicResource Ink}"
                                          Background="Transparent" BorderThickness="0" CaretBrush="{DynamicResource Ink}" SelectionBrush="{DynamicResource Accent}"
-                                         FontSize="13" TextChanged="SearchEdited" AutomationProperties.Name="Поиск по каталогу" MaxLength="100">
+                                         FontSize="13" TextChanged="SearchEdited" AutomationProperties.Name="{DynamicResource Text.SearchCatalog}" MaxLength="100">
                                     <TextBox.Template>
                                         <ControlTemplate TargetType="TextBox">
                                             <Border Background="Transparent"><ScrollViewer x:Name="PART_ContentHost"/></Border>
@@ -147,7 +147,7 @@
                                     </TextBox.Template>
                                 </TextBox>
                                 <Button x:Name="ClearSearch" Style="{StaticResource Small}" HorizontalAlignment="Right" Width="28" Height="28" Margin="0,0,3,0"
-                                        Visibility="Collapsed" Click="ResetSearch" ToolTip="Очистить" AutomationProperties.Name="Очистить поиск">
+                                        Visibility="Collapsed" Click="ResetSearch" ToolTip="{DynamicResource Text.Clear}" AutomationProperties.Name="{DynamicResource Text.ClearSearch}">
                                     <Path Style="{StaticResource Glyph}" Data="{StaticResource CloseIcon}" Width="11" Height="11"/>
                                 </Button>
                             </Grid>
@@ -159,7 +159,7 @@
                     <StackPanel Grid.Row="1" x:Name="EmptyHub" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Image Width="64" Height="64" Source="{Binding ElementName=Logo, Path=Source}" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock x:Name="EmptyCaption" Style="{StaticResource Subtitle}" Margin="0,6,0,0" HorizontalAlignment="Center"/>
-                        <Button Style="{StaticResource Flat}" Click="ClearFilters" Content="Показать все коллекции" Foreground="{DynamicResource Accent}" Margin="0,8,0,0"/>
+                        <Button Style="{StaticResource Flat}" Click="ClearFilters" Content="{DynamicResource Text.ShowAll}" Foreground="{DynamicResource Accent}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Grid>
                 <Grid x:Name="CollectionView" Visibility="Collapsed" Margin="0,10,0,0">
@@ -194,28 +194,28 @@
                     <Grid x:Name="GalleryBar" Grid.Row="1" Margin="0,1,0,0">
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="CatalogButton" Style="{StaticResource Small}" Margin="0,0,10,0" Click="BackToHub"
-                                    ToolTip="Вернуться в каталог" AutomationProperties.Name="Вернуться в каталог" Background="{DynamicResource Raised}">
+                                    ToolTip="{DynamicResource Text.BackToCatalog}" AutomationProperties.Name="{DynamicResource Text.BackToCatalog}" Background="{DynamicResource Raised}">
                                 <Path Style="{StaticResource Glyph}" Data="{StaticResource BackIcon}" Width="17" Height="15"/>
                             </Button>
-                            <TextBlock x:Name="GalleryTitle" Style="{StaticResource Title}">Курсоры</TextBlock>
+                            <TextBlock x:Name="GalleryTitle" Style="{StaticResource Title}" Text="{DynamicResource Text.Cursors}"/>
                             <Border Style="{StaticResource Count}">
                                 <TextBlock x:Name="GalleryCount"/>
                             </Border>
                         </StackPanel>
                         <StackPanel x:Name="ThemeTools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
-                            <Button Style="{StaticResource Flat}" Content="Выбрать всё" Click="SelectAllParts" Foreground="{DynamicResource Accent}"/>
-                            <Button Style="{StaticResource Flat}" Content="Снять выбор" Click="ClearParts"/>
+                            <Button Style="{StaticResource Flat}" Content="{DynamicResource Text.SelectAll}" Click="SelectAllParts" Foreground="{DynamicResource Accent}"/>
+                            <Button Style="{StaticResource Flat}" Content="{DynamicResource Text.DeselectAll}" Click="ClearParts"/>
                         </StackPanel>
                         <StackPanel x:Name="GalleryTools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock x:Name="GalleryTip" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center">Наведите на курсор, чтобы примерить</TextBlock>
+                            <TextBlock x:Name="GalleryTip" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Text="{DynamicResource Text.TryCursor}"/>
                             <Border Background="{DynamicResource Surface}" CornerRadius="10" Padding="3" Margin="15,0,0,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="LightMode" Style="{StaticResource Small}" Height="28" Click="ChangeBackground"
-                                            ToolTip="Светлый фон" AutomationProperties.Name="Светлый фон">
+                                            ToolTip="{DynamicResource Text.LightBackground}" AutomationProperties.Name="{DynamicResource Text.LightBackground}">
                                         <Path Style="{StaticResource Glyph}" Data="{StaticResource SunIcon}" Width="17" Height="17"/>
                                     </Button>
                                     <Button x:Name="DarkMode" Style="{StaticResource Small}" Height="28" Click="ChangeBackground"
-                                            ToolTip="Тёмный фон" AutomationProperties.Name="Тёмный фон">
+                                            ToolTip="{DynamicResource Text.DarkBackground}" AutomationProperties.Name="{DynamicResource Text.DarkBackground}">
                                         <Path Style="{StaticResource Glyph}" Data="{StaticResource MoonIcon}" Width="16" Height="16"/>
                                     </Button>
                                 </StackPanel>
@@ -233,7 +233,7 @@
                         </Grid.RowDefinitions>
                         <UniformGrid x:Name="Parts" Rows="2" Columns="4" Margin="-4,-4,-4,0"/>
                         <TextBlock Grid.Row="1" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"
-                                   Text="Панель задач · Папки и ярлыки можно выбрать перед применением темы."/>
+                                   Text="{DynamicResource Text.TaskbarHint}"/>
                         <Border Grid.Row="2" Margin="0,0,0,14" Background="{DynamicResource Surface}" CornerRadius="10" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
                             <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
                                 <Grid Width="934" Height="60">
@@ -257,7 +257,7 @@
                                       Width="21" Height="21" HorizontalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="StatusCaption" FontSize="12.5" Foreground="{DynamicResource Muted}" Text="Сейчас в Windows"/>
+                                <TextBlock x:Name="StatusCaption" FontSize="12.5" Foreground="{DynamicResource Muted}" Text="{DynamicResource Text.CurrentWindows}"/>
                                 <TextBlock x:Name="CurrentTheme" FontSize="15" FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                             </StackPanel>
@@ -267,19 +267,19 @@
                                     Margin="0,0,12,0" ToolTipService.ShowOnDisabled="True">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Style="{StaticResource Glyph}" Data="{StaticResource UndoIcon}" Margin="0,0,9,0" Width="16" Height="16"/>
-                                    <TextBlock VerticalAlignment="Center" Text="Вернуть прежние"/>
+                                    <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.Restore}"/>
                                 </StackPanel>
                             </Button>
                             <Button x:Name="ApplyButton" Click="ApplyClick" Style="{StaticResource Action}" MinWidth="178" Padding="18,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Style="{StaticResource Glyph}" Data="{StaticResource CheckIcon}" Margin="0,0,11,0" StrokeThickness="2.2"/>
-                                    <TextBlock VerticalAlignment="Center" x:Name="ApplyLabel" Text="Применить тему"/>
+                                    <TextBlock VerticalAlignment="Center" x:Name="ApplyLabel" Text="{DynamicResource Text.ApplyTheme}"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
                     </Grid>
                 </local:GlassBorder>
-            </Grid>
+            </local:AdaptiveGrid>
         </Grid>
         <Border Grid.RowSpan="2" BorderBrush="{DynamicResource Rim}" BorderThickness="1" IsHitTestVisible="False"/>
         <local:WindowJewelry Grid.RowSpan="2" x:Name="Jewelry"/>
@@ -298,55 +298,79 @@
                             <TextBlock x:Name="DialogTitle" Style="{StaticResource Title}" FontSize="22" MaxWidth="373"
                                        HorizontalAlignment="Left" TextWrapping="Wrap"/>
                             <Button Style="{StaticResource Small}" Click="Dismiss" x:Name="DialogClose" HorizontalAlignment="Right"
-                                    ToolTip="Закрыть (Esc)" AutomationProperties.Name="Закрыть">
+                                    ToolTip="{DynamicResource Text.CloseHint}" AutomationProperties.Name="{DynamicResource Text.Close}">
                                 <Path Style="{StaticResource Glyph}" Data="{StaticResource CloseIcon}" Width="15" Height="15"/>
                             </Button>
                         </Grid>
                         <StackPanel x:Name="HelpPanel" Visibility="Collapsed">
-                            <TextBlock Style="{StaticResource Subtitle}">Оформление окна</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Нажмите на палитру или Ctrl+, чтобы выбрать стиль панелей, фон и анимации. Свой фон можно перетащить в окно.</TextBlock>
-                            <TextBlock Style="{StaticResource Subtitle}">Курсоры</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Выберите коллекцию и цвет. Наведите мышь на карточку, чтобы примерить курсор. Размер указателей можно изменить в настройках.</TextBlock>
-                            <TextBlock Style="{StaticResource Subtitle}">Иконки</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Выберите папки и ярлыки в списке. «Обычные папки для всего ПК» задаёт общий значок для всех пользователей. Папки с собственным значком и миниатюры сохранят свой вид. Если Проводник показывает старый значок, выйдите из Windows и войдите снова.</TextBlock>
-                            <TextBlock Style="{StaticResource Subtitle}">Темы</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Выберите нужные части темы. KittyApp запомнит ваш выбор после применения. Рамка и помощник перемещаются вместе с окном. Декор можно отключить в настройках.</TextBlock>
-                            <TextBlock Style="{StaticResource Subtitle}">Как вернуть всё обратно?</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">«Вернуть прежние» восстанавливает выбранный раздел. В каталоге и разделе «Темы» эта кнопка возвращает курсоры и значки и отключает декор.</TextBlock>
-                            <Button Style="{StaticResource Action}" Margin="0,24,0,0" Content="Понятно" Click="Dismiss"/>
+                            <TextBlock Style="{StaticResource Subtitle}" Text="{DynamicResource Text.WindowAppearance}"/>
+                            <TextBlock Style="{StaticResource Paragraph}" Text="{DynamicResource Text.HelpAppearance}"/>
+                            <TextBlock Style="{StaticResource Subtitle}" Text="{DynamicResource Text.Cursors}"/>
+                            <TextBlock Style="{StaticResource Paragraph}" Text="{DynamicResource Text.HelpCursors}"/>
+                            <TextBlock Style="{StaticResource Subtitle}" Text="{DynamicResource Text.Icons}"/>
+                            <TextBlock Style="{StaticResource Paragraph}" Text="{DynamicResource Text.HelpIcons}"/>
+                            <TextBlock Style="{StaticResource Subtitle}" Text="{DynamicResource Text.Themes}"/>
+                            <TextBlock Style="{StaticResource Paragraph}" Text="{DynamicResource Text.HelpThemes}"/>
+                            <TextBlock Style="{StaticResource Subtitle}" Text="{DynamicResource Text.HelpRestoreTitle}"/>
+                            <TextBlock Style="{StaticResource Paragraph}" Text="{DynamicResource Text.HelpRestore}"/>
+                            <Button Style="{StaticResource Action}" Margin="0,24,0,0" Content="{DynamicResource Text.GotIt}" Click="Dismiss"/>
                         </StackPanel>
                         <StackPanel x:Name="SettingsPanel" Visibility="Collapsed">
-                            <Button x:Name="SettingsAppearance" Style="{StaticResource Secondary}" Click="OpenStudio" Content="Оформление окна и фон" Margin="0,10,0,0"/>
-                            <TextBlock Style="{StaticResource Subtitle}">Размер указателей</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Базовый размер в пикселях при масштабе 100 %. Изменится после применения набора.</TextBlock>
+                            <Grid Margin="0,10,0,8">
+                                <TextBlock FontWeight="SemiBold" Text="{DynamicResource Text.Language}"/>
+                                <TextBlock x:Name="SettingsVersion" HorizontalAlignment="Right" FontSize="13" Foreground="{DynamicResource Muted}"/>
+                            </Grid>
+                            <UniformGrid Rows="1" Margin="-3,0">
+                                <UniformGrid.Resources>
+                                    <Style TargetType="Button" BasedOn="{StaticResource Secondary}">
+                                        <Setter Property="Margin" Value="3,0"/>
+                                        <Setter Property="Height" Value="36"/>
+                                        <Setter Property="Padding" Value="3,0"/>
+                                        <Setter Property="FontSize" Value="13"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="Selector.IsSelected" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource AccentWash}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </UniformGrid.Resources>
+                                <Button x:Name="SystemLanguage" Content="{DynamicResource Text.Automatic}" Click="ChangeLanguage"/>
+                                <Button x:Name="RussianLanguage" Content="Русский" Click="ChangeLanguage"/>
+                                <Button x:Name="EnglishLanguage" Content="English" Click="ChangeLanguage"/>
+                            </UniformGrid>
+                            <Button x:Name="SettingsAppearance" Style="{StaticResource Secondary}" Click="OpenStudio" Content="{DynamicResource Text.CustomizeWindow}" Margin="0,10,0,0"/>
+                            <TextBlock Style="{StaticResource Subtitle}" Text="{DynamicResource Text.PointerSize}"/>
+                            <TextBlock Style="{StaticResource Paragraph}" Text="{DynamicResource Text.PointerSizeHint}"/>
                             <UniformGrid x:Name="Sizes" Rows="1" Margin="-4,18,-4,8"/>
                             <CheckBox x:Name="ShowHotspot" FontSize="14" Margin="0,15,0,0" VerticalContentAlignment="Center"
-                                      Content="Показывать точку клика в предпросмотре"/>
+                                      Content="{DynamicResource Text.ShowHotspot}"/>
                             <Button x:Name="DisableTrim" Style="{StaticResource Secondary}" Margin="0,14,0,0" Visibility="Collapsed"
-                                    Content="Отключить помощника и убрать декор" Click="StopDecorations"/>
+                                    Content="{DynamicResource Text.DisableCompanion}" Click="StopDecorations"/>
                             <Border CornerRadius="12" Padding="16,12" Background="{DynamicResource Raised}" Margin="0,22,0,0">
                                 <StackPanel>
-                                    <TextBlock FontWeight="SemiBold">Где хранятся курсоры и иконки</TextBlock>
+                                    <TextBlock FontWeight="SemiBold" Text="{DynamicResource Text.StorageTitle}"/>
                                     <TextBlock x:Name="ProfilePath" Style="{StaticResource Paragraph}" FontSize="13"/>
-                                    <TextBlock Style="{StaticResource Paragraph}" FontSize="13">Здесь же лежит копия прежней схемы. Сохраните эту папку, пока пользуетесь темой.</TextBlock>
+                                    <TextBlock Style="{StaticResource Paragraph}" FontSize="13" Text="{DynamicResource Text.StorageHint}"/>
                                 </StackPanel>
                             </Border>
                             <Grid Margin="0,16,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                                 <Button x:Name="RefreshButton" Style="{StaticResource Secondary}" Margin="0,0,5,0" Padding="6,0"
-                                        Content="Обновить значки" Click="RefreshShell" ToolTip="Если в Windows остались старые картинки"/>
+                                        Content="{DynamicResource Text.RefreshIcons}" Click="RefreshShell" ToolTip="{DynamicResource Text.RefreshHint}"/>
                                 <Button x:Name="CleanupButton" Grid.Column="1" Style="{StaticResource Secondary}" Margin="5,0,0,0" Padding="6,0"
-                                        Content="Очистить данные" Click="OpenCleanup" Foreground="{DynamicResource Accent}"/>
+                                        Content="{DynamicResource Text.ClearData}" Click="OpenCleanup" Foreground="{DynamicResource Accent}"/>
                             </Grid>
-                            <Button Style="{StaticResource Action}" Margin="0,10,0,0" Content="Готово" Click="SaveSettings"/>
+                            <Button Style="{StaticResource Action}" Margin="0,10,0,0" Content="{DynamicResource Text.Done}" Click="SaveSettings"/>
                         </StackPanel>
                         <StackPanel x:Name="CleanupPanel" Visibility="Collapsed">
-                            <TextBlock Style="{StaticResource Subtitle}">Вернётся прежнее оформление Windows</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">KittyApp вернёт курсоры и значки, отключит декор. Если вы меняли значок папок для всего ПК, Windows запросит подтверждение для его возврата.</TextBlock>
-                            <TextBlock Style="{StaticResource Subtitle}">Что удалится</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Избранное, выбор цветов и значков, настройки просмотра и оформления, копия фона, файлы тем, их резервные копии и старые версии приложения. Отменить очистку нельзя.</TextBlock>
+                            <TextBlock Style="{StaticResource Subtitle}" Text="{DynamicResource Text.RestoreSummary}"/>
+                            <TextBlock Style="{StaticResource Paragraph}" Text="{DynamicResource Text.CleanupSummary}"/>
+                            <TextBlock Style="{StaticResource Subtitle}" Text="{DynamicResource Text.CleanupItemsTitle}"/>
+                            <TextBlock Style="{StaticResource Paragraph}" Text="{DynamicResource Text.CleanupItems}"/>
                             <Border CornerRadius="12" Background="{DynamicResource Raised}" Padding="16,12" Margin="0,16,0,0">
-                                <TextBlock Style="{StaticResource Paragraph}" Margin="0">KittyApp, её ярлыки, настройки обновлений и ваши личные файлы останутся на месте.</TextBlock>
+                                <TextBlock Style="{StaticResource Paragraph}" Margin="0" Text="{DynamicResource Text.CleanupKeep}"/>
                             </Border>
                             <Grid Margin="0,20,0,0">
                                 <Grid.ColumnDefinitions>
@@ -354,23 +378,23 @@
                                     <ColumnDefinition Width="3*"/>
                                 </Grid.ColumnDefinitions>
                                 <Button x:Name="CancelCleanup" Style="{StaticResource Secondary}" Margin="0,0,6,0"
-                                        Content="Отмена" Click="Dismiss"/>
+                                        Content="{DynamicResource Text.Cancel}" Click="Dismiss"/>
                                 <Button x:Name="ConfirmCleanup" Grid.Column="1" Style="{StaticResource Action}" Margin="6,0,0,0"
-                                        Content="Очистить данные" Click="ClearData"/>
+                                        Content="{DynamicResource Text.ClearData}" Click="ClearData"/>
                             </Grid>
                         </StackPanel>
                         <StackPanel x:Name="DetailPanel" Visibility="Collapsed">
-                            <TextBlock x:Name="DetailTip" Style="{StaticResource Paragraph}" Text="Наведите мышь на поле для примерки."/>
+                            <TextBlock x:Name="DetailTip" Style="{StaticResource Paragraph}" Text="{DynamicResource Text.TryArea}"/>
                             <Border CornerRadius="15" x:Name="Trial" Height="240" Margin="0,17,0,16"
                                     Background="{DynamicResource TileBg}" BorderBrush="{DynamicResource TileLine}" BorderThickness="1">
                                 <Grid x:Name="LargeIcon" Width="157" Height="157"/>
                             </Border>
                             <Grid>
-                                <Button Style="{StaticResource Small}" HorizontalAlignment="Left" Click="PreviousRole" ToolTip="Назад (←)" AutomationProperties.Name="Назад">
+                                <Button Style="{StaticResource Small}" HorizontalAlignment="Left" Click="PreviousRole" ToolTip="{DynamicResource Text.PreviousHint}" AutomationProperties.Name="{DynamicResource Text.Previous}">
                                     <Path Style="{StaticResource Glyph}" Data="M12 2 L4 10 12 18"/>
                                 </Button>
                                 <TextBlock x:Name="DetailCount" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="SemiBold"/>
-                                <Button Style="{StaticResource Small}" HorizontalAlignment="Right" Click="NextRole" ToolTip="Вперёд (→)" AutomationProperties.Name="Вперёд">
+                                <Button Style="{StaticResource Small}" HorizontalAlignment="Right" Click="NextRole" ToolTip="{DynamicResource Text.NextHint}" AutomationProperties.Name="{DynamicResource Text.Next}">
                                     <Path Style="{StaticResource Glyph}" Data="M4 2 L12 10 4 18"/>
                                 </Button>
                             </Grid>
@@ -385,34 +409,34 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <CheckBox x:Name="FolderDefaultCheck" FontWeight="SemiBold" FontSize="14" VerticalContentAlignment="Center"
-                                                  Content="Обычные папки для всего ПК"/>
+                                                  Content="{DynamicResource Text.StandardFolders}"/>
                                         <TextBlock x:Name="FolderDefaultNote" Style="{StaticResource Paragraph}" Margin="0,5,0,0" FontSize="12"
-                                                   Text="Для всех пользователей, включая новые папки. Потребуется подтверждение Windows."/>
+                                                   Text="{DynamicResource Text.StandardFoldersHint}"/>
                                     </StackPanel>
                                     <Image x:Name="FolderDefaultSample" Grid.Column="1" Width="40" Height="40"/>
                                 </Grid>
                             </Border>
                             <Border x:Name="SurfaceBox" Background="{DynamicResource Raised}" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock FontWeight="SemiBold" FontSize="14" Text="Дополнительный декор поверх кнопок"/>
-                                    <CheckBox x:Name="StartTiles" Margin="0,8,0,0" FontSize="13" VerticalContentAlignment="Center" Content="«Пуск» · закреплённые и список приложений"/>
-                                    <CheckBox x:Name="BarTiles" Margin="0,7,0,0" FontSize="13" VerticalContentAlignment="Center" Content="Панель задач · другие приложения"/>
+                                    <TextBlock FontWeight="SemiBold" FontSize="14" Text="{DynamicResource Text.ButtonDecor}"/>
+                                    <CheckBox x:Name="StartTiles" Margin="0,8,0,0" FontSize="13" VerticalContentAlignment="Center" Content="{DynamicResource Text.StartTiles}"/>
+                                    <CheckBox x:Name="BarTiles" Margin="0,7,0,0" FontSize="13" VerticalContentAlignment="Center" Content="{DynamicResource Text.TaskbarTiles}"/>
                                 </StackPanel>
                             </Border>
                             <TextBlock x:Name="CompanionNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,0,0,12"/>
                             <Border x:Name="TargetBox" CornerRadius="12" Background="{DynamicResource Raised}" Padding="14,10">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="AllTargets" Style="{StaticResource Flat}" Content="Выбрать всё" Click="SetTargets" Foreground="{DynamicResource Accent}"/>
-                                        <Button Style="{StaticResource Flat}" Content="Снять выбор" Click="SetTargets"/>
+                                        <Button x:Name="AllTargets" Style="{StaticResource Flat}" Content="{DynamicResource Text.SelectAll}" Click="SetTargets" Foreground="{DynamicResource Accent}"/>
+                                        <Button Style="{StaticResource Flat}" Content="{DynamicResource Text.DeselectAll}" Click="SetTargets"/>
                                     </StackPanel>
                                     <ScrollViewer x:Name="TargetScroll" VerticalScrollBarVisibility="Auto" MaxHeight="176">
                                         <StackPanel x:Name="Locations"/>
                                     </ScrollViewer>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="IconNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,12,0,0">«Пуск / KittyApp» добавляет ярлыки. При открытии «Пуска» Windows может скрывать декор поверх кнопок.</TextBlock>
-                            <Button x:Name="ConfirmApply" Style="{StaticResource Action}" Margin="0,18,0,0" Click="ApplyConfirmed" Content="Применить"/>
+                            <TextBlock x:Name="IconNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,12,0,0" Text="{DynamicResource Text.StartHint}"/>
+                            <Button x:Name="ConfirmApply" Style="{StaticResource Action}" Margin="0,18,0,0" Click="ApplyConfirmed" Content="{DynamicResource Text.Apply}"/>
                         </StackPanel>
                         <StackPanel x:Name="UpdatesPanel" Visibility="Collapsed">
                             <Border CornerRadius="14" Background="{DynamicResource Raised}" Padding="16" Margin="0,18,0,2">
@@ -425,17 +449,17 @@
                                 </StackPanel>
                             </Border>
                             <CheckBox x:Name="AutoCheck" FontWeight="SemiBold" Click="ToggleUpdates" Margin="0,22,0,0"
-                                      VerticalContentAlignment="Center" Content="Обновлять автоматически каждый день"/>
-                            <TextBlock x:Name="ScheduleHint" Style="{StaticResource Paragraph}" Margin="0,8,0,0">Планировщик Windows проверяет GitHub в 13:00, даже когда хаб закрыт. Пропущенная проверка выполняется при следующем запуске.</TextBlock>
+                                      VerticalContentAlignment="Center" Content="{DynamicResource Text.AutoUpdate}"/>
+                            <TextBlock x:Name="ScheduleHint" Style="{StaticResource Paragraph}" Margin="0,8,0,0" Text="{DynamicResource Text.ScheduleHint}"/>
                             <TextBlock x:Name="ScheduleStatus" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Margin="0,8,0,0" FontSize="13"/>
-                            <TextBlock x:Name="RestartHint" Style="{StaticResource Paragraph}">Новая версия откроется при следующем запуске. Курсоры, настройки и избранное сохранятся.</TextBlock>
-                            <Button Style="{StaticResource Flat}" Content="История версий на GitHub  ↗" Click="ReleasePage" Foreground="{DynamicResource Accent}"
+                            <TextBlock x:Name="RestartHint" Style="{StaticResource Paragraph}" Text="{DynamicResource Text.RestartHint}"/>
+                            <Button Style="{StaticResource Flat}" Content="{DynamicResource Text.ReleaseHistory}" Click="ReleasePage" Foreground="{DynamicResource Accent}"
                                     HorizontalAlignment="Left" Margin="0,13,0,0" Padding="0"/>
-                            <Button Style="{StaticResource Action}" Content="Проверить сейчас" x:Name="CheckNow" Margin="0,17,0,0" Click="CheckClick"/>
+                            <Button Style="{StaticResource Action}" Content="{DynamicResource Text.CheckNow}" x:Name="CheckNow" Margin="0,17,0,0" Click="CheckClick"/>
                         </StackPanel>
                         <StackPanel x:Name="InfoPanel" Visibility="Collapsed">
                             <TextBlock x:Name="InfoText" Style="{StaticResource Paragraph}" Margin="0,14,0,0"/>
-                            <Button Style="{StaticResource Action}" Margin="0,22,0,0" Content="Понятно" Click="Dismiss"/>
+                            <Button Style="{StaticResource Action}" Margin="0,22,0,0" Content="{DynamicResource Text.GotIt}" Click="Dismiss"/>
                         </StackPanel>
                     </StackPanel>
                 </local:GlassBorder>
@@ -445,5 +469,5 @@
                 VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,94" Visibility="Collapsed" IsHitTestVisible="False">
             <TextBlock x:Name="ToastText" Foreground="White" FontSize="14" FontWeight="SemiBold"/>
         </Border>
-    </Grid>
+    </local:AdaptiveGrid>
 </Window>

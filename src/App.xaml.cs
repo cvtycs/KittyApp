@@ -9,6 +9,7 @@ namespace BowCursor
     {
         protected override async void OnStartup(StartupEventArgs e)
         {
+            AppLanguage.Load(SchemeManager.UserFolder);
             base.OnStartup(e);
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             if (MachineFolders.Handle(e.Args, out int result)) { Shutdown(result); return; }
@@ -16,7 +17,7 @@ namespace BowCursor
             if (e.Args.Length > 0 && e.Args[0] == CompanionStartup.Argument)
             {
                 try { if (CompanionStartup.User().Run()) return; }
-                catch (Exception error) { MessageBox.Show(error.Message, "Оформление KittyApp"); }
+                catch (Exception error) { MessageBox.Show(error.Message, Strings.DecorTitle); }
                 Shutdown();
                 return;
             }

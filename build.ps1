@@ -19,6 +19,10 @@ try {
 
     Copy-Item -LiteralPath .\src\bin\Release\net48\KittyApp.exe -Destination .\KittyApp.exe
     New-Item -ItemType Directory -Force .\docs\screenshots | Out-Null
+    New-Item -ItemType Directory -Force .\docs\screenshots\en | Out-Null
+    foreach ($screen in @('catalog', 'settings', 'cleanup', 'appearance', 'background', 'effects', 'colors', 'icons', 'customize', 'surfaces', 'companion')) {
+        Copy-Item -LiteralPath ".\artifacts\English-$screen.png" -Destination ".\docs\screenshots\en\$screen.png"
+    }
     Copy-Item -LiteralPath .\artifacts\KittyApp.png -Destination .\docs\screenshots\catalog.png
     Copy-Item -LiteralPath .\artifacts\Appearance.png -Destination .\docs\screenshots\appearance.png
     Copy-Item -LiteralPath .\artifacts\Background.png -Destination .\docs\screenshots\background.png

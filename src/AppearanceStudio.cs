@@ -36,7 +36,7 @@ namespace BowCursor
             BuildSwatches();
             ApplyLook();
             InitializeMotion();
-            if (unreadable) Loaded += (_, __) => Notify("Не удалось открыть сохранённый фон. Выберите изображение заново.");
+            if (unreadable) Loaded += (_, __) => Notify(Strings.PictureUnreadable);
 
             Studio.StyleTab.Click += (_, __) => StudioPage(0);
             Studio.BackgroundTab.Click += (_, __) => StudioPage(1);
@@ -47,7 +47,7 @@ namespace BowCursor
             {
                 if (File.Exists(PicturePath)) File.Delete(PicturePath);
                 RestoreLook(true);
-                Notify("Исходное оформление восстановлено.");
+                Notify(Strings.AppearanceRestored);
             });
             Studio.GlassMode.Click += MaterialChanged;
             Studio.SolidMode.Click += MaterialChanged;
@@ -73,8 +73,8 @@ namespace BowCursor
             {
                 var dialog = new OpenFileDialog
                 {
-                    Title = "Выбрать фон KittyApp",
-                    Filter = "Изображения (*.jpg, *.jpeg, *.png, *.bmp)|*.jpg;*.jpeg;*.png;*.bmp"
+                    Title = Strings.ChooseBackground,
+                    Filter = Strings.ImageFilter
                 };
                 if (dialog.ShowDialog(this) == true) ImportFile(dialog.FileName);
             };
@@ -98,7 +98,7 @@ namespace BowCursor
                     StudioPage(1);
                     ImportFile(files[0]);
                 }
-                else Notify("Перетащите одно изображение.");
+                else Notify(Strings.DropOneImage);
             };
             Studio.Ornaments.Click += (_, __) => { look.Jewelry = Studio.Ornaments.IsChecked == true; EffectsChanged(); };
             Studio.Animate.Click += (_, __) => { look.Motion = Studio.Animate.IsChecked == true; EffectsChanged(); };
@@ -118,6 +118,8 @@ namespace BowCursor
 
         void BuildSwatches()
         {
+            Studio.Themes.Children.Clear();
+            Studio.Accents.Children.Clear();
             Button Swatch(string label, bool round, Brush brush)
             {
                 var sample = new Border
@@ -143,7 +145,7 @@ namespace BowCursor
             {
                 int index = i;
                 var theme = AppearanceOptions.Themes[i];
-                var button = Swatch(theme.Name, false, new LinearGradientBrush(ParseColor(theme.Base), ParseColor(theme.Light), -48));
+                var button = Swatch(theme.Name.Text, false, new LinearGradientBrush(ParseColor(theme.Base), ParseColor(theme.Light), -48));
                 button.Click += (_, __) =>
                 {
                     look.Theme = index;
@@ -158,7 +160,7 @@ namespace BowCursor
             }
             foreach (string hex in AccentColors)
             {
-                var button = Swatch(hex ?? "Цвет темы", true, hex == null ? Brushes.Transparent : Ink.Color(hex));
+                var button = Swatch(hex ?? Strings.ThemeColor, true, hex == null ? Brushes.Transparent : Ink.Color(hex));
                 if (hex == null)
                 {
                     var sample = (Border)button.Content;
@@ -249,8 +251,8 @@ namespace BowCursor
         {
             try { action(); }
             catch (InvalidDataException ex) { Notify(ex.Message); }
-            catch (UnauthorizedAccessException) { Notify("Нет доступа к файлу или папке с настройками."); }
-            catch (Exception) { Notify("Не удалось загрузить фон. Выберите другой PNG, JPG или BMP."); }
+            catch (UnauthorizedAccessException) { Notify(Strings.PictureAccessDenied); }
+            catch (Exception) { Notify(Strings.PictureFailed); }
         }
 
         void ImportFile(string path) => PictureAction(() => SetPicture(AppearanceOptions.ReadPicture(path)));
@@ -265,7 +267,7 @@ namespace BowCursor
                     if (items.Count == 1) { ImportFile(items[0]); return; }
                 }
                 var source = Clipboard.GetImage();
-                if (source == null) { Notify("Скопируйте одно изображение или файл."); return; }
+                if (source == null) { Notify(Strings.CopyOneImage); return; }
                 AppearanceOptions.CheckDimensions(source);
                 using (var stream = new MemoryStream())
                 {

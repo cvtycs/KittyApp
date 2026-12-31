@@ -116,7 +116,7 @@ namespace BowCursor
         public static CursorHandle Load(string path, int size)
         {
             var handle = LoadImage(IntPtr.Zero, path, 2, size, size, 0x10);
-            if (handle.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows не удалось открыть " + path);
+            if (handle.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), Strings.WindowsOpenFailed + path);
             return handle;
         }
 

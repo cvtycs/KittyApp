@@ -138,14 +138,23 @@ static partial class Checks
             compact.Width = 62; compact.Height = 58;
             Canvas.SetLeft(compact, 34); Canvas.SetTop(compact, 125);
             canvas.Children.Add(compact);
-            var menu = pet.Panel(p, true);
-            Canvas.SetLeft(menu, 120); Canvas.SetTop(menu, 20);
-            menu.Width = 228; menu.Height = 270;
-            canvas.Children.Add(menu);
-            canvas.Measure(new Size(370, 310));
-            canvas.Arrange(new Rect(0, 0, 370, 310));
-            canvas.UpdateLayout();
-            Png(canvas, "artifacts/Companion.png", 370, 310);
+            void RenderMenu(string path)
+            {
+                var menu = pet.Panel(p, true);
+                Canvas.SetLeft(menu, 120); Canvas.SetTop(menu, 20);
+                menu.Width = 228; menu.Height = 270;
+                canvas.Children.Add(menu);
+                canvas.Measure(bounds.Size);
+                canvas.Arrange(bounds);
+                canvas.UpdateLayout();
+                Png(canvas, path, 370, 310);
+                canvas.Children.Remove(menu);
+            }
+            RenderMenu("artifacts/Companion.png");
+            var language = AppLanguage.Choice;
+            AppLanguage.Set(LanguageChoice.English);
+            try { RenderMenu("artifacts/English-companion.png"); }
+            finally { AppLanguage.Set(language); }
         }
         finally { pet.Close(); }
         Console.WriteLine("OK    Companion: continuous drag, resize, thin edges, mixed DPI and menus.");

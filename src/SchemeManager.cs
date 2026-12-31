@@ -47,7 +47,7 @@ namespace BowCursor
             {
                 if (key == null) return state;
                 var name = key.GetValue("") as string;
-                state.Scheme = string.IsNullOrWhiteSpace(name) ? "Своя схема" : name;
+                state.Scheme = string.IsNullOrWhiteSpace(name) ? Strings.CustomScheme : name;
                 if (key.GetValue("CursorBaseSize") is int size && size >= 32 && size <= 256) state.Size = size;
                 var paths = Role.All.Select(r => key.GetValue(r.Key) as string ?? "").ToArray();
                 string themeFolder = Path.Combine(folder, "Themes") + Path.DirectorySeparatorChar;
@@ -82,12 +82,12 @@ namespace BowCursor
             {
                 var old = ReadState();
                 if (old.UsesOurFiles && !old.CanRestore)
-                    throw new InvalidOperationException("Не найдена копия прежней схемы. Сначала выберите другую схему в параметрах мыши Windows.");
+                    throw new InvalidOperationException(Strings.MissingSchemeBackup);
                 bool legacy = old.CanRestore && Read(BackupPath).SchemeName == LegacyName;
                 Directory.CreateDirectory(ThemeDir(palette));
                 var paths = Role.All.Select(r => PathFor(palette, r)).ToArray();
                 if (paths.Any(f => f.IndexOf(',') >= 0))
-                    throw new InvalidOperationException("Windows не поддерживает запятую в пути к файлам схемы курсоров.");
+                    throw new InvalidOperationException(Strings.CursorPathComma);
                 // Validate all files with User32 before modifying any registry values.
                 foreach (var role in Role.All)
                 {
@@ -158,7 +158,7 @@ namespace BowCursor
             {
                 write();
                 reload();
-                if (!verify()) throw new IOException("Windows не сохранила все изменения схемы.");
+                if (!verify()) throw new IOException(Strings.SchemeSaveFailed);
                 // Keep the cursor transaction open while the second part of a theme commits.
                 afterVerify?.Invoke();
             }
@@ -171,9 +171,9 @@ namespace BowCursor
                 }
                 catch (Exception rollback)
                 {
-                    throw new AggregateException("Не удалось применить изменения. " + failure.Message +
-                        "\nПри восстановлении возникла ошибка. " + rollback.Message +
-                        "\nКопия сохранена. Нажмите «Вернуть прежние».", failure, rollback);
+                    throw new AggregateException(Strings.ApplyFailed + failure.Message +
+                        Strings.RestoreFailed + rollback.Message +
+                        Strings.BackupKept, failure, rollback);
                 }
                 throw;
             }
@@ -192,8 +192,8 @@ namespace BowCursor
             if (refresh(SPI_SETCURSORS, 0, IntPtr.Zero, SPIF_SENDCHANGE) ||
                 refresh(SPI_SETCURSORS, 0, IntPtr.Zero, 0)) return;
             int error = Marshal.GetLastWin32Error();
-            throw new Win32Exception(error, "Windows не смогла перечитать схему курсоров." +
-                (error == 0 ? "" : $" Код {error}. {new Win32Exception(error).Message}"));
+            throw new Win32Exception(error, Strings.ReloadCursors +
+                (error == 0 ? "" : string.Format(Strings.ErrorCode, error, new Win32Exception(error).Message)));
         }
     }
 }

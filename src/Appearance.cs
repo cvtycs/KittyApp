@@ -170,7 +170,7 @@ namespace BowCursor
             try { look.Write(AppearanceFolder); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                if (IsVisible) Notify("Не удалось сохранить оформление окна.");
+                if (IsVisible) Notify(Strings.SaveLookFailed);
             }
         }
 

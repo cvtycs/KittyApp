@@ -79,16 +79,30 @@ namespace BowCursor
             }
             if (!expanded)
             {
-                var badge = Hit(new Image { Source = Badge(p) }, "Меню KittyApp", () => menu = true);
-                badge.ToolTip = "KittyApp · Нажмите для быстрого доступа";
-                badge.MouseRightButtonUp += (_, __) => Act(() => menu = true);
+                // The hub and the companion run separately. Read the preference
+                // on interaction, never in the window tracking/render loop.
+                void SyncLanguage()
+                {
+                    var choice = AppLanguage.Read(SchemeManager.UserFolder);
+                    if (choice != AppLanguage.Choice) AppLanguage.Set(choice);
+                }
+                void OpenMenu() { SyncLanguage(); menu = true; }
+                var badge = Hit(new Image { Source = Badge(p) }, Strings.CompanionMenu, OpenMenu);
+                badge.ToolTip = Strings.CompanionHint;
+                badge.ToolTipOpening += (_, __) =>
+                {
+                    SyncLanguage();
+                    AutomationProperties.SetName(badge, Strings.CompanionMenu);
+                    badge.ToolTip = Strings.CompanionHint;
+                };
+                badge.MouseRightButtonUp += (_, __) => Act(OpenMenu);
                 return badge;
             }
             var list = new StackPanel();
             var header = new DockPanel { Height = 50, Margin = new Thickness(4, 0, 0, 3) };
             header.Children.Add(new Image { Source = Badge(p), Width = 45 });
             var close = Hit(new TextBlock { Text = "×", FontSize = 21, Width = 28, Foreground = MenuBrush("Muted"),
-                VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center }, "Свернуть", () => { });
+                VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Center }, Strings.Minimize, () => { });
             DockPanel.SetDock(close, Dock.Right);
             header.Children.Add(close);
             var title = Brand.Wordmark(menuStyles, 18);
@@ -104,12 +118,12 @@ namespace BowCursor
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 0, 0) });
                 list.Children.Add(Hit(line, caption, action, accent));
             }
-            Row("Открыть KittyApp", "hub", openHub, true);
-            Row("Документы", "documents", () => OpenFolder(Environment.SpecialFolder.MyDocuments));
-            Row("Изображения", "pictures", () => OpenFolder(Environment.SpecialFolder.MyPictures));
-            Row("Переместить в угол", "desktop", () => corner = (corner + 1) % 4);
-            Row("Скрыть до смены окна", "app", () => hidden = active);
-            Row("Выключить оформление", "settings", () => { disable(); Close(); });
+            Row(Strings.OpenKittyApp, "hub", openHub, true);
+            Row(Strings.Documents.Text, "documents", () => OpenFolder(Environment.SpecialFolder.MyDocuments));
+            Row(Strings.Pictures.Text, "pictures", () => OpenFolder(Environment.SpecialFolder.MyPictures));
+            Row(Strings.MoveToCorner, "desktop", () => corner = (corner + 1) % 4);
+            Row(Strings.HideUntilSwitch, "app", () => hidden = active);
+            Row(Strings.DisableDecor, "settings", () => { disable(); Close(); });
             return new Border { CornerRadius = new CornerRadius(16), Background = MenuBrush("Surface"), BorderBrush = MenuBrush("Hairline"),
                 BorderThickness = new Thickness(1), Padding = new Thickness(8), Child = list };
         }

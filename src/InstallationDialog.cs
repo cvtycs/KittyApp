@@ -23,7 +23,7 @@ namespace BowCursor
 
         public InstallationDialog(bool remove, bool daily)
         {
-            Title = remove ? "Удаление KittyApp" : "Установка KittyApp";
+            Title = remove ? Strings.UninstallTitle : Strings.InstallTitle;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.Height;
@@ -55,18 +55,18 @@ namespace BowCursor
                 });
             if (remove)
             {
-                Line("Удалить приложение и вернуть оформление?", "Subtitle");
-                Line("KittyApp восстановит курсоры и значки из резервных копий, затем удалит локальные версии, ярлыки, настройки и задание обновления.");
-                Line("Скачанный файл и экспортированные архивы останутся у вас.");
+                Line(Strings.ConfirmUninstall, "Subtitle");
+                Line(Strings.UninstallSummary);
+                Line(Strings.KeepDownloads);
             }
             else
             {
-                Line("Установить для вашей учётной записи?", "Subtitle");
-                Line("Ярлыки появятся на рабочем столе и в меню «Пуск». Курсоры и значки изменятся только по вашему выбору.");
+                Line(Strings.ConfirmInstall, "Subtitle");
+                Line(Strings.InstallSummary);
                 var location = new DockPanel();
                 location.Children.Add(new TextBlock
                 {
-                    Text = "Папка установки", Foreground = (Brush)Resources["Muted"], FontSize = 13
+                    Text = Strings.InstallFolder, Foreground = (Brush)Resources["Muted"], FontSize = 13
                 });
                 location.Children.Add(new TextBlock
                 {
@@ -79,16 +79,16 @@ namespace BowCursor
                     Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 14, 0, 4),
                     Child = location
                 });
-                Line(daily ? "Каждый день в 13:00 KittyApp будет проверять GitHub и загружать новые версии через Планировщик Windows. Проверку можно отключить в разделе «Обновления»."
-                    : "Автоматические обновления останутся выключенными.");
+                Line(daily ? Strings.InstallDaily
+                    : Strings.UpdatesRemainOff);
             }
             var actions = new Grid { Margin = new Thickness(0, 22, 0, 0) };
             actions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             actions.ColumnDefinitions.Add(new ColumnDefinition());
-            var cancel = new Button { Style = (Style)Resources["Secondary"], Content = "Отмена", IsCancel = true };
+            var cancel = new Button { Style = (Style)Resources["Secondary"], Content = Strings.Cancel, IsCancel = true };
             var ok = new Button
             {
-                Style = (Style)Resources["Action"], Content = remove ? "Удалить KittyApp" : "Установить и открыть",
+                Style = (Style)Resources["Action"], Content = remove ? Strings.Uninstall : Strings.InstallOpen,
                 Margin = new Thickness(12, 0, 0, 0)
             };
             ok.Click += (_, __) => DialogResult = true;

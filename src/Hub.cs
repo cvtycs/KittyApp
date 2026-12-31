@@ -17,8 +17,8 @@ namespace BowCursor
         Section section, listing;
         bool WithIcons => section != Section.Cursors;
         bool WithCursors => section != Section.Icons;
-        static string Caption(Section page) => page == Section.Catalog ? "Каталог" :
-            page == Section.Icons ? "Иконки" : page == Section.Themes ? "Темы" : "Курсоры";
+        static string Caption(Section page) => page == Section.Catalog ? Strings.Catalog :
+            page == Section.Icons ? Strings.Icons : page == Section.Themes ? Strings.Themes : Strings.Cursors.Text;
         bool inHub = true, savedOnly;
         readonly HashSet<string> favorites = new HashSet<string>(StringComparer.Ordinal);
 
@@ -50,16 +50,16 @@ namespace BowCursor
                     Directory.CreateDirectory(Path.GetDirectoryName(FavoritesPath));
                     LocalFiles.AtomicWrite(FavoritesPath, System.Text.Encoding.UTF8.GetBytes(string.Join("\n", favorites)), true);
                 }
-                catch (Exception e) { Info("Не удалось записать избранное", e.Message); }
+                catch (Exception e) { Info(Strings.SaveFavoritesFailed, e.Message); }
             }
             ShowPacks();
         }
 
-        void ShowScreen(bool hub)
+        void ShowScreen(bool hub, bool refreshLanguage = false)
         {
             inHub = hub;
             if (hub) section = listing;
-            Title = "KittyApp — " + (hub && savedOnly ? "Избранное" : Caption(section)) +
+            Title = "KittyApp — " + (hub && savedOnly ? Strings.Favorites : Caption(section)) +
                 (hub ? "" : " · " + selected.Owner.Title);
             Button active = hub && savedOnly ? OnlySaved : section == Section.Catalog ? HomeTab :
                 section == Section.Cursors ? CursorTab : section == Section.Icons ? IconTab : ThemeTab;
@@ -74,20 +74,20 @@ namespace BowCursor
             if (hub)
             {
                 ReleaseCursors();
-                HubTitle.Text = savedOnly ? "Избранное" : section == Section.Catalog ? "Коллекции" :
-                    section == Section.Themes ? "Темы оформления" : WithIcons ? "Наборы иконок" : "Наборы курсоров";
+                HubTitle.Text = savedOnly ? Strings.Favorites : section == Section.Catalog ? Strings.Collections :
+                    section == Section.Themes ? Strings.ThemePacks : WithIcons ? Strings.IconPacks : Strings.CursorPacks;
                 ShowPacks();
                 DisplayStatus();
                 return;
             }
 
             bool theme = section == Section.Themes;
-            GalleryScroll.ScrollToTop();
+            if (!refreshLanguage) GalleryScroll.ScrollToTop();
             PartsPanel.Visibility = ThemeTools.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
             GalleryScroll.Visibility = GalleryTools.Visibility = theme ? Visibility.Collapsed : Visibility.Visible;
             HeroTitle.Text = selected.Owner.Title;
-            HeroSubtitle.Text = theme ? "Выберите цвет и части оформления" : "Выберите цвет набора";
-            if (theme) InitializeParts();
+            HeroSubtitle.Text = theme ? Strings.PickTheme : Strings.PickPack;
+            if (theme && !refreshLanguage) InitializeParts();
             FillSwatches();
             UpdatePalette();
         }
@@ -133,7 +133,7 @@ namespace BowCursor
             ClearSearch.Visibility = Search.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyHub.Visibility = results.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            EmptyCaption.Text = savedOnly && favorites.Count == 0 ? "Нажмите на сердечко, чтобы сохранить коллекцию" : "Ничего не найдено";
+            EmptyCaption.Text = savedOnly && favorites.Count == 0 ? Strings.SaveFavoriteHint : Strings.NoResults;
             Packs.Children.Clear();
             foreach (var matches in results)
                 Packs.Children.Add(PackCard(matches.Contains(selected) ? selected : matches.First()));
@@ -141,6 +141,7 @@ namespace BowCursor
 
         static string ColorCount(int count)
         {
+            if (AppLanguage.English) return count + (count == 1 ? " color" : " colors");
             int last = count % 10;
             if (count % 100 >= 11 && count % 100 <= 14) return count + " цветов";
             return count + (last == 1 ? " цвет" : last >= 2 && last <= 4 ? " цвета" : " цветов");
@@ -165,7 +166,7 @@ namespace BowCursor
                     Colors = pack.Variants.Take(8).Select(p => p.Main),
                     Summary = ColorCount(pack.Variants.Length)
                 },
-                ToolTip = target == Section.Themes ? "Настроить тему" : "Выбрать цвет"
+                ToolTip = target == Section.Themes ? Strings.CustomizeTheme : Strings.ChooseColor
             };
             open.SetResourceReference(HeightProperty, "CoverHeight");
             AutomationProperties.SetName(open, pack.Title + " · " + open.ToolTip);
@@ -181,7 +182,7 @@ namespace BowCursor
                 Margin = new Thickness(12),
                 Background = BrushFor("Surface"),
                 Foreground = BrushFor(favorite ? "Accent" : "Ink"),
-                ToolTip = favorite ? "Убрать из избранного" : "В избранное",
+                ToolTip = favorite ? Strings.RemoveFavorite : Strings.AddFavorite,
                 Content = new ShapePath
                 {
                     Style = (Style)FindResource("Glyph"),
@@ -206,7 +207,7 @@ namespace BowCursor
                     Margin = new Thickness(6, 0, 6, 0),
                     Content = new
                     {
-                        Title = page == Section.Themes ? "Настроить тему" : Caption(page),
+                        Title = page == Section.Themes ? Strings.CustomizeTheme : Caption(page),
                         Count = page == Section.Cursors ? Role.Gallery.Length.ToString() :
                             page == Section.Icons ? IconArt.Roles.Length.ToString() : "",
                         Samples = Samples(page, color, overview).Take(overview ? 4 : 9).ToArray()

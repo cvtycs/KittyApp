@@ -13,16 +13,16 @@ namespace BowCursor
     {
         public const string FileName = "appearance.json", PictureName = "appearance-wallpaper";
         public const int Limit = 16 * 1024 * 1024;
-        public static readonly (string Name, string Base, string Light, string Accent)[] Themes =
+        public static readonly (Phrase Name, string Base, string Light, string Accent)[] Themes =
         {
-            ("Графит", "#11131B", "#788297", "#D1D8E9"),
-            ("Чёрный", "#08080B", "#464752", "#FAFAFF"),
-            ("Полночь", "#080F28", "#456BBE", "#81BFFF"),
-            ("Закат", "#2C183D", "#C46C84", "#FFAE85"),
-            ("Тайга", "#061D29", "#238084", "#77DBBA"),
-            ("Сирень", "#241738", "#865ABE", "#CDA4FF"),
-            ("Вишня", "#2E1024", "#B43C67", "#FF92B5"),
-            ("Коралл", "#110F14", "#873542", "#FF737B")
+            (Strings.Graphite, "#11131B", "#788297", "#D1D8E9"),
+            (Strings.Black, "#08080B", "#464752", "#FAFAFF"),
+            (Strings.Midnight, "#080F28", "#456BBE", "#81BFFF"),
+            (Strings.Sunset, "#2C183D", "#C46C84", "#FFAE85"),
+            (Strings.Taiga, "#061D29", "#238084", "#77DBBA"),
+            (Strings.Lilac, "#241738", "#865ABE", "#CDA4FF"),
+            (Strings.Cherry, "#2E1024", "#B43C67", "#FF92B5"),
+            (Strings.Coral, "#110F14", "#873542", "#FF737B")
         };
         [DataMember] public int Theme;
         [DataMember] public string Accent;
@@ -87,7 +87,7 @@ namespace BowCursor
         {
             using (var file = File.OpenRead(path))
             {
-                if (file.Length == 0 || file.Length > Limit) throw new InvalidDataException("Выберите изображение до 16 МБ.");
+                if (file.Length == 0 || file.Length > Limit) throw new InvalidDataException(Strings.ImageFileLimit);
                 var bytes = new byte[(int)file.Length];
                 int offset = 0;
                 while (offset < bytes.Length)
@@ -103,18 +103,18 @@ namespace BowCursor
         public static void CheckDimensions(BitmapSource source)
         {
             if (source.PixelWidth < 1 || source.PixelHeight < 1 || (long)source.PixelWidth * source.PixelHeight > 32000000)
-                throw new InvalidDataException("Выберите изображение до 32 мегапикселей.");
+                throw new InvalidDataException(Strings.ImagePixelLimit);
         }
 
         public static BitmapSource Decode(byte[] bytes)
         {
             if (bytes == null || bytes.Length == 0 || bytes.Length > Limit)
-                throw new InvalidDataException("Выберите изображение до 16 МБ.");
+                throw new InvalidDataException(Strings.ImageFileLimit);
             using (var stream = new MemoryStream(bytes, false))
             {
                 var info = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
                 if (!(info is JpegBitmapDecoder || info is PngBitmapDecoder || info is BmpBitmapDecoder))
-                    throw new InvalidDataException("Выберите изображение PNG, JPG или BMP.");
+                    throw new InvalidDataException(Strings.ImageFormat);
                 var source = info.Frames[0];
                 CheckDimensions(source);
                 int width = source.PixelWidth, height = source.PixelHeight;

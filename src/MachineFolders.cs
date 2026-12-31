@@ -44,7 +44,7 @@ namespace BowCursor
             var value = Value(key, name);
             if (saved ? value is int n && n == 0 : value == null) return default;
             if (value is string text) return (text, key.GetValueKind(name));
-            throw new InvalidDataException("Не удалось прочитать прежний значок папок. Настройки сохранены.");
+            throw new InvalidDataException(Strings.FolderReadFailed);
         }
 
         static void Write(RegistryKey key, string name, (string Text, RegistryValueKind Kind) value, bool save = false)
@@ -95,13 +95,13 @@ namespace BowCursor
         internal static void Set(RegistryKey root, string directory, Palette palette, string owner = "test")
         {
             if (palette != null && !Palette.All.Contains(palette)) throw new ArgumentException(nameof(palette));
-            if (directory.Contains(",") || !Path.IsPathRooted(directory)) throw new IOException("Недоступна папка значков.");
+            if (directory.Contains(",") || !Path.IsPathRooted(directory)) throw new IOException(Strings.SystemIconsUnavailable);
             Cleanup.CheckPath(directory);
             using (var existing = root.OpenSubKey(Backup))
             {
                 var previous = Value(existing, "Owner") as string;
                 if (previous != null && previous != owner)
-                    throw new IOException("Значки изменены из другой учётной записи. Сначала верните прежние значки в ней.");
+                    throw new IOException(Strings.RestoreOtherAccount);
                 if (previous == null && palette == null) return;
             }
             Directory.CreateDirectory(directory);
@@ -112,26 +112,26 @@ namespace BowCursor
             using (var state = root.CreateSubKey(Backup))
             {
                 string prior = Value(state, "Owner") as string;
-                if (prior != null && prior != owner) throw new IOException("Значок изменён из другой учётной записи.");
+                if (prior != null && prior != owner) throw new IOException(Strings.OtherAccount);
                 if (prior == null && palette == null) return;
                 var before = Slots.Select(n => Read(shell, n)).ToArray();
                 var original = prior == null ? before : Slots.Select(n => Read(state, n, true)).ToArray();
                 var paths = Palette.All.Select(p => FileName(directory, p)).ToArray();
                 bool Ours(string value) => paths.Any(path => string.Equals(path + ",0", value, StringComparison.OrdinalIgnoreCase));
                 if (prior == null && before.Any(v => Ours(v.Text)))
-                    throw new IOException("Не найдена копия исходных значков. Параметры Windows оставлены без изменений.");
+                    throw new IOException(Strings.OriginalIconsMissing);
                 string file = palette == null ? null : FileName(directory, palette);
                 if (file != null)
                 {
                     if (prior != null && before.Where((v, i) => !Ours(v.Text) && v != original[i]).Any())
-                        throw new IOException("Значок изменён вне KittyApp. Сначала нажмите «Вернуть прежние», затем выберите цвет.");
+                        throw new IOException(Strings.IconChangedOutside);
                     Cleanup.CheckPath(file);
                     var bytes = IconArt.FileBytes("folder", palette);
                     string digest = Releases.Digest(bytes);
                     string stored = Value(state, palette.Key) as string;
                     string existingHash = File.Exists(file) ? Releases.Digest(File.ReadAllBytes(file)) : null;
                     if (existingHash != null && existingHash != stored && (prior == null || existingHash != digest))
-                        throw new IOException("На месте значка найден другой файл. Он оставлен без изменений.");
+                        throw new IOException(Strings.IconReplaced);
                     if (prior == null)
                     {
                         for (int i = 0; i < Slots.Length; i++) Write(state, Slots[i], original[i], true);
@@ -150,7 +150,7 @@ namespace BowCursor
                     for (int i = 0; i < Slots.Length; i++)
                     {
                         string slot = Slots[i];
-                        if (Read(shell, slot) != before[i]) throw new IOException("Значок изменился. Повторите операцию.");
+                        if (Read(shell, slot) != before[i]) throw new IOException(Strings.IconChanged);
                         if (file != null) shell.SetValue(slot, file + ",0", RegistryValueKind.String);
                         else if (Ours(before[i].Text)) Write(shell, slot, original[i]);
                         written++;
@@ -193,11 +193,11 @@ namespace BowCursor
             {
                 string owner = new SecurityIdentifier(args[2]).Value;
                 string programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-                if (string.IsNullOrEmpty(programs)) throw new IOException("Не найдена папка программ Windows.");
+                if (string.IsNullOrEmpty(programs)) throw new IOException(Strings.MissingPrograms);
                 using (var root = Machine()) Set(root, Path.Combine(programs, "KittyApp Folder Icons"), palette, owner);
                 result = 0;
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "KittyApp · Обычные папки"); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, Strings.FolderDialog); }
             return true;
         }
 
@@ -211,11 +211,11 @@ namespace BowCursor
                     { UseShellExecute = true, Verb = "runas", WorkingDirectory = Environment.SystemDirectory }))
                 {
                     process.WaitForExit();
-                    if (process.ExitCode != 0) throw new IOException("Не удалось изменить значок папок для всего ПК.");
+                    if (process.ExitCode != 0) throw new IOException(Strings.SetFolderFailed);
                 }
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
-            { throw new IOException("Подтверждение отменено. Значок обычных папок не менялся."); }
+            { throw new IOException(Strings.FolderCanceled); }
             ShellRefresh.Send(ShellChange.Associations, null);
             ShellRefresh.Send(ShellChange.UpdateDirectory, ShellRefresh.QuickAccess);
         }

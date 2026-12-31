@@ -78,6 +78,8 @@ static partial class Checks
     [STAThread]
     static int Main(string[] args)
     {
+        System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("ru-RU");
+        AppLanguage.Set(LanguageChoice.Windows);
         try
         {
             if (args.Length == 2 && (args[0] == "--install-test" || args[0] == "--restore-test"))
@@ -86,6 +88,7 @@ static partial class Checks
                 return 0;
             }
             Directory.CreateDirectory("artifacts");
+            if (args.Length == 1 && args[0] == "--ui") { Ui(); return 0; }
             Updates(args.Contains("--live"));
             Artwork();
             IconArtChecks();

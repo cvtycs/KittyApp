@@ -13,15 +13,15 @@ namespace BowCursor
 {
     public partial class MainWindow
     {
-        static readonly (string role, string name, string detail, Decorations option)[] choices = {
-            ("cursor", "Курсоры", "Все 17 указателей", 0),
-            ("pc", "Рабочий стол", "Системные значки", 0),
-            ("folder", "Папки", "Обычные и личные", 0),
-            ("chrome", "Ярлыки", "Выбор приложений", 0),
-            ("explorer", "Проводник", "Рамка и Китти", Decorations.Explorer),
-            ("settings", "Параметры", "Рамка и Китти", Decorations.Settings),
-            ("store", "Microsoft Store", "Рамка и Китти", Decorations.Store),
-            ("hub", "Панель задач", "Ярлыки и кружево", Decorations.Taskbar)
+        static readonly (string role, Phrase name, Phrase detail, Decorations option)[] choices = {
+            ("cursor", Strings.Cursors, Strings.AllPointers, 0),
+            ("pc", Strings.Desktop, Strings.SystemIcons, 0),
+            ("folder", Strings.Folders, Strings.FolderTypes, 0),
+            ("chrome", Strings.Shortcuts, Strings.PickApps, 0),
+            ("explorer", Strings.Explorer, Strings.WindowDecor, Decorations.Explorer),
+            ("settings", Strings.WindowsSettings, Strings.WindowDecor, Decorations.Settings),
+            ("store", "Microsoft Store", Strings.WindowDecor, Decorations.Store),
+            ("hub", Strings.Taskbar, Strings.ShortcutsLace, Decorations.Taskbar)
         };
         readonly bool[] picked = new bool[choices.Length];
         Decorations WindowOptions => choices.Where((c,i) => picked[i]).Aggregate(Decorations.None, (all, c) => all | c.option);
@@ -92,7 +92,7 @@ namespace BowCursor
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Info("Не удалось запомнить выбор", "Изменения в Windows уже внесены. Список для следующего запуска сохранить не удалось.\n" + ex.Message);
+                Info(Strings.SaveSelectionFailed, Strings.SelectionFailedHint + ex.Message);
                 return false;
             }
         }
@@ -129,8 +129,8 @@ namespace BowCursor
         Palette samplePalette;
         void DrawParts()
         {
-            GalleryTitle.Text = "Что изменить";
-            GalleryCount.Text = picked.Count(b => b) + " из " + picked.Length;
+            GalleryTitle.Text = Strings.ChooseParts;
+            GalleryCount.Text = picked.Count(b => b) + Strings.Of + picked.Length;
             Parts.Children.Clear();
             for (int i = 0; i < choices.Length; i++)
             {
@@ -155,20 +155,20 @@ namespace BowCursor
                 header.Children.Add(tick);
                 var content = new StackPanel();
                 content.Children.Add(header);
-                content.Children.Add(new TextBlock { Text = entry.name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,4,0,1) });
-                var description = new TextBlock { Text = entry.detail, FontSize = 12,
+                content.Children.Add(new TextBlock { Text = entry.name.Text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,4,0,1) });
+                var description = new TextBlock { Text = entry.detail.Text, FontSize = 12,
                     FontWeight = FontWeights.Normal, Foreground = BrushFor("Muted") };
                 description.SetResourceReference(VisibilityProperty, "PartDetail");
                 content.Children.Add(description);
                 var item = new Button
                 {
-                    Style = (Style)FindResource("Part"), Content = content, ToolTip = entry.detail,
+                    Style = (Style)FindResource("Part"), Content = content, ToolTip = entry.detail.Text,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(4), Padding = new Thickness(13,0,13,0),
                     BorderThickness = new Thickness(1), Background = BrushFor(selectedPart ? "AccentWash" : "Surface"),
                     BorderBrush = BrushFor(selectedPart ? "Accent" : "Hairline")
                 };
                 HoverMotion(item);
-                AutomationProperties.SetName(item, entry.name + (picked[i] ? " · выбрано" : " · не выбрано"));
+                AutomationProperties.SetName(item, entry.name.Text + (picked[i] ? Strings.Selected : Strings.NotSelected));
                 item.Click += (_, __) => {
                     picked[index] = !picked[index];
                     DrawParts();
@@ -187,24 +187,24 @@ namespace BowCursor
         void DisplayIconStatus()
         {
             var active = icons.Active ?? companion.IconColor ?? icons.FolderDefault;
-            string current = active?.Label ?? (icons.CanRestore ? "Доступно восстановление" : "Ваши иконки");
+            string current = active?.Label ?? (icons.CanRestore ? Strings.RestoreAvailable : Strings.YourIcons);
             if (WithCursors)
             {
                 var pointer = desktop?.Active;
-                current = pointer == null && active == null ? "Исходные курсоры и значки" :
+                current = pointer == null && active == null ? Strings.OriginalWindows :
                     active != null && active == pointer
                     ? active.Label + "  ·  " + desktop.Size + " px"
-                    : (pointer?.Name ?? "Ваши курсоры") + "  +  " + (active?.Name ?? "ваши иконки");
-                if (companion.Active != null) current += "  ·  Декор";
+                    : (pointer?.Name ?? Strings.YourCursors) + "  +  " + (active?.Name ?? Strings.YourIconsLower);
+                if (companion.Active != null) current += Strings.DecorSuffix;
             }
             CurrentTheme.Text = current;
             CurrentTheme.ToolTip = current;
             RestoreButton.IsEnabled = icons.CanRestore || icons.HasFolderDefault || companion.IconColor != null ||
                 (WithCursors && (desktop?.CanRestore == true || companion.Active != null));
-            RestoreButton.ToolTip = WithCursors ? "Восстановить иконки, курсоры и убрать декор" : "Восстановить только иконки";
+            RestoreButton.ToolTip = WithCursors ? Strings.RestoreAll : Strings.RestoreIcons;
             ApplyButton.IsEnabled = !WithCursors || (picked.Any(x => x) && (!picked[0] || desktop != null));
-            ApplyLabel.Text = WithCursors ? "Применить тему" : "Применить иконки";
-            ApplyButton.ToolTip = "Посмотреть список изменений перед установкой";
+            ApplyLabel.Text = WithCursors ? Strings.ApplyTheme : Strings.ApplyIcons;
+            ApplyButton.ToolTip = Strings.ConfirmHint;
         }
 
         bool hadFolderDefault;
@@ -214,7 +214,7 @@ namespace BowCursor
             if (busy) return;
             busy = true;
             Frame.IsEnabled = false;
-            ApplyLabel.Text = "Проверяю…";
+            ApplyLabel.Text = Strings.Checking;
             try
             {
                 var groups = Groups;
@@ -227,13 +227,13 @@ namespace BowCursor
                 hadFolderDefault = folders && icons.HasFolderDefault;
                 FolderDefaultCheck.IsChecked = hadFolderDefault;
                 FolderDefaultNote.Text = hadFolderDefault
-                    ? "Снимите галочку для возврата прежнего значка на всём ПК. Windows запросит подтверждение."
-                    : "Для всех пользователей и новых папок. Windows запросит подтверждение. Миниатюры сохранятся.";
+                    ? Strings.UncheckFolders
+                    : Strings.CheckFolders;
                 TargetScroll.MaxHeight = folders ? 135 : 176;
                 Locations.Children.Clear();
                 foreach (string text in targets)
                 {
-                    var item = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 337 },
+                    var item = new CheckBox { Content = new TextBlock { Text = IconManager.DisplayLabel(text), TextWrapping = TextWrapping.Wrap, MaxWidth = 337 },
                         Tag = text, FontSize = 13, IsChecked = !icons.NeedsOptIn(text) && !skippedIcons.Contains(IconId(text)), Margin = new Thickness(0,4,0,4) };
                     Locations.Children.Add(item);
                 }
@@ -241,8 +241,8 @@ namespace BowCursor
                 TargetBox.Visibility = targets.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 IconNote.Visibility = targets.Length > 0 && groups.HasFlag(IconManager.Group.Shortcuts)
                     ? Visibility.Visible : Visibility.Collapsed;
-                ConfirmSummary.Text = selected.Label + (WithCursors && picked[0] ? "  ·  17 курсоров, " + baseSize + " px" : "") +
-                    (targets.Length == 0 ? "" : "\nЗначки из списка сохранятся без помощника.");
+                ConfirmSummary.Text = selected.Label + (WithCursors && picked[0] ? Strings.CursorSummary + baseSize + " px" : "") +
+                    (targets.Length == 0 ? "" : Strings.IconSummary);
                 var available = AvailableSurfaces;
                 SurfaceBox.Visibility = available == 0 ? Visibility.Collapsed : Visibility.Visible;
                 void Offer(CheckBox box, Decorations flag)
@@ -255,9 +255,9 @@ namespace BowCursor
                 Offer(StartTiles, Decorations.StartIcons);
                 Offer(BarTiles, Decorations.TaskIcons);
                 SurfaceChanged(null, null);
-                ShowPanel(ConfirmPanel, "Что изменится в Windows");
+                ShowPanel(ConfirmPanel, Strings.ConfirmTitle);
             }
-            catch (Exception ex) { Info("Не удалось проверить иконки", ex.Message); }
+            catch (Exception ex) { Info(Strings.CheckIconsFailed, ex.Message); }
             finally
             {
                 Frame.IsEnabled = true;
@@ -274,11 +274,11 @@ namespace BowCursor
             var enable = (windows | surfaces) != 0;
             bool updating = WithCursors ? companion.Active != null : companion.IconColor != null;
             CompanionNote.Visibility = enable || updating ? Visibility.Visible : Visibility.Collapsed;
-            var parts = string.Join(", ", choices.Where(c => c.option != 0 && windows.HasFlag(c.option)).Select(c => c.name));
-            CompanionNote.Text = !enable ? (WithCursors ? "Помощник будет отключён." : "Значки помощника будут скрыты.") :
-                (parts.Length > 0 ? parts + ". " : "") + "Помощник запустится сейчас и при входе в Windows." +
-                (surfaces == 0 ? "" : " Он рисует значки поверх кнопок, пока работает.");
-            ConfirmApply.Content = enable ? "Применить и включить помощника" : "Применить выбранное";
+            var parts = string.Join(", ", choices.Where(c => c.option != 0 && windows.HasFlag(c.option)).Select(c => c.name.Text));
+            CompanionNote.Text = !enable ? (WithCursors ? Strings.CompanionOff : Strings.HideCompanionIcons) :
+                (parts.Length > 0 ? parts + ". " : "") + Strings.CompanionStart +
+                (surfaces == 0 ? "" : Strings.CompanionOverlay);
+            ConfirmApply.Content = enable ? Strings.ApplyWithCompanion : Strings.ApplySelected;
         }
 
         void SetTargets(object sender, RoutedEventArgs e)
@@ -302,12 +302,12 @@ namespace BowCursor
             if (!pointers && windows == 0 && include.Count == 0 && !changeDefault)
             {
                 ConfirmSummary.Text = applyDefault
-                    ? "У обычных папок уже выбран этот цвет. Измените цвет или снимите галочку для восстановления."
-                    : "Выберите хотя бы один объект или вернитесь к набору.";
+                    ? Strings.SameFolderColor
+                    : Strings.SelectTarget;
                 return;
             }
             Dismiss(sender, e);
-            bool success = await Perform("Применяю…", () =>
+            bool success = await Perform(Strings.Applying, () =>
             {
                 if (changeDefault) icons.SetFolderDefault(applyDefault ? palette : null);
                 void ApplyIcons() { if (include.Count > 0) count = icons.ApplySelected(palette, include); }
@@ -319,8 +319,8 @@ namespace BowCursor
                 catch (Exception ex) when (changeDefault)
                 {
                     throw new InvalidOperationException(ex.Message + (applyDefault
-                        ? "\nЗначок папок для всего ПК уже изменён. Его можно отменить кнопкой «Вернуть прежние»."
-                        : "\nПрежний значок папок для всего ПК уже восстановлен."), ex);
+                        ? Strings.FolderChanged
+                        : Strings.FolderRestored), ex);
                 }
                 try
                 {
@@ -330,8 +330,8 @@ namespace BowCursor
                 }
                 catch (Exception ex)
                 {
-                    throw new InvalidOperationException("Не удалось изменить декор. " + ex.Message +
-                        (pointers || count > 0 || changeDefault ? "\nОстальные изменения применены. Их можно вернуть кнопкой «Вернуть прежние»." : ""), ex);
+                    throw new InvalidOperationException(Strings.DecorFailed + ex.Message +
+                        (pointers || count > 0 || changeDefault ? Strings.OtherChanges : ""), ex);
                 }
             }, null);
             if (!success) return;
@@ -349,15 +349,15 @@ namespace BowCursor
             }
             SavePreferences();
             if (SaveSelection() && !Overlay.IsVisible)
-                Notify(changeDefault ? "Значок папок изменён. Если виден старый, выйдите из Windows и войдите снова." :
-                    "Применено · " + palette.Name + (count > 0 ? " · значков — " + count : "") +
-                    (include.Count > count ? " · пропущено — " + (include.Count - count) : ""));
+                Notify(changeDefault ? Strings.FolderSuccess :
+                    Strings.Applied + palette.Name + (count > 0 ? Strings.IconCount + count : "") +
+                    (include.Count > count ? Strings.Skipped + (include.Count - count) : ""));
         }
 
         async void StopDecorations(object sender, RoutedEventArgs e)
         {
             Dismiss(sender, e);
-            await Perform("Отключаю…", companion.Disable, "Помощник отключён.");
+            await Perform(Strings.Disabling, companion.Disable, Strings.CompanionStopped);
             if (section == Section.Themes && !inHub) { InitializeParts(); DrawParts(); }
         }
     }

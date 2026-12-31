@@ -51,7 +51,7 @@ namespace BowCursor
                         if (f.Value == null) continue;
                         f.Kind = key.GetValueKind(f.Key);
                         if (f.Kind != RegistryValueKind.ExpandString && f.Kind != RegistryValueKind.String && f.Kind != RegistryValueKind.DWord)
-                            throw new InvalidDataException("Неизвестный тип настройки Windows «" + f.Key + "». Изменения отменены.");
+                            throw new InvalidDataException(Strings.UnknownSetting + f.Key + Strings.ChangesCanceled);
                     }
                 }
             return snap;
@@ -119,7 +119,7 @@ namespace BowCursor
         }
 
         static InvalidDataException InvalidBackup() =>
-            new InvalidDataException("Резервная копия повреждена. Настройки Windows оставлены без изменений.");
+            new InvalidDataException(Strings.BackupCorrupt);
     }
 
     internal static class LocalFiles

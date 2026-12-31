@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Controls;
 
 namespace BowCursor
 {
@@ -14,7 +15,7 @@ namespace BowCursor
             InitializeComponent();
             this.version = version;
             this.restart = restart;
-            if (restart != null) OpenButton.Content = "Перезапустить";
+            if (restart != null) OpenButton.SetResourceReference(ContentControl.ContentProperty, "Text.Restart");
             Heading.Text = "KittyApp " + Releases.Display(version);
             Badge.Source = Brand.Logo;
             var area = SystemParameters.WorkArea;
@@ -35,12 +36,12 @@ namespace BowCursor
             {
                 if (restart != null)
                 {
-                    if (!restart()) Status.Text = "Повторите запуск чуть позже";
+                    if (!restart()) Status.Text = Strings.RetryLaunch;
                     return;
                 }
                 // Standalone notification from the daily scheduled check.
                 if (!UpdateStore.User().StartNewer(false))
-                    throw new InvalidOperationException("Проверьте обновления в KittyApp ещё раз.");
+                    throw new InvalidOperationException(Strings.CheckAgain);
                 Close();
             }
             catch (Exception ex) { MessageBox.Show(ex.Message, "KittyApp"); }

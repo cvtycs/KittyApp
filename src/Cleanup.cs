@@ -11,7 +11,7 @@ namespace BowCursor
         {
             var app = Installation.Running;
             if (app == null || UpdateStore.Elevated)
-                throw new IOException("Откройте KittyApp без прав администратора и повторите очистку.");
+                throw new IOException(Strings.CleanupAsUser);
             app.Reset(RestoreWindows);
         }
 
@@ -26,7 +26,7 @@ namespace BowCursor
             if (state.CanRestore) RegistrySnapshot.Read(cursors.BackupPath);
             bool restoreIcons = icons.CanRestore;
             if (!restoreIcons && icons.UsesOurFiles())
-                throw new IOException("Иконки KittyApp ещё используются, а копия прежних иконок не найдена. Файлы сохранены.");
+                throw new IOException(Strings.CleanupNoBackup);
             if (icons.HasFolderDefault) icons.SetFolderDefault(null);
             if (restoreIcons) icons.Restore();
             if (state.CanRestore) cursors.Restore();
@@ -38,13 +38,13 @@ namespace BowCursor
         }
 
         static IOException CursorError() =>
-            new IOException("Сначала выберите другую схему курсоров в параметрах мыши Windows.");
+            new IOException(Strings.ChangeCursorScheme);
 
         internal static void CheckPath(string path)
         {
             if ((Directory.Exists(path) || File.Exists(path)) &&
                 (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Путь к данным KittyApp перенаправлен. Очистка остановлена.");
+                throw new IOException(Strings.RedirectedProfile);
         }
 
         // A failed restore must leave the journal and all still-referenced files
@@ -64,7 +64,7 @@ namespace BowCursor
             }
             restore();
             if (backups.Any(File.Exists))
-                throw new IOException("Не удалось восстановить всё оформление Windows. Копии сохранены.");
+                throw new IOException(Strings.IncompleteRestore);
 
             foreach (var palette in Palette.All)
             {
@@ -73,7 +73,7 @@ namespace BowCursor
             }
             Installation.RemoveEmpty(themes);
             ClearFolder(icons, Array.Empty<string>(), ".lnk", "original.bak");
-            ClearFolder(profile, new[] { "favorites.txt", "view.txt", "theme-selection.txt", AppearanceOptions.FileName, AppearanceOptions.PictureName }, null, "original.bak");
+            ClearFolder(profile, new[] { "favorites.txt", "view.txt", AppLanguage.FileName, "theme-selection.txt", AppearanceOptions.FileName, AppearanceOptions.PictureName }, null, "original.bak");
             if (!Directory.Exists(app)) return;
             foreach (var dir in Directory.GetDirectories(app))
                 if (Releases.ValidVersion(Path.GetFileName(dir), out _) &&

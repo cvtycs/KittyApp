@@ -76,7 +76,7 @@ namespace BowCursor
         FileStream Lock()
         {
             Directory.CreateDirectory(storage);
-            if (!Local(storage)) throw new IOException("Недоступна локальная папка иконок.");
+            if (!Local(storage)) throw new IOException(Strings.IconCacheUnavailable);
             return new FileStream(Path.Combine(storage, "change.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         }
 
@@ -109,7 +109,7 @@ namespace BowCursor
                 }
                 catch (Exception ex) when (ex is SerializationException || ex is ArgumentException) { }
             }
-            throw new InvalidDataException("Копия прежних иконок повреждена. Изменения отменены.");
+            throw new InvalidDataException(Strings.IconBackupCorrupt);
         }
 
         Record Read(Target t)
@@ -123,14 +123,14 @@ namespace BowCursor
                         using (var parent = root.OpenSubKey(Path.GetDirectoryName(t.Path)))
                             return new Record { Type = parent == null ? -2 : -1 };
                     if (value == null) return new Record();
-                    if (!(value is string text)) throw new InvalidDataException("Неизвестный тип значения " + t.Label);
+                    if (!(value is string text)) throw new InvalidDataException(Strings.UnknownValueType + DisplayLabel(t.Label));
                     return new Record { Value = text, Type = (int)key.GetValueKind(t.Name) };
                 }
             }
             var record = new Record();
             if (t.Type == Kind.Folder) record.FolderFlags = File.GetAttributes(Path.GetDirectoryName(t.Path)) & FileAttributes.ReadOnly;
             if (!File.Exists(t.Path)) return record;
-            if (!Eligible(t.Path)) throw new IOException("Нет доступа к " + t.Label);
+            if (!Eligible(t.Path)) throw new IOException(Strings.AccessDenied + DisplayLabel(t.Label));
             if (t.Type == Kind.Folder) record.FolderFlags |= File.GetAttributes(t.Path) & IniFlags;
             record.Value = Convert.ToBase64String(File.ReadAllBytes(t.Path));
             record.Type = 1;
@@ -160,7 +160,7 @@ namespace BowCursor
             }
             if (t.Type == Kind.Extra && value.Value == null) { File.Delete(t.Path); return; }
             if (t.Type == Kind.Extra && !Directory.Exists(Extra)) Directory.CreateDirectory(Extra);
-            if (!Local(Path.GetDirectoryName(t.Path))) throw new IOException("Недоступна папка " + t.Label);
+            if (!Local(Path.GetDirectoryName(t.Path))) throw new IOException(Strings.FolderAccess + DisplayLabel(t.Label));
             if (t.Type == Kind.Folder) { WriteFolder(t.Path, value, replace); return; }
             LocalFiles.AtomicWrite(t.Path, Convert.FromBase64String(value.Value), replace);
         }
@@ -170,7 +170,7 @@ namespace BowCursor
         {
             if (bytes == null && t.Source != null) bytes = File.ReadAllBytes(t.Source);
             if (ShellShortcut.IsAdvertised(bytes))
-                throw new NotSupportedException("Ярлык установщика Windows оставлен без изменений.");
+                throw new NotSupportedException(Strings.InstallerLink);
             string temp = Path.Combine(storage, Guid.NewGuid().ToString("N") + ".lnk");
             try
             {
@@ -199,9 +199,9 @@ namespace BowCursor
                 using (var saved = new ShellShortcut(temp))
                 {
                     if (!string.Equals(target, saved.TargetPath, StringComparison.OrdinalIgnoreCase) || arguments != saved.Arguments)
-                        throw new NotSupportedException("Windows меняет назначение ярлыка вместе с иконкой.");
+                        throw new NotSupportedException(Strings.ShortcutRedirect);
                     if (original == null && !string.Equals(icon, saved.IconLocation, StringComparison.OrdinalIgnoreCase))
-                        throw new NotSupportedException("Windows не сохранила выбранную иконку ярлыка.");
+                        throw new NotSupportedException(Strings.ShortcutSave);
                 }
                 return File.ReadAllBytes(temp);
             }

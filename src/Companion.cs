@@ -62,7 +62,7 @@ namespace BowCursor
         static void OpenFolder(Environment.SpecialFolder folder)
         {
             string path = Environment.GetFolderPath(folder);
-            if (!Directory.Exists(path)) throw new IOException("Эта папка недоступна.");
+            if (!Directory.Exists(path)) throw new IOException(Strings.FolderUnavailable);
             using (Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })) { }
         }
 

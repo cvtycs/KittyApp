@@ -11,7 +11,7 @@ namespace BowCursor
     internal sealed class Installation
     {
         internal const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\KittyApp";
-        const string Busy = "Закройте все окна KittyApp и повторите попытку после завершения проверки обновлений.";
+        static string Busy => Strings.InstallBusy;
         readonly UpdateStore store;
         readonly RegistryKey hive;
         readonly string[] linkFolders;
@@ -50,7 +50,7 @@ namespace BowCursor
         }
 
         // Cleanup and uninstall both need exclusive access to the profile.
-        internal FileStream Enter(bool exclusive, string busy = Busy)
+        internal FileStream Enter(bool exclusive, string busy = null)
         {
             CheckStore();
             Directory.CreateDirectory(store.Root);
@@ -59,7 +59,7 @@ namespace BowCursor
                 return new FileStream(Session, FileMode.OpenOrCreate, exclusive ? FileAccess.ReadWrite : FileAccess.Read,
                     exclusive ? FileShare.None : FileShare.Read, 1, exclusive ? FileOptions.DeleteOnClose : FileOptions.None);
             }
-            catch (IOException ex) { throw new IOException(busy, ex); }
+            catch (IOException ex) { throw new IOException(busy ?? Busy, ex); }
         }
 
         internal void BeginSession() => session = Enter(false);
@@ -71,7 +71,7 @@ namespace BowCursor
 
         internal void Reset(Action restore)
         {
-            const string retry = "Закройте другие окна KittyApp и дождитесь завершения проверки обновлений.";
+            string retry = Strings.InstallRetry;
             // Hold the updater lock across both transitions. A second hub still
             // holding a shared session prevents any changes to the profile.
             CheckStore();
@@ -79,7 +79,7 @@ namespace BowCursor
             {
                 if (session == null || !IsRegistered(out bool current) || !current ||
                     store.Installed() != UpdateStore.Current)
-                    throw new IOException("Откройте установленную версию KittyApp заново и повторите очистку.");
+                    throw new IOException(Strings.ReopenInstalled);
                 EndSession();
                 try
                 {
@@ -126,7 +126,7 @@ namespace BowCursor
             }
             catch (Exception ex)
             {
-                if (!daily) MessageBox.Show(ex.Message, "Установка KittyApp", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (!daily) MessageBox.Show(ex.Message, Strings.InstallTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
         }
@@ -138,7 +138,7 @@ namespace BowCursor
                 current = false;
                 if (key == null) return false;
                 if (!Same(key.GetValue("InstallLocation") as string, store.Root))
-                    throw new IOException("Имя KittyApp уже используется другой установкой в Windows.");
+                    throw new IOException(Strings.InstallConflict);
                 current = Same(key.GetValue("UninstallString") as string, Command);
                 return true;
             }
@@ -146,7 +146,7 @@ namespace BowCursor
 
         internal void Register(bool first)
         {
-            if (!File.Exists(FileName)) throw new FileNotFoundException("Не найдена установленная копия KittyApp.");
+            if (!File.Exists(FileName)) throw new FileNotFoundException(Strings.InstallationMissing);
             if (IsRegistered(out var current) && current) return;
             ChangeLinks(false, first);
             using (var key = hive.CreateSubKey(Key))
@@ -239,7 +239,7 @@ namespace BowCursor
             {
                 var app = User(store);
                 if (UpdateStore.Elevated || !app.IsRegistered(out bool current) || !current || !Same(UpdateStore.Executable, app.FileName))
-                    throw new IOException("Откройте «Установленные приложения» Windows и запустите удаление KittyApp из своей учётной записи.");
+                    throw new IOException(Strings.UninstallAsUser);
                 if (new InstallationDialog(true, store.Enabled).ShowDialog() != true) return true;
                 Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 app.Remove(() =>
@@ -250,7 +250,7 @@ namespace BowCursor
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "Удаление KittyApp", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(ex.Message, Strings.UninstallTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             return true;
         }

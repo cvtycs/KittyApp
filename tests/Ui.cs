@@ -116,6 +116,7 @@ static partial class Checks
         // Use WPF's base Application. BowCursor.App registers the real
         // daily check in OnStartup and must never be bootstrapped by tests.
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        AppLanguage.Set(LanguageChoice.Windows);
         string suffix = Guid.NewGuid().ToString("N");
         string path = @"Software\BowCursor-Test-" + suffix;
         string folder = Path.GetFullPath("artifacts/test-" + suffix);
@@ -254,9 +255,16 @@ static partial class Checks
                 ReopenTheme();
                 Check(w.GalleryCount.Text == "6 из 8" && w.PaletteName.Text == Palette.All[4].Name &&
                     manager.ReadState().SavedForLogin && w.RestoreButton.IsEnabled, "Reopen combined theme");
+                Press(w.SettingsButton);
+                Press(w.EnglishLanguage);
+                Press(w.DialogClose);
                 Press(w.ApplyButton); WaitForWork(w);
-                Check(w.Locations.Children.OfType<CheckBox>().Single(c => (string)c.Tag == skipped).IsChecked == false,
-                    "Remember excluded items on reopen");
+                var previous = w.Locations.Children.OfType<CheckBox>().Single(c => (string)c.Tag == skipped);
+                Check(previous.IsChecked == false && ((TextBlock)previous.Content).Text.Contains("Recycle Bin"),
+                    "Remember excluded items on reopen and language switch");
+                Press(w.DialogClose);
+                Press(w.SettingsButton);
+                Press(w.SystemLanguage);
                 Press(w.DialogClose);
                 Press((Button)w.Parts.Children[5]);
                 Press((Button)w.Parts.Children[6]);
@@ -405,8 +413,11 @@ static partial class Checks
                 Check(w.Wallpaper.IsVisible && File.Exists(Path.Combine(folder, AppearanceOptions.FileName)),
                     "Custom appearance before cleanup");
                 Press(w.SettingsButton);
+                Press(w.EnglishLanguage);
                 Press(w.CleanupButton);
                 Press(w.ConfirmCleanup); WaitForWork(w);
+                Check(!File.Exists(Path.Combine(folder, AppLanguage.FileName)) && AppLanguage.Choice == LanguageChoice.Windows &&
+                    (string)w.SettingsButton.Content == "Настройки", "Cleanup returns the UI to the Windows language");
                 Check(cleanCount == 1 && w.Hub.IsVisible && w.PackCount.Text == "1", "Reset the open UI");
                 Category(0);
                 Check(w.PaletteName.Text == Palette.All[0].Name, "Reset the preview palette");
@@ -420,6 +431,7 @@ static partial class Checks
                 Render("Empty");
                 w.Close();
                 UpdateUi(Create, folder);
+                LanguageUi(Create, folder);
                 using (var profile = test.CreateSubKey("Appearance"))
                     AppearanceUi(profile, Path.Combine(folder, "Appearance"));
                 Console.WriteLine("OK    UI: theme selections, individual exclusions, cleanup, cancel, close after reset.");
