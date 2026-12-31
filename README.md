@@ -1,81 +1,35 @@
 # KittyApp
 
-Хаб для оформления Windows 10 и 11. В коллекции Hello Kitty есть 17 курсоров, 33 иконки и шесть расцветок. Каждую часть темы можно выбрать отдельно.
+Bring Hello Kitty to your Windows desktop. Start with a tiny bow on your cursor, give your favorite folders a matching look, or dress up your whole taskbar with lace and hearts.
 
-**[Скачать KittyApp.exe](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe)** · [Курсоры CUR](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty.zip) · [Иконки ICO](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty-Icons.zip) · [Все версии](https://github.com/cvtycs/KittyApp/releases)
+**[Download KittyApp](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe)** · [Get the cursors](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty.zip) · [Get the icons](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty-Icons.zip)
 
-![Выбор компонентов темы Hello Kitty и предпросмотр панели задач](docs/screenshots/customize.png)
+![Hello Kitty with a strawberry and the pink cursor collection on light and dark backgrounds](docs/previews/cursors.png)
 
-## Установка и переход с BowCursor
+## Pick a color
 
-Скачайте **KittyApp.exe** и откройте его без повышения прав. Нужен .NET Framework 4.8 или новее. После подтверждения программа установится для текущего пользователя, создаст ярлыки на рабочем столе и в меню «Пуск». Скачанный файл после этого можно удалить.
+Choose from **Strawberry, Cherry, Peach, Mint, Sky, and Lilac**. Match everything in one shade or pair a mint cursor with lilac folders and a strawberry pink taskbar.
 
-**Пользователям BowCursor нужно один раз запустить KittyApp.exe вручную.** Старый клиент проверял прежний адрес репозитория и имя файла. Нумерация KittyApp начинается с **0.5**. Программа сохраняет настройки, активные курсоры и резервную копию BowCursor.
+![The six taskbar colors with lace, hearts, sparkles, and Hello Kitty](docs/previews/taskbar.png)
 
-Релиз не имеет подписи Authenticode. При загрузке возможен [запрос SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation). Сверьте источник файла и его SHA-256 с SHA256SUMS.txt из того же релиза. Не отключайте защиту Windows.
+## Make it yours
 
-## Что можно изменить
+- **Cursors** · Hover over any of the 17 designs to try it out. Pick a size that feels comfortable, from a petite pointer to a larger arrow.
+- **Icons** · Choose from 33 designs for your desktop, folders, and app shortcuts. Give Chrome, Edge, or VS Code a little Hello Kitty flair. You can pick individual shortcuts before applying the look.
+- **Themes** · Choose exactly what to decorate. You can add a lace trim to the taskbar and keep your usual icons, or give File Explorer a colorful frame and leave the rest of your windows alone.
 
-1. Откройте **Темы → Hello Kitty** и выберите цвет. Отметьте нужные компоненты. Например, оставьте только «Проводник» и «Панель задач», чтобы сохранить текущие курсоры и значки.
-2. Нажмите **Применить тему**. В списке можно снять отметки с отдельных папок, программ и ярлыков. «Пуск / KittyApp» обозначает новые личные ярлыки для общих приложений. Проверьте список и подтвердите изменения.
-3. Нажмите **Вернуть прежние** в разделе «Темы», чтобы восстановить курсоры и иконки и выключить декор. Одноимённые кнопки в разделах «Курсоры» и «Иконки» действуют только на свой раздел.
+[Browse the full icon collection](docs/previews/icons.png)
 
-![Набор Hello Kitty в каталоге тем](docs/screenshots/themes.png)
+## Meet your desktop companion
 
-### Окна и панель задач
+Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. When there’s room between your taskbar buttons, she can pop up there too.
 
-Помощник рисует рамку с бантиком и сердечками поверх активного окна Проводника, «Параметров» или Microsoft Store. Нажмите на Китти, чтобы открыть меню, перейти в папку, переместить помощника в другой угол или скрыть его. Рисунок ниже показывает оба состояния меню рядом.
+## Change your mind anytime
 
-![Предпросмотр рамки и меню помощника](docs/screenshots/companion.png)
+Restore your original cursors or icons separately, turn off the decorations, or bring everything back to the way it was in one go.
 
-Панель задач получает лёгкий цветной оттенок и кружево. Если между кнопками хватает места, появляется Китти. Декор пропускает клики, кроме самого меню помощника. При автоскрытии панели, в полноэкранном режиме или при нехватке места часть украшений скрывается. В режиме высокой контрастности декор отключается.
+## See KittyApp in action
 
-Декор работает отдельным слоем поверх окон. Внутренние элементы программ, кнопка «Пуск» и системные файлы Windows остаются без изменений. Оформление зависит от того, как версия Windows определяет окно и панель задач.
+The app interface is currently in Russian. Take a look at the [theme picker](docs/screenshots/customize.png), [cursor gallery](docs/screenshots/colors.png), [icon gallery](docs/screenshots/icons.png), and [companion menu](docs/screenshots/companion.png).
 
-Для оформления окон и панели задач KittyApp после подтверждения запускает помощника и добавляет его в автозагрузку текущего пользователя. При повторном применении темы набор отмеченных окон заменяет прежний. Отключить помощника отдельно можно через **Настройки → Убрать оформление окон и панели задач**. Для курсоров и иконок фоновый процесс не нужен.
-
-### Иконки
-
-![Иконки Hello Kitty в расцветке «Клубника»](docs/screenshots/icons.png)
-
-Программа меняет доступные значки рабочего стола, личных папок и ярлыков, включая Chrome, Edge, VS Code и Проводник. Состав зависит от установленных приложений. Для незнакомых программ используется общий рисунок. Общие ярлыки и файлы EXE других программ не изменяются. Значки закреплённых и запущенных приложений могут остаться прежними. Иногда Проводник обновляет кэш только после повторного входа в Windows.
-
-В каталоге нажмите на иконку, чтобы рассмотреть её крупнее. В конце галереи есть **Сохранить ZIP**. Каждый файл ICO содержит десять размеров от 16 до 256 пикселей.
-
-### Курсоры
-
-![Галерея курсоров «Сирень»](docs/screenshots/colors.png)
-
-Наведите мышь на карточку для примерки. В **Настройках** выберите размер 32, 48 или 64 пикселя при масштабе 100 %. Нажмите **Применить тему**. Windows сохранит указатели после перезагрузки. В каждом CUR восемь размеров от 32 до 128 пикселей. Игры и другие программы могут показывать собственные указатели.
-
-<details>
-<summary>Каталог, настройки и возврат прежней схемы</summary>
-
-![Каталог курсоров](docs/screenshots/catalog.png)
-![Выбор размера](docs/screenshots/settings.png)
-![Применённая тема с доступной кнопкой восстановления](docs/screenshots/applied.png)
-
-</details>
-
-## Хранение данных, обновления и удаление
-
-Новые установки используют **%LOCALAPPDATA%\KittyApp**. При переходе с BowCursor сохраняется **%LOCALAPPDATA%\BowCursor**, чтобы Windows продолжала находить файлы действующей схемы. Путь указан в настройках. Не удаляйте эту папку и исходные файлы прежних курсоров до восстановления.
-
-- **Themes** хранит указатели, **original.bak** содержит параметры исходной схемы. В **Icons** хранятся иконки и отдельная копия исходных значков, метаданных папок и ярлыков. Копии остаются на компьютере.
-- **App** содержит установленные версии. Задание **KittyApp Update** проверяет GitHub ежедневно в 13:00 по местному времени. При пропуске проверка повторяется при первой возможности. В разделе **Обновления** доступны ручная проверка и отключение задания.
-- Программа проверяет адрес репозитория, тег, размер, SHA-256 и версию сборки по [данным релиза](https://github.com/cvtycs/KittyApp/releases/latest/download/update.json). Источником доверия служит GitHub и права публикации в репозитории. Новую версию можно открыть из уведомления или при следующем запуске. Устаревшие копии удаляются после переключения на новую версию.
-- Для удаления закройте хаб и выберите **Параметры Windows → Приложения → KittyApp → Удалить**. Программа выключит помощника, восстановит настройки из копий, удалит свои ярлыки, задание и локальные версии. При ошибке восстановления сохраните папку данных и повторите удаление после устранения причины. Скачанный установщик и экспортированные архивы останутся у вас.
-
-## Сборка
-
-На Windows с .NET SDK 9 или новее и .NET Framework 4.8 Targeting Pack выполните в PowerShell
-
-~~~powershell
-.\build.ps1
-~~~
-
-Сценарий собирает EXE, экспортирует два архива и обновляет снимки интерфейса. [Тесты](tests) используют временные файлы и отдельные разделы реестра. Они проверяют установку и удаление, форматы иконок и указателей, откат, выбор компонентов и работу интерфейса. Оформление рабочего стола пользователя при сборке не включается.
-
-После пуша в **main** [GitHub Actions](.github/workflows/release.yml) запускает сборку на Windows и публикует релиз при успешных проверках. Заголовок коммита попадает в «Что нового».
-
-Неофициальная фанатская коллекция. Проект не связан с Sanrio.
+*KittyApp is an unofficial fan project and is not affiliated with Sanrio.*
