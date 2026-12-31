@@ -15,12 +15,30 @@ static partial class Checks
         var bar = new Rect(-1920, 1008, 1920, 72);
         Check(TaskbarTrim.Visible(bar, monitor, work, work), "Visible bottom bar on a secondary display");
         Check(!TaskbarTrim.Visible(bar, monitor, work, monitor), "Covering foreground hides trim");
-        Check(TaskbarTrim.ShellSurface("StartMenuExperienceHost") && TaskbarTrim.ShellSurface("SearchHost") &&
-            !TaskbarTrim.ShellSurface("Game"), "Start is not a full-screen application");
-        foreach (var host in new[] { "StartMenuExperienceHost", "SearchHost", "SearchUI", "ShellExperienceHost", "shellhost" })
-            Check(TaskbarTrim.Visible(bar, monitor, work, monitor, TaskbarTrim.ShellSurface(host)),
-                "Keep lace during a monitor-sized shell transition");
-        Check(!TaskbarTrim.Visible(bar, monitor, work, monitor, TaskbarTrim.ShellSurface("explorer")),
+        foreach (var host in new[] { "StartMenuExperienceHost", "SearchHost", "SearchApp", "SearchUI", "ShellExperienceHost", "shellhost" })
+        {
+            Check(TaskbarTrim.Visible(bar, monitor, work, monitor, TaskbarTrim.MenuHost(host)),
+                "Keep lace during a monitor-sized shell transition for " + host);
+        }
+        Check(!TaskbarTrim.MenuHost("explorer") && !TaskbarTrim.MenuHost("Game") &&
+            !TaskbarTrim.MenuHost("MySearchHost"), "Only actual shell menus lift the trim");
+        var topBar = new Rect(-1920, -1080, 1920, 72);
+        foreach (double scale in new[] { 1, 1.25, 4d / 3, 1.5, 2 })
+        {
+            double reserve = Math.Ceiling(32 * scale);
+            Check(TaskbarTrim.SurfaceBounds(bar, scale, 0, true) ==
+                new Rect(bar.Left, bar.Top - reserve, bar.Width, bar.Height + reserve),
+                "The bottom tray reserves whole pixels above its inner edge");
+            Check(TaskbarTrim.SurfaceBounds(topBar, scale, 2, true) ==
+                new Rect(topBar.Left, topBar.Top, topBar.Width, topBar.Height + reserve),
+                "The top tray expands downwards on a secondary display");
+            Check(TaskbarTrim.SurfaceBounds(bar, scale, 0, false) == bar &&
+                TaskbarTrim.SurfaceBounds(topBar, scale, 2, false) == topBar, "Icons-only needs no extra surface");
+        }
+        var vertical = new Rect(-1920, 0, 72, 1080);
+        Check(TaskbarTrim.SurfaceBounds(vertical, 1.5, 1, true) == vertical &&
+            TaskbarTrim.SurfaceBounds(vertical, 1.5, 3, true) == vertical, "Side trays stay within their bounds");
+        Check(!TaskbarTrim.Visible(bar, monitor, work, monitor, TaskbarTrim.MenuHost("explorer")),
             "A fullscreen Explorer window is not Start");
         Check(!TaskbarTrim.Visible(bar, monitor, monitor, monitor, true), "Start does not override auto-hide");
         var trimHandle = new IntPtr(1);
@@ -114,12 +132,14 @@ static partial class Checks
         };
         slots = TaskbarTrim.Slots(bar, 1.5, apps);
         var icons = TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, slots: slots, replaceIcons: true, lace: false);
-        var pixels = new byte[1280 * 48 * 4];
-        void RenderTrim(DrawingImage artwork)
+        const int extra = 32;
+        var pixels = new byte[1280 * (48 + extra) * 4];
+        void RenderTrim(DrawingImage artwork, int height = 48)
         {
+            Check(artwork.Width == 1280 && artwork.Height == height, "Trim raster must use the exact surface size");
             var test = new DrawingVisual();
-            using (var dc = test.RenderOpen()) dc.DrawImage(artwork, new Rect(0, 0, 1280, 48));
-            var bitmap = new RenderTargetBitmap(1280, 48, 96, 96, PixelFormats.Pbgra32);
+            using (var dc = test.RenderOpen()) dc.DrawImage(artwork, new Rect(0, 0, 1280, height));
+            var bitmap = new RenderTargetBitmap(1280, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(test);
             bitmap.CopyPixels(pixels, 1280 * 4, 0);
         }
@@ -136,6 +156,34 @@ static partial class Checks
             for (int x = 580; x < 724; x++)
                 Check(Alpha(x, y) == 0, "No overlays or bows on native pins or unknown programs");
         Check(Alpha(502, 45) == 0 && Alpha(569, 24) == 0 && Alpha(30, 2) == 0, "Icons-only leaves tray, indicators and lace clear");
+        // The menu can cover every pixel of the tray without changing its reported z-order.
+        // In that case the reserved strip carries the decoration, never a second row of icons.
+        int kittyX = (int)(free.Left + free.Width / 2);
+        foreach (bool top in new[] { false, true })
+        {
+            int trayY = top ? 0 : extra, stripY = top ? 48 : 0;
+            int seam = top ? 48 : extra, direction = top ? 1 : -1;
+            RenderTrim(TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, top, slots, true, extra: extra), 48 + extra);
+            for (int y = stripY; y < stripY + extra; y++)
+                for (int x = 0; x < 1280; x++)
+                    Check(Alpha(x, y) == 0, "The reserve must stay transparent when the menu is closed");
+            Check(Alpha(kittyX, trayY + 24) >= 250 && Alpha(502, trayY + 24) >= 250,
+                "Normal mascot and button icon keep their tray positions");
+
+            RenderTrim(TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, top, slots, true, extra: extra, peek: true), 48 + extra);
+            Check(Alpha(kittyX, seam + direction * 15) >= 250 && Alpha(502, seam + direction * 15) == 0,
+                "Only the mascot moves outside the tray, into the free gap");
+            bool lace = false;
+            for (int y = 0; y < 6; y++)
+                for (int x = 20; x < 56; x++)
+                    lace |= Alpha(x, seam + (top ? y : -1 - y)) > 100;
+            Check(lace, "Lace remains visible on the work-area side of the covered tray");
+            Check(Alpha(502, trayY + 24) >= 250, "The app icon stays aligned when Start opens");
+            for (int y = trayY; y < trayY + 48; y++)
+                for (int x = 0; x < 1280; x++)
+                    if (x < 488 || x >= 516)
+                        Check(Alpha(x, y) == 0, "No duplicate mascot, tint or lace in the covered tray");
+        }
         var drag = new TaskbarTrim.DragState();
         drag.Sample(new Point(310, 1050), true, 0);
         drag.Sample(new Point(319, 1050), true, 45);

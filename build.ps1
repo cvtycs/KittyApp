@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.5.5')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.5.6')
 
 $ErrorActionPreference = 'Stop'
 $project = Get-Item -LiteralPath $PSScriptRoot

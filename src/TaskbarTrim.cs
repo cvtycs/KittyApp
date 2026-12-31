@@ -64,8 +64,9 @@ namespace BowCursor
 
         // Identify the shell once per foreground transition, including when
         // its window is still animating and not yet the size of the monitor.
-        static bool? IsShell(IntPtr hwnd)
+        static bool? IsShell(IntPtr hwnd, out bool menu)
         {
+            menu = false;
             if (hwnd == IntPtr.Zero) return false;
             var name = new StringBuilder(128);
             GetClassName(hwnd, name, name.Capacity);
@@ -75,7 +76,10 @@ namespace BowCursor
                 case "CabinetWClass": return false; // Explorer can itself be fullscreen.
             }
             GetWindowThreadProcessId(hwnd, out int id);
-            try { using (var app = Process.GetProcessById(id)) return ShellSurface(app.ProcessName); }
+            try
+            {
+                using (var app = Process.GetProcessById(id)) return menu = MenuHost(app.ProcessName);
+            }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
                 ex is System.ComponentModel.Win32Exception) { return null; }
         }
@@ -90,7 +94,17 @@ namespace BowCursor
 
         static readonly HashSet<string> shellHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "StartMenuExperienceHost", "SearchHost", "SearchApp", "SearchUI", "ShellExperienceHost", "ShellHost" };
-        internal static bool ShellSurface(string process) => shellHosts.Contains(process);
+        internal static bool MenuHost(string process) => shellHosts.Contains(process);
+
+        // A shell flyout can cover the entire tray even when GetWindow
+        // reports no window above the trim. Keep a transparent, click-through
+        // margin on the desktop side. No HWND move on open/close.
+        internal static Rect SurfaceBounds(Rect bar, double scale, int edge, bool lace)
+        {
+            if (!lace || (edge != 0 && edge != 2)) return bar;
+            double extra = Math.Ceiling(32 * scale);
+            return new Rect(bar.Left, edge == 0 ? bar.Top - extra : bar.Top, bar.Width, bar.Height + extra);
+        }
 
         // An auto-hidden bar reserves none (or only a couple pixels) of the
         // monitor's work area, even while the user is hovering over it.
@@ -298,25 +312,41 @@ namespace BowCursor
         }
 
         internal static DrawingImage Draw(Palette p, double width, double height, Rect space, bool top = false,
-            (Rect Icon, string Role)[] slots = null, bool replaceIcons = false, bool lace = true)
+            (Rect Icon, string Role)[] slots = null, bool replaceIcons = false, bool lace = true,
+            double extra = 0, bool peek = false)
         {
-            return Ink.Picture(p, width, height, ink =>
+            return Ink.Picture(p, width, height + extra, ink =>
             {
-                if (lace) DrawLace(ink, width, height, space, top);
-                if (slots == null || !replaceIcons) return;
-                foreach (var slot in slots)
-                    if (slot.Role != null)
-                        ink.Dc.DrawImage(ShellIconMap.Preview(slot.Role, p, (int)Math.Round(slot.Icon.Width)), slot.Icon);
+                var dc = ink.Dc;
+                bool raised = lace && peek && extra > 0;
+                if (raised)
+                {
+                    // The desktop stays transparent except for the scallops
+                    // and the mascot. No copy of the buttons above the tray.
+                    dc.PushTransform(new TranslateTransform(0, top ? height : 0));
+                    dc.PushClip(new RectangleGeometry(new Rect(0, 0, width, extra)));
+                    DrawRim(ink, width, extra, space, !top);
+                    if (!space.IsEmpty)
+                        DrawKitty(ink, space, top ? 15 : extra - 15, Math.Min(38, height * .84));
+                    dc.Pop();
+                    dc.Pop();
+                }
+                dc.PushTransform(new TranslateTransform(0, top ? 0 : extra));
+                dc.PushClip(new RectangleGeometry(new Rect(0, 0, width, height)));
+                if (lace && !raised) DrawLace(ink, width, height, space, top);
+                if (slots != null && replaceIcons)
+                    foreach (var slot in slots)
+                        if (slot.Role != null)
+                            dc.DrawImage(ShellIconMap.Preview(slot.Role, p, (int)Math.Round(slot.Icon.Width)), slot.Icon);
+                dc.Pop();
+                dc.Pop();
             });
         }
 
-        static void DrawLace(Ink ink, double width, double height, Rect space, bool top)
+        static void DrawRim(Ink ink, double width, double height, Rect space, bool top)
         {
             var p = ink.P;
             var dc = ink.Dc;
-            dc.PushOpacity(.11);
-            dc.DrawRectangle(p.Main, null, new Rect(0, 0, width, height));
-            dc.Pop();
             if (top) dc.PushTransform(new MatrixTransform(1, 0, 0, -1, 0, height));
             // The center of a button stays clear. Along the edge a translucent
             // satin border fades to transparent within the first few pixels.
@@ -342,10 +372,17 @@ namespace BowCursor
                 dc.Pop(); dc.Pop(); dc.Pop();
             }
             if (top) dc.Pop();
+        }
+
+        static void DrawLace(Ink ink, double width, double height, Rect space, bool top)
+        {
+            var p = ink.P;
+            var dc = ink.Dc;
+            dc.PushOpacity(.11);
+            dc.DrawRectangle(p.Main, null, new Rect(0, 0, width, height));
+            dc.Pop();
+            DrawRim(ink, width, height, space, top);
             if (space.IsEmpty) return;
-            double center = space.Left + space.Width / 2;
-            double size = Math.Min(42, height * .84);
-            double y = height * (top ? .44 : .56);
             dc.PushOpacity(.19);
             dc.PushOpacityMask(new LinearGradientBrush(new GradientStopCollection {
                 new GradientStop(Colors.Transparent, 0), new GradientStop(Colors.White, .24),
@@ -353,6 +390,13 @@ namespace BowCursor
             }, 0));
             dc.DrawRectangle(p.Soft, null, space);
             dc.Pop(); dc.Pop();
+            DrawKitty(ink, space, height * (top ? .44 : .56), Math.Min(42, height * .84));
+        }
+
+        static void DrawKitty(Ink ink, Rect space, double y, double size)
+        {
+            var p = ink.P;
+            double center = space.Left + space.Width / 2;
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int n = 0; n < 4; n++)
@@ -379,11 +423,12 @@ namespace BowCursor
             OrderCheck order;
             IntPtr lastForeground, handle;
             Rect probedBar;
-            Rect space = Rect.Empty, position = Rect.Empty;
+            Rect space = Rect.Empty, position = Rect.Empty, surface = Rect.Empty;
+            DrawingImage regularArt, menuArt;
             double dpi;
             int edge;
             Palette color;
-            bool icons, lace, suspended, hadApps;
+            bool icons, lace, suspended, hadApps, raised;
 
             public Layer()
             {
@@ -441,16 +486,31 @@ namespace BowCursor
                 if (!lace) { Window.Hide(); return; }
                 if (slots.Length == 0) return;
                 slots = Array.Empty<(Rect, string)>();
-                image.Source = Draw(color, position.Width / dpi, position.Height / dpi, space, edge == 2);
+                RenderArt(true, raised);
+            }
+
+            void RenderArt(bool changed, bool peek)
+            {
+                if (!changed && raised == peek) return;
+                if (changed) regularArt = menuArt = null;
+                raised = peek;
+                bool vertical = edge == 1 || edge == 3;
+                double width = (vertical ? position.Height : position.Width) / dpi;
+                double height = (vertical ? position.Width : position.Height) / dpi;
+                double extra = (surface.Height - position.Height) / dpi;
+                DrawingImage Paint() => Draw(color, width, height, space, edge == 2, slots, icons, lace, extra, peek);
+                image.Source = peek ? (menuArt ??= Paint()) : (regularArt ??= Paint());
             }
 
             public void Update(IntPtr tray, Rect bar, Rect work, double scale, Palette palette,
-                bool replaceIcons, bool drawLace, IntPtr foreground, bool transition)
+                bool replaceIcons, bool drawLace, IntPtr foreground, bool transition, bool menuOpen)
             {
                 suspended = false;
                 bool vertical = bar.Height > bar.Width;
                 int orient = vertical ? (bar.Left >= work.Right - 2 ? 3 : 1) : (bar.Top >= work.Bottom - 2 ? 0 : 2);
                 bool moved = position != bar || scale != dpi || orient != edge;
+                var bounds = SurfaceBounds(bar, scale, orient, drawLace);
+                bool resized = bounds != surface;
                 if (moved || icons != replaceIcons) Invalidate();
                 var available = space;
                 var marks = slots;
@@ -498,30 +558,30 @@ namespace BowCursor
                     earliestProbe = now + (replaceIcons ? 500 : 1500);
                     nextProbe = now + (replaceIcons ? 1500 : 5000);
                 }
-                if (moved || color != palette || space != available || !slots.SequenceEqual(marks) ||
-                    icons != replaceIcons || lace != drawLace)
+                bool changed = moved || color != palette || space != available || !slots.SequenceEqual(marks) ||
+                    icons != replaceIcons || lace != drawLace;
+                if (changed)
                 {
-                    double width = (vertical ? bar.Height : bar.Width) / scale;
-                    double height = (vertical ? bar.Width : bar.Height) / scale;
                     slots = marks;
                     icons = replaceIcons;
                     lace = drawLace;
-                    image.Source = Draw(palette, width, height, available, orient == 2, slots, icons, lace);
                     image.LayoutTransform = vertical ? new RotateTransform(orient * 90) : Transform.Identity;
                     position = bar;
+                    surface = bounds;
                     dpi = scale;
                     edge = orient;
                     space = available;
                     color = palette;
                 }
+                RenderArt(changed, menuOpen && drawLace && !vertical);
                 if (!lace && !slots.Any(s => s.Role != null))
                 {
                     if (Window.IsVisible) Window.Hide();
                     return;
                 }
-                if (moved || !Window.IsVisible)
+                if (resized || moved || !Window.IsVisible)
                 {
-                    Companion.MoveOverlay(Window, bar);
+                    Companion.MoveOverlay(Window, surface);
                     handle = new WindowInteropHelper(Window).Handle;
                 }
             }
@@ -545,7 +605,7 @@ namespace BowCursor
         readonly Dictionary<IntPtr, Layer> layers = new Dictionary<IntPtr, Layer>();
         readonly DragState drag = new DragState();
         readonly Cadence cadence = new Cadence();
-        bool closed, replace, decorated, pendingHost;
+        bool closed, replace, decorated, pendingHost, menuOpen;
         Palette current;
         long resume;
         IntPtr active, shell;
@@ -651,7 +711,7 @@ namespace BowCursor
                 // A just-created Start/Search host may not have a readable
                 // process yet. Retry at the next layout instead of caching
                 // the wrong fullscreen classification until the menu closes.
-                var host = IsShell(foreground);
+                var host = IsShell(foreground, out menuOpen);
                 pendingHost = !host.HasValue;
                 shell = host == true ? foreground : IntPtr.Zero;
                 transition = wasShell || shell != IntPtr.Zero;
@@ -661,14 +721,16 @@ namespace BowCursor
             if (color != null)
             {
                 var front = shell == IntPtr.Zero ? Front(foreground) : Rect.Empty;
+                var menuScreen = menuOpen ? MonitorFromWindow(foreground, 2) : IntPtr.Zero;
                 foreach (string name in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
                 {
                     IntPtr hwnd = IntPtr.Zero;
                     while ((hwnd = FindWindowEx(IntPtr.Zero, hwnd, name, null)) != IntPtr.Zero)
                     {
                         var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
+                        var screen = MonitorFromWindow(hwnd, 0);
                         if (!IsWindowVisible(hwnd) || !GetWindowRect(hwnd, out var bar) ||
-                            !GetMonitorInfo(MonitorFromWindow(hwnd, 0), ref info)) continue;
+                            !GetMonitorInfo(screen, ref info)) continue;
                         var visibleBar = Rect.Intersect(bar.Rect, info.Monitor.Rect);
                         if (!Visible(visibleBar, info.Monitor.Rect, info.Work.Rect, front, shell != IntPtr.Zero))
                         {
@@ -685,7 +747,8 @@ namespace BowCursor
                         try { scale = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
                         catch (EntryPointNotFoundException) { }
                         if (!layers.TryGetValue(hwnd, out var layer)) layers[hwnd] = layer = new Layer();
-                        layer.Update(hwnd, visibleBar, info.Work.Rect, scale, color, replace, lace, foreground, transition);
+                        layer.Update(hwnd, visibleBar, info.Work.Rect, scale, color, replace, lace, foreground,
+                            transition, menuScreen == screen);
                         layer.MaintainOrder(hwnd, shell, transition);
                         seen.Add(hwnd);
                     }
