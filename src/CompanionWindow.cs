@@ -52,6 +52,7 @@ namespace BowCursor
 
         static Decorations Identify(string name)
         {
+            if (name.Equals("StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase)) return Decorations.StartIcons;
             if (name.Equals("SystemSettings", StringComparison.OrdinalIgnoreCase)) return Decorations.Settings;
             if (name.Equals("WinStore.App", StringComparison.OrdinalIgnoreCase)) return Decorations.Store;
             return Decorations.None;

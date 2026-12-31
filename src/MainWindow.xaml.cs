@@ -438,6 +438,13 @@ namespace BowCursor
             if (sizeChanged && !Overlay.IsVisible) Notify("Выбран размер " + baseSize + " px. Нажмите «Применить тему» для установки.");
         }
 
+        async void RefreshShell(object sender, RoutedEventArgs e)
+        {
+            Dismiss(sender, e);
+            if (await Perform("Обновляю…", icons.RefreshIcons, null))
+                Info("Windows получила запрос на обновление", "Откройте «Пуск» и Проводник заново. Если старые значки остались, сохраните работу и выйдите из учётной записи Windows, затем войдите снова.");
+        }
+
         void OpenCleanup(object sender, RoutedEventArgs e)
         {
             ShowPanel(CleanupPanel, "Очистить данные KittyApp?");
@@ -454,6 +461,7 @@ namespace BowCursor
             skippedIcons.Clear();
             Locations.Children.Clear();
             savedParts = updateMessage = null;
+            surfaceChoice = Decorations.Icons;
             themeColor = null;
             Array.Clear(picked, 0, picked.Length);
             selected = Palette.All[0];
@@ -587,12 +595,15 @@ namespace BowCursor
             {
                 if (await Perform("Возвращаю…", () =>
                 {
-                    if (WithCursors) companion.Disable();
                     if (icons.CanRestore) icons.Restore();
+                    else icons.RefreshIcons();
+                    if (WithCursors) companion.Disable();
+                    else companion.SetIcons(null, Decorations.None);
                     if (WithCursors && manager.ReadState().CanRestore) manager.Restore();
                 }, WithCursors ? "Прежние иконки и курсоры восстановлены." : "Прежние иконки восстановлены."))
                 {
                     skippedIcons.Clear();
+                    surfaceChoice = Decorations.Icons;
                     if (WithCursors) { savedParts = null; themeColor = null; }
                     SaveSelection();
                     if (WithCursors && !inHub) { InitializeParts(); DrawParts(); }

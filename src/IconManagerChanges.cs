@@ -82,6 +82,8 @@ namespace BowCursor
         // remove only the icon reference. Never restore an unrelated replacement.
         Record Original(Target target, Record current, Record old)
         {
+            if (target.RestoreOnly && (current.Value == null || !ReferencesIcons(Convert.FromBase64String(current.Value))))
+                return current;
             if (old.Applied == current.Digest || old.Previous == current.Digest) return old;
             if (current.Value == null) return current;
             string prefix = storage + Path.DirectorySeparatorChar;
@@ -141,7 +143,7 @@ namespace BowCursor
                 var edits = new List<Edit>();
                 foreach (var t in targets)
                 {
-                    if (include != null && !include.Contains(t.Label)) continue;
+                    if (t.RestoreOnly || (include != null && !include.Contains(t.Label))) continue;
                     journal.Entries.TryGetValue(t.Id, out var saved);
                     Record before, after;
                     try
@@ -149,7 +151,7 @@ namespace BowCursor
                         before = Read(t);
                         if (t.Type == Kind.Extra && before.Value != null &&
                             (saved == null || (saved.Applied != before.Digest && saved.Previous != before.Digest))) continue;
-                        if (t.Type != Kind.Desktop && t.Type != Kind.Extra && before.Value == null) continue;
+                        if (t.Type == Kind.Link && before.Value == null) continue;
                         after = Change(t, before, IconPath(p, t.Role) + ",0");
                     }
                     // Skip unavailable new files only during preparation. Once
@@ -169,6 +171,7 @@ namespace BowCursor
                 journal.PaletteKey = p.Key;
                 LocalFiles.AtomicWrite(Backup, Encode(journal), previous != null);
                 var applied = new Stack<Edit>();
+                bool extraExisted = Directory.Exists(Extra);
                 try
                 {
                     foreach (var edit in edits)
@@ -203,7 +206,8 @@ namespace BowCursor
                 finally
                 {
                     lock (statusLock) status = default;
-                    if (applied.Count != 0) Notify();
+                    // Report what actually remains, including after a rollback.
+                    RefreshIcons(applied.Select(e => (e.Target, e.Before.Value != null)), extraExisted);
                 }
                 return edits.Select(e => e.Target.Label).Distinct().Count();
             }
@@ -217,27 +221,33 @@ namespace BowCursor
                 var targets = Inventory(journal);
                 CheckInventory(journal, targets);
                 var errors = new List<Exception>();
-                foreach (var t in targets)
+                var changed = new List<(Target, bool)>();
+                bool extraExisted = Directory.Exists(Extra);
+                try
                 {
-                    if (!journal.Entries.TryGetValue(t.Id, out var old)) continue;
-                    try
+                    foreach (var t in targets)
                     {
-                        var current = Read(t);
-                        var desired = Original(t, current, old);
-                        if (current.Digest == desired.Digest) continue;
-                        if (Read(t).Digest != current.Digest) throw new IOException("Объект изменился. Повторите восстановление.");
-                        Write(t, desired);
+                        if (!journal.Entries.TryGetValue(t.Id, out var old)) continue;
+                        try
+                        {
+                            var current = Read(t);
+                            var desired = Original(t, current, old);
+                            if (current.Digest == desired.Digest) continue;
+                            if (Read(t).Digest != current.Digest) throw new IOException("Объект изменился. Повторите восстановление.");
+                            changed.Add((t, current.Value != null));
+                            Write(t, desired);
+                        }
+                        catch (Exception ex) { errors.Add(new IOException(t.Label + " — " + ex.Message, ex)); }
                     }
-                    catch (Exception ex) { errors.Add(new IOException(t.Label + " — " + ex.Message, ex)); }
+                    if (errors.Count > 0)
+                        throw new AggregateException("Не все иконки восстановлены. Копия сохранена. " + errors[0].Message, errors);
+                    if (UsesOurFiles())
+                        throw new IOException("Сохранились ссылки на иконки KittyApp. Верните перемещённые ярлыки на место или смените их значки и повторите восстановление. Копия сохранена.");
+                    File.Delete(Backup);
+                    lock (statusLock) status = default;
+                    Clean(journal);
                 }
-                Notify();
-                if (errors.Count > 0)
-                    throw new AggregateException("Не все иконки восстановлены. Копия сохранена. " + errors[0].Message, errors);
-                if (UsesOurFiles())
-                    throw new IOException("Сохранились ссылки на иконки KittyApp. Верните перемещённые ярлыки на место или смените их значки и повторите восстановление. Копия сохранена.");
-                File.Delete(Backup);
-                lock (statusLock) status = default;
-                Clean(journal);
+                finally { RefreshIcons(changed, extraExisted); }
             }
         }
 

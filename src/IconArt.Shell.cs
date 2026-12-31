@@ -122,7 +122,8 @@ namespace BowCursor
                         break;
                     case "chrome": case "vscode": case "edge": case "firefox":
                     case "telegram": case "discord": case "steam": case "word":
-                    case "excel": case "powerpoint":
+                    case "excel": case "powerpoint": case "clock": case "notion": case "spotify":
+                    case "happ": case "xampp": case "codex": case "obs": case "chatgpt":
                         DrawApp(role);
                         break;
                     default:

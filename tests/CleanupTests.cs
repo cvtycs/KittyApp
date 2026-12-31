@@ -64,13 +64,18 @@ static partial class Checks
                     companion.Enable(palette, Decorations.Explorer);
                     var iconBackup = Path.Combine(folder, "Icons", "original.bak");
                     var journal = File.ReadAllBytes(iconBackup);
+                    int refreshed = 0;
+                    icons.TestNotification = (change, path) =>
+                    {
+                        if (change == ShellChange.UpdateDirectory && path == null) refreshed++;
+                    };
                     File.Delete(iconBackup);
                     ExpectFailure(Clear);
-                    Check(data.All(File.Exists) && icons.UsesOurFiles() && cursors.ReadState().CanRestore &&
+                    Check(refreshed == 0 && data.All(File.Exists) && icons.UsesOurFiles() && cursors.ReadState().CanRestore &&
                         companion.Active == palette, "Missing icon journal must stop cleanup before removing anything");
                     File.WriteAllBytes(iconBackup, journal);
                     Clear();
-                    Check(!data.Any(File.Exists) && !File.Exists(cursor) && !Directory.Exists(Path.Combine(folder, "Icons"))
+                    Check(refreshed == 1 && !data.Any(File.Exists) && !File.Exists(cursor) && !Directory.Exists(Path.Combine(folder, "Icons"))
                         && !cursors.ReadState().CanRestore && !icons.CanRestore && companion.Active == null,
                         "Reset must remove saved data and decorations");
                     Check(before.SequenceEqual(RegistrySnapshot.Capture(hive).Encode()) && !icons.UsesOurFiles(),
@@ -79,6 +84,7 @@ static partial class Checks
                         app.IsRegistered(out bool current) && current && File.Exists(Path.Combine(desktop, "KittyApp.lnk")),
                         "Reset must preserve installed version, shortcuts and update preference");
                     Clear();
+                    Check(refreshed == 2, "Repeat cleanup after 0.5.1 must refresh Start even after the journal is gone");
                     Check(File.Exists(mine) && File.Exists(other), "Reset must leave unrelated files alone");
                     ExpectFailure(() => app.Remove(() => throw new Exception("Reset lost the hub session lock")));
                 }

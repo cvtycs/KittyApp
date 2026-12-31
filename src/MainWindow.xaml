@@ -152,11 +152,10 @@
                     </Grid.RowDefinitions>
                     <UniformGrid x:Name="Parts" Rows="2" Columns="4" Margin="27,-5,27,0"/>
                     <TextBlock Grid.Row="1" Margin="32,0" FontSize="13" VerticalAlignment="Center" Foreground="#73586A"
-                               Text="Панель задач · На кнопках приложений появятся бантики, на свободном месте — Китти. Значки могут остаться прежними."/>
+                                 Text="Пример панели задач · В следующем окне можно отдельно выбрать значки в «Пуске», на панели задач и в Проводнике."/>
                     <Border Grid.Row="2" Background="#F8F0F6" CornerRadius="13" Margin="32,0" BorderBrush="#EBDCE6" BorderThickness="1">
                         <Grid>
                             <Image x:Name="TrimSample" Stretch="Fill"/>
-                            <StackPanel x:Name="BarApps" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                             <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,24,0" FontSize="13" Text="13:00"/>
                         </Grid>
                     </Border>
@@ -254,7 +253,7 @@
                             <TextBlock Style="{StaticResource Subtitle}">Курсоры</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Выберите цвет и наведите мышь на карточку для примерки. В настройках можно выбрать размер всех 17 указателей.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Иконки</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Нажмите на значок, чтобы рассмотреть его. Перед установкой KittyApp покажет доступные папки и ярлыки. Кнопка «Пуск» и значки внутри программ останутся прежними.</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">Нажмите на значок, чтобы рассмотреть его. Выберите папки и ярлыки. Помощник также может показывать значки поверх кнопок в «Пуске», на панели задач и в быстром доступе. Если видны старые картинки, откройте настройки и нажмите «Обновить значки».</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Темы</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Выберите нужные части темы. KittyApp запомнит ваш выбор после применения. Пока вы двигаете окно, рамка и Китти временно скрываются. Декор можно отключить в настройках.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Как вернуть всё обратно?</TextBlock>
@@ -268,7 +267,7 @@
                             <CheckBox x:Name="ShowHotspot" FontSize="14" Margin="0,15,0,0" VerticalContentAlignment="Center"
                                       Content="Показывать точку клика в предпросмотре"/>
                             <Button x:Name="DisableTrim" Style="{StaticResource Secondary}" Margin="0,14,0,0" Visibility="Collapsed"
-                                    Content="Убрать оформление окон и панели задач" Click="StopDecorations"/>
+                                    Content="Отключить помощника и убрать декор" Click="StopDecorations"/>
                             <Border CornerRadius="12" Padding="16,12" Background="#FFF3F7" Margin="0,22,0,0">
                                 <StackPanel>
                                     <TextBlock FontWeight="SemiBold">Где хранятся курсоры и иконки</TextBlock>
@@ -276,13 +275,18 @@
                                     <TextBlock Style="{StaticResource Paragraph}" FontSize="13">Здесь же лежит копия прежней схемы. Сохраните эту папку, пока пользуетесь темой.</TextBlock>
                                 </StackPanel>
                             </Border>
-                            <Button x:Name="CleanupButton" Style="{StaticResource Secondary}" Margin="0,16,0,0"
-                                    Content="Очистка программы" Click="OpenCleanup" Foreground="#BD2055"/>
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Button x:Name="RefreshButton" Style="{StaticResource Secondary}" Margin="0,0,5,0" Padding="6,0"
+                                        Content="Обновить значки" Click="RefreshShell" ToolTip="Если в Windows остались старые картинки"/>
+                                <Button x:Name="CleanupButton" Grid.Column="1" Style="{StaticResource Secondary}" Margin="5,0,0,0" Padding="6,0"
+                                        Content="Очистка программы" Click="OpenCleanup" Foreground="#BD2055"/>
+                            </Grid>
                             <Button Style="{StaticResource Action}" Margin="0,10,0,0" Content="Готово" Click="SaveSettings"/>
                         </StackPanel>
                         <StackPanel x:Name="CleanupPanel" Visibility="Collapsed">
                             <TextBlock Style="{StaticResource Subtitle}">Вернётся прежнее оформление Windows</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">KittyApp восстановит ваши курсоры и иконки, отключит оформление окон и панели задач.</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">KittyApp восстановит ваши курсоры и иконки, отключит оформление окон, «Пуска» и панели задач.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Что удалится</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Избранное, выбор цветов и значков, настройки просмотра, файлы тем, их резервные копии и старые версии приложения. Отменить очистку нельзя.</TextBlock>
                             <Border CornerRadius="12" Background="#FFF3F7" Padding="16,12" Margin="0,16,0,0">
@@ -317,7 +321,15 @@
                         </StackPanel>
                         <StackPanel x:Name="ConfirmPanel" Visibility="Collapsed">
                             <TextBlock Style="{StaticResource Paragraph}" x:Name="ConfirmSummary" Margin="0,10,0,12"/>
-                            <TextBlock x:Name="CompanionNote" Style="{StaticResource Paragraph}" Margin="0,0,0,12"/>
+                            <Border x:Name="SurfaceBox" Background="#FFF4F8" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold" FontSize="14" Text="Где показать значки поверх Windows"/>
+                                    <CheckBox x:Name="StartTiles" Margin="0,8,0,0" FontSize="13" VerticalContentAlignment="Center" Content="«Пуск» · закреплённые и список приложений"/>
+                                    <CheckBox x:Name="BarTiles" Margin="0,7,0,0" FontSize="13" VerticalContentAlignment="Center" Content="Панель задач · значки приложений"/>
+                                    <CheckBox x:Name="HomeTiles" Margin="0,7,0,0" FontSize="13" VerticalContentAlignment="Center" Content="Проводник · папки в быстром доступе"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock x:Name="CompanionNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,0,0,12"/>
                             <Border x:Name="TargetBox" CornerRadius="12" Background="#FFF4F8" Padding="14,10">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
@@ -329,7 +341,7 @@
                                     </ScrollViewer>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="IconNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,12,0,0">Изменятся только выбранные объекты. Новые ярлыки появятся в «Пуск / KittyApp». Часть значков обновится после следующего входа. «Пуск» и значки запущенных программ могут остаться прежними.</TextBlock>
+                            <TextBlock x:Name="IconNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,12,0,0">«Пуск / KittyApp» создаёт дополнительные ярлыки. Если они не нужны, оставьте их без галочек. Ваши закрепления останутся на месте.</TextBlock>
                             <Button x:Name="ConfirmApply" Style="{StaticResource Action}" Margin="0,18,0,0" Click="ApplyConfirmed" Content="Применить"/>
                         </StackPanel>
                         <StackPanel x:Name="UpdatesPanel" Visibility="Collapsed">

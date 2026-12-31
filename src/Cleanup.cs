@@ -24,12 +24,16 @@ namespace BowCursor
             if (!state.CanRestore && state.UsesOurFiles) throw CursorError();
             // Validate both backups before changing either part of a mixed theme.
             if (state.CanRestore) RegistrySnapshot.Read(cursors.BackupPath);
-            if (!icons.CanRestore && icons.UsesOurFiles())
+            bool restoreIcons = icons.CanRestore;
+            if (!restoreIcons && icons.UsesOurFiles())
                 throw new IOException("Иконки KittyApp ещё используются, а копия прежних иконок не найдена. Файлы сохранены.");
-            if (icons.CanRestore) icons.Restore();
+            if (restoreIcons) icons.Restore();
             if (state.CanRestore) cursors.Restore();
             if (cursors.ReadState().UsesOurFiles) throw CursorError();
             companion.Disable();
+            // 0.5.1 could already have deleted the journal and extra shortcuts
+            // while Start retained their icons. A second cleanup must refresh too.
+            if (!restoreIcons) icons.RefreshIcons();
         }
 
         static IOException CursorError() =>

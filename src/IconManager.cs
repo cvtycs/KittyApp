@@ -2,11 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace BowCursor
@@ -14,14 +12,19 @@ namespace BowCursor
     internal sealed partial class IconManager
     {
         // Original file bytes include link flags, arguments, window settings, etc.
-        // Paths in this journal are *only* lookup keys for the current inventory.
+        // A former Quick Access pin must also pass the profile/path checks and
+        // still reference our icon before it can become a restore-only target.
         [DataContract]
         sealed class Record
         {
             [DataMember] public string Value;
             [DataMember] public int Type;
             [DataMember] public string Applied, Previous;
-            public string Digest => Releases.Digest(Encoding.UTF8.GetBytes(Type + ":" + Value));
+            [DataMember(EmitDefaultValue = false)] public FileAttributes? FolderFlags;
+            // Older versions only handled already customized folders. Retain
+            // their content digests for a byte-exact restore after upgrading.
+            public string Digest => Releases.Digest(Encoding.UTF8.GetBytes(Type + ":" + Value +
+                (FolderFlags.HasValue && FolderFlags != ManagedFlags ? ":" + (int)FolderFlags.Value : "")));
         }
 
         [DataContract]
@@ -123,9 +126,14 @@ namespace BowCursor
                     return new Record { Value = text, Type = (int)key.GetValueKind(t.Name) };
                 }
             }
-            if (!File.Exists(t.Path)) return new Record();
+            var record = new Record();
+            if (t.Type == Kind.Folder) record.FolderFlags = File.GetAttributes(Path.GetDirectoryName(t.Path)) & FileAttributes.ReadOnly;
+            if (!File.Exists(t.Path)) return record;
             if (!Eligible(t.Path)) throw new IOException("Нет доступа к " + t.Label);
-            return new Record { Value = Convert.ToBase64String(File.ReadAllBytes(t.Path)), Type = 1 };
+            if (t.Type == Kind.Folder) record.FolderFlags |= File.GetAttributes(t.Path) & IniFlags;
+            record.Value = Convert.ToBase64String(File.ReadAllBytes(t.Path));
+            record.Type = 1;
+            return record;
         }
 
         void Write(Target t, Record value, bool replace = true)
@@ -152,33 +160,8 @@ namespace BowCursor
             if (t.Type == Kind.Extra && value.Value == null) { File.Delete(t.Path); return; }
             if (t.Type == Kind.Extra && !Directory.Exists(Extra)) Directory.CreateDirectory(Extra);
             if (!Local(Path.GetDirectoryName(t.Path))) throw new IOException("Недоступна папка " + t.Label);
+            if (t.Type == Kind.Folder) { WriteFolder(t.Path, value, replace); return; }
             LocalFiles.AtomicWrite(t.Path, Convert.FromBase64String(value.Value), replace);
-            Notify(t.Type == Kind.Folder ? Path.GetDirectoryName(t.Path) : t.Path);
-        }
-
-        static readonly Regex section = new Regex(@"(?im)^\s*\[\.ShellClassInfo\][ \t]*\r?\n(?<body>(?:[^\[\r\n][^\n]*\n?|\r?\n)*)");
-        static readonly Regex resource = new Regex(@"(?im)^[ \t]*IconResource[ \t]*=[^\r\n]*\r?\n?");
-        static byte[] EditFolder(byte[] bytes, string icon, byte[] original)
-        {
-            // Retain comments, localized names and other settings, including new edits.
-            Encoding encoding = Encoding.Default;
-            if (bytes.Take(2).SequenceEqual(Encoding.Unicode.GetPreamble())) encoding = Encoding.Unicode;
-            else if (bytes.Take(3).SequenceEqual(Encoding.UTF8.GetPreamble())) encoding = Encoding.UTF8;
-            else if (bytes.Take(2).SequenceEqual(Encoding.BigEndianUnicode.GetPreamble())) encoding = Encoding.BigEndianUnicode;
-            string text = encoding.GetString(bytes);
-            var body = section.Match(text.TrimStart('\uFEFF')).Groups["body"];
-            if (!body.Success) throw new InvalidDataException("Не удалось прочитать desktop.ini.");
-            int start = body.Index + (text.StartsWith("\uFEFF", StringComparison.Ordinal) ? 1 : 0);
-            string line = "IconResource=" + icon + "\r\n";
-            if (original != null)
-            {
-                using (var reader = new StreamReader(new MemoryStream(original), Encoding.Default, true))
-                    line = resource.Match(section.Match(reader.ReadToEnd()).Groups["body"].Value).Value;
-            }
-            string updated = text.Substring(0, start) + line + resource.Replace(body.Value, "") + text.Substring(start + body.Length);
-            if (encoding.GetString(encoding.GetBytes(updated)) != updated)
-                return Encoding.Unicode.GetBytes("\uFEFF" + updated.TrimStart('\uFEFF'));
-            return encoding.GetBytes(updated);
         }
 
         // Edit a temporary copy. A COM failure cannot truncate an existing shortcut.
@@ -226,20 +209,10 @@ namespace BowCursor
             if (t.Type == Kind.Desktop)
                 return new Record { Value = icon, Type = (int)RegistryValueKind.String };
             byte[] data = current.Value == null ? null : Convert.FromBase64String(current.Value);
+            if (t.Type == Kind.Folder) return EditFolder(data, icon, original);
             byte[] prior = original?.Value == null ? null : Convert.FromBase64String(original.Value);
-            var bytes = t.Type == Kind.Folder ? EditFolder(data, icon, prior) : EditLink(t, data, icon, prior);
+            var bytes = EditLink(t, data, icon, prior);
             return new Record { Value = Convert.ToBase64String(bytes), Type = 1 };
-        }
-
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-        static extern void SHChangeNotify(uint type, uint flags, string path, IntPtr extra);
-        void Notify(string path = null)
-        {
-            if (testRoot == null)
-            {
-                if (path == null) SHChangeNotify(0x08000000, 0, null, IntPtr.Zero); // SHCNE_ASSOCCHANGED
-                else SHChangeNotify(0x2000, 5, path, IntPtr.Zero); // SHCNE_UPDATEITEM, SHCNF_PATHW
-            }
         }
     }
 }

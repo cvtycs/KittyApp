@@ -90,12 +90,15 @@ static partial class Checks
                 Check(w.DialogTitle.Text == IconArt.Label(IconArt.Roles[0]), "Icon zoom");
                 Press(w.DialogClose);
                 Press(w.ApplyButton); WaitForWork(w);
-                Check(w.ConfirmPanel.IsVisible && w.Locations.Children.Count > 0, "Review changes before applying");
+                Check(w.ConfirmPanel.IsVisible && w.Locations.Children.Count > 0 && w.StartTiles.IsVisible &&
+                    w.BarTiles.IsVisible && w.HomeTiles.IsVisible, "Review native changes and visual choices");
+                w.HomeTiles.IsChecked = false;
                 ((CheckBox)w.Locations.Children[0]).IsChecked = false;
                 Press(w.ConfirmApply); WaitForWork(w);
+                Check(pet.Options == (Decorations.StartIcons | Decorations.TaskIcons), "Icon-only opt-in");
                 Check(w.RestoreButton.IsEnabled && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Icons changed pointers");
                 Press(w.RestoreButton); WaitForWork(w);
-                Check(!w.RestoreButton.IsEnabled, "Icon restore");
+                Check(!w.RestoreButton.IsEnabled && pet.Active == null, "Icon restore");
                 Press(w.ThemeTab);
                 Render("Themes");
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
@@ -105,16 +108,18 @@ static partial class Checks
                 Render("Customize");
                 for (int i = 0; i < 4; i++) Press((Button)w.Parts.Children[i]);
                 Press(w.ApplyButton); WaitForWork(w);
-                Check(!w.TargetBox.IsVisible && w.CompanionNote.IsVisible, "Decoration-only consent");
+                Check(!w.TargetBox.IsVisible && w.CompanionNote.IsVisible && w.BarTiles.IsVisible &&
+                    !w.StartTiles.IsVisible && !w.HomeTiles.IsVisible, "Decoration-only consent");
                 Press(w.ConfirmApply); WaitForWork(w);
                 Check(!manager.ReadState().CanRestore && !new IconManager(test, folder).CanRestore &&
-                    pet.Options == (Decorations.Taskbar | Decorations.Explorer), "Selected decorations only");
+                    pet.Options == (Decorations.Taskbar | Decorations.TaskIcons | Decorations.Explorer), "Selected decorations only");
                 for (int i = 0; i < 4; i++) Press((Button)w.Parts.Children[i]);
                 Press((Button)w.Swatches.Children[4]);
                 Press(w.ApplyButton); WaitForWork(w);
                 ((CheckBox)w.Locations.Children[0]).IsChecked = false;
                 string skipped = (string)((CheckBox)w.Locations.Children[0]).Tag;
                 Press(w.ConfirmApply); WaitForWork(w);
+                Check((pet.Options & Decorations.Icons) == Decorations.Icons, "Three shell surfaces enabled");
                 Check(manager.ReadState().Active == Palette.All[4] && new IconManager(test, folder).Active == Palette.All[4], "Combined theme");
                 Check(File.ReadAllLines(pref)[0] == Palette.All[4].Key && File.Exists(selection) &&
                     !File.ReadAllText(selection).Contains(skipped), "Save selection before closing without shortcut names");
@@ -138,6 +143,10 @@ static partial class Checks
                 Press(w.ConfirmApply); WaitForWork(w);
                 ReopenTheme();
                 Check(w.GalleryCount.Text == "8 из 8", "All eight options must survive a restart");
+                Press(w.ApplyButton); WaitForWork(w);
+                Check(w.StartTiles.IsChecked == true && w.BarTiles.IsChecked == true && w.HomeTiles.IsChecked == true, "Reopen all shell choices");
+                Render("Surfaces");
+                Press(w.DialogClose);
                 // Fall back to the real scheme and journal on upgrades from 0.5.
                 var currentSelection = File.ReadAllBytes(selection);
                 File.Delete(selection);
@@ -229,6 +238,12 @@ static partial class Checks
                 Press((Button)((Grid)w.Packs.Children[0]).Children[1]);
                 Check(w.Packs.Children.Count == 0 && File.ReadAllText(favorites) == "", "Remove merged favorite");
                 Press(w.OnlySaved);
+                Press(w.SettingsButton);
+                Press(w.RefreshButton);
+                for (int i = 0; i < 500 && !w.Frame.IsEnabled; i++) { ProcessUi(); System.Threading.Thread.Sleep(10); }
+                Check(w.Frame.IsEnabled && w.InfoPanel.IsVisible && w.DialogTitle.Text.StartsWith("Windows") &&
+                    original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Refresh icons without changing the saved scheme");
+                Press(w.DialogClose);
                 Press(w.SettingsButton);
                 Press(w.CleanupButton);
                 Check(w.CleanupPanel.IsVisible && cleanCount == 0, "Require confirmation for cleanup");

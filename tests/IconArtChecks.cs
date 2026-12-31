@@ -50,9 +50,6 @@ static partial class Checks
                         finally { FreeIcon(icon); }
                     }
                 }
-                for (int i = 0; i < Palette.All.Length; i++)
-                    dc.DrawImage(IconArt.Preview("hub", Palette.All[i], 56),
-                        new Rect(w - 382 + 63 * i, h - 126, 56, 56));
             }
             Png(visual, "artifacts/IconArt.png", w, h);
             Console.WriteLine($"OK    {roles.Length} icon files at {IconArt.Sizes.Length} sizes loaded via Win32.");

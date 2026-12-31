@@ -40,6 +40,13 @@ static partial class Checks
                     pet.Enable(Palette.All[1], Decorations.Settings);
                     Check(starts == 1 && pet.Active == Palette.All[1] && pet.Options == Decorations.Settings, "Live change");
                 }
+                pet.SetIcons(Palette.All[2], Decorations.Icons);
+                Check(pet.Active == Palette.All[1] && pet.IconColor == Palette.All[2] &&
+                    pet.Options == (Decorations.Settings | Decorations.Icons), "Preserve window color for independent icons");
+                pet.SetIcons(null, Decorations.None);
+                Check(pet.Active == Palette.All[1] && pet.IconColor == null &&
+                    pet.Options == Decorations.Settings, "Icon restore leaves window frame active");
+                int beforeUpdate = starts;
                 using (var startup = testHive.OpenSubKey(CompanionStartup.RunKey, true))
                 {
                     string current = "\"" + path + "\" --companion " + p.Key + " 4";
@@ -47,7 +54,7 @@ static partial class Checks
                     pet.Refresh();
                     Check((string)startup.GetValue("KittyApp") == current && pet.Options == Decorations.Store,
                         "A new release retargets the existing startup entry");
-                    Check(starts == 1, "Do not start a stopped helper on update");
+                    Check(starts == beforeUpdate, "Do not start a stopped helper on update");
                     startup.SetValue("KittyApp", current.Replace(path, store.AppPath(new Version(0, 0, 1))));
                     using (var running = pet.TryEnter())
                     {
@@ -58,7 +65,7 @@ static partial class Checks
                         pet.Refresh();
                         oldHelper.GetAwaiter().GetResult();
                     }
-                    Check(starts == 2 && path == store.AppPath(UpdateStore.Current) && pet.Active == p &&
+                    Check(starts == beforeUpdate + 1 && path == store.AppPath(UpdateStore.Current) && pet.Active == p &&
                         pet.Options == Decorations.Store, "Running decorations switch version and keep selections");
                     var fail = new CompanionStartup(testHive, store, (file, command) => throw new IOException("Launch failed"));
                     ExpectFailure(() => fail.Enable(Palette.All[2], options));

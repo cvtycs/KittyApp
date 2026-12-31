@@ -9,7 +9,7 @@ namespace BowCursor
 {
     internal sealed partial class Companion
     {
-        readonly Func<Palette> preference;
+        readonly Func<Palette> preference, iconPreference;
         readonly Func<Decorations> sections;
         readonly Action openHub, disable;
         readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
@@ -17,7 +17,8 @@ namespace BowCursor
         readonly FrameMotion motion = new FrameMotion();
         readonly Window[] edges = { new Window(), new Window(), new Window(), new Window() };
         readonly TaskbarTrim bar = new TaskbarTrim();
-        Palette current, edgeColor;
+        readonly ShellTiles tiles = new ShellTiles();
+        Palette current, edgeColor, iconColor;
         Decorations selection, app;
         IntPtr active, hidden;
         Rect previous = Rect.Empty, anchor = Rect.Empty;
@@ -26,9 +27,10 @@ namespace BowCursor
         int corner;
         long nextPreferences, nextBar, dismissMenu, retryAfter;
 
-        internal Companion(Func<Palette> readPreference, Action openHub, Action disable, Func<Decorations> readDecorations)
+        internal Companion(Func<Palette> readPreference, Action openHub, Action disable, Func<Decorations> readDecorations, Func<Palette> readIcons = null)
         {
             preference = readPreference;
+            iconPreference = readIcons;
             sections = readDecorations;
             this.openHub = openHub;
             this.disable = disable;
@@ -41,6 +43,7 @@ namespace BowCursor
             {
                 closed = true;
                 timer.Stop();
+                tiles.Dispose();
                 bar.Dispose();
                 foreach (var edge in edges) edge.Close();
             };
@@ -80,6 +83,7 @@ namespace BowCursor
                 // off an enabled theme for the rest of the session.
                 if (closed) return;
                 HideOverlays();
+                tiles.Reset();
                 bar.Update(null);
                 active = IntPtr.Zero;
                 app = Decorations.None;
@@ -145,6 +149,7 @@ namespace BowCursor
                 nextPreferences = now + 1000;
                 var p = preference();
                 selection = sections();
+                iconColor = (selection & Decorations.Icons) == 0 ? null : iconPreference?.Invoke() ?? p;
                 if (p == null || selection == Decorations.None) { Close(); return; }
                 if (p != current)
                 {
@@ -152,7 +157,8 @@ namespace BowCursor
                     Content = null;
                 }
             }
-            var hwnd = contrast || selection == Decorations.Taskbar ? IntPtr.Zero : GetForegroundWindow();
+            const Decorations barOptions = Decorations.Taskbar | Decorations.TaskIcons;
+            var hwnd = contrast || (selection & ~barOptions) == 0 ? IntPtr.Zero : GetForegroundWindow();
             if (active != hwnd)
             {
                 active = hwnd;
@@ -162,16 +168,24 @@ namespace BowCursor
                 if (menu) Content = null;
                 menu = false;
             }
-            bool track = !contrast && (selection & app) != 0 && hidden != hwnd;
-            var interval = TimeSpan.FromMilliseconds(track ? 32 : 125);
+            bool track = !contrast && app != Decorations.StartIcons && (selection & app) != 0 && hidden != hwnd;
+            bool start = app == Decorations.StartIcons && (selection & Decorations.StartIcons) != 0;
+            bool home = app == Decorations.Explorer && (selection & Decorations.HomeIcons) != 0;
+            var interval = TimeSpan.FromMilliseconds(track || start || home ? 32 : 100);
             if (timer.Interval != interval) timer.Interval = interval;
 
-            bool moving = (track || (now >= nextBar && (selection & Decorations.Taskbar) != 0)) && Moving();
+            bar.CheckDrag();
+            bool moving = (track || home || (now >= nextBar && (selection & barOptions) != 0)) && Moving();
             if (!moving && now >= nextBar)
             {
                 nextBar = now + 500;
-                bar.Update(!contrast && (selection & Decorations.Taskbar) != 0 ? current : null);
+                bool icons = (selection & Decorations.TaskIcons) != 0;
+                bool lace = (selection & Decorations.Taskbar) != 0;
+                bar.Update(contrast || !(icons || lace) ? null : icons ? iconColor : current, icons, lace);
             }
+            if ((start || home) && !contrast && !moving && iconColor != null)
+                tiles.Update(hwnd, start, iconColor, now);
+            else tiles.Reset();
             Rect bounds = Rect.Empty, work = Rect.Empty;
             double scale = 1;
             if (!track || (!moving && !ReadFrame(hwnd, out bounds, out work, out scale)) ||

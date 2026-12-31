@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -16,6 +17,7 @@ namespace BowCursor
     // Explorer's windows, settings, and z-order are never modified.
     internal sealed class TaskbarTrim : IDisposable
     {
+        static readonly Stopwatch clock = Stopwatch.StartNew();
         [StructLayout(LayoutKind.Sequential)]
         struct Bounds
         {
@@ -32,6 +34,10 @@ namespace BowCursor
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [StructLayout(LayoutKind.Sequential)] struct CursorPoint { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint point);
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out Bounds bounds, int cb);
 
@@ -79,20 +85,22 @@ namespace BowCursor
                 bar.Right <= work.Left + 2 || bar.Left >= work.Right - 2;
         }
 
-        // Cache only geometry and the shell's control class. Never read names,
-        // window titles, executable paths, or text from a running application.
+        // Only the opt-in icon mode requests shell IDs. Some IDs are paths,
+        // so resolve them locally and retain only a role, never IDs or titles.
         internal readonly struct ButtonInfo
         {
             public readonly Rect Bounds;
             public readonly bool App;
-            public ButtonInfo(Rect bounds, string controlClass)
+            public readonly string Role;
+            public ButtonInfo(Rect bounds, string controlClass, string id = null)
             {
                 Bounds = bounds;
                 App = controlClass == "Taskbar.TaskListButtonAutomationPeer";
+                Role = App && !string.IsNullOrEmpty(id) ? ShellIconMap.Role(id) : null;
             }
         }
 
-        static ButtonInfo[] Buttons(IntPtr taskbar)
+        static ButtonInfo[] Buttons(IntPtr taskbar, bool replaceIcons)
         {
             try
             {
@@ -100,6 +108,7 @@ namespace BowCursor
                 var request = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
                 request.Add(AutomationElement.BoundingRectangleProperty);
                 request.Add(AutomationElement.ClassNameProperty);
+                if (replaceIcons) request.Add(AutomationElement.AutomationIdProperty);
                 var controls = new[] { ControlType.Button, ControlType.SplitButton, ControlType.ListItem,
                     ControlType.TabItem, ControlType.CheckBox, ControlType.RadioButton, ControlType.Edit,
                     ControlType.Text, ControlType.MenuItem, ControlType.ComboBox, ControlType.Hyperlink };
@@ -108,7 +117,8 @@ namespace BowCursor
                 using (request.Activate())
                 {
                     return root.FindAll(TreeScope.Descendants, filter).Cast<AutomationElement>()
-                        .Select(e => new ButtonInfo(e.Cached.BoundingRectangle, e.Cached.ClassName))
+                        .Select(e => new ButtonInfo(e.Cached.BoundingRectangle, e.Cached.ClassName,
+                            replaceIcons ? e.Cached.AutomationId : null))
                         .Where(b => !b.Bounds.IsEmpty && b.Bounds.Width > 0 && b.Bounds.Height > 0).ToArray();
                 }
             }
@@ -137,82 +147,130 @@ namespace BowCursor
             return length >= 84 ? new Rect(Math.Round(start), 0, Math.Floor(length), bar.Height / scale) : Rect.Empty;
         }
 
-        // A small ribbon beside each app works even for buttons whose native
-        // icon Windows takes from a running process instead of its shortcut.
-        internal static double[] Ribbons(Rect bar, double scale, ButtonInfo[] buttons)
+        // Only compact app buttons have a reliable icon center. Labelled or
+        // cropped buttons, the tray, Start, Search and the clock stay native.
+        internal static (Rect Plate, string Role)[] Slots(Rect bar, double scale, ButtonInfo[] buttons)
         {
-            if (bar.Height >= bar.Width || bar.Height < 36 * scale) return Array.Empty<double>();
-            return buttons.Where(b => b.App && bar.Contains(b.Bounds) && b.Bounds.Width >= 36 * scale &&
+            if (bar.Height >= bar.Width || bar.Height < 36 * scale) return Array.Empty<(Rect, string)>();
+            var slots = buttons.Where(b => b.App && bar.Contains(b.Bounds) && b.Bounds.Width >= 36 * scale &&
                     b.Bounds.Width <= 64 * scale && b.Bounds.Height >= 32 * scale)
-                .Select(b => Math.Round((b.Bounds.Left + b.Bounds.Width / 2 - bar.Left) / scale) - 10)
-                .Distinct().OrderBy(x => x).ToArray();
+                .Select(b =>
+                {
+                    var box = b.Bounds;
+                    double side = Math.Min(32, Math.Min(box.Width / scale - 4, box.Height / scale - 10));
+                    double x = (box.Left + box.Width / 2 - bar.Left) / scale;
+                    double y = (box.Top + box.Height / 2 - bar.Top) / scale;
+                    return (Plate: new Rect(x - side / 2, y - side / 2, side, side), b.Role);
+                })
+                .Distinct().OrderBy(slot => slot.Plate.Left).ToArray();
+            // The shell can expose both old and new positions during an
+            // animation. Wait for the next snapshot instead of mixing icons.
+            for (int i = 1; i < slots.Length; i++)
+                if (slots[i - 1].Plate.IntersectsWith(slots[i].Plate)) return Array.Empty<(Rect, string)>();
+            return slots;
         }
 
-        public static DrawingImage Preview(Palette p, double width = 660, double height = 48, double freeWidth = 0)
-            => Draw(p, width, height, new Rect(0, 0, freeWidth > 0 ? freeWidth : width, height));
+        public static DrawingImage Preview(Palette p, double width = 660, double height = 48, double freeWidth = 0,
+            bool replaceIcons = false, bool lace = true)
+        {
+            double free = Math.Min(width, freeWidth > 0 ? freeWidth : replaceIcons ? width / 2 : width);
+            var space = new Rect(0, 0, free, height);
+            if (!replaceIcons) return Draw(p, width, height, space, lace: lace);
+            var roles = new[] { "explorer", "chrome", "vscode", "edge", "telegram", "steam", "discord" };
+            double start = lace ? free + 14 : 8;
+            int count = Math.Min(roles.Length, (int)((width - start) / 44));
+            start = Math.Max(start, (width - count * 44) / 2 + 6);
+            var sample = roles.Take(count).Select((role, i) =>
+                (new Rect(start + i * 44, height / 2 - 16, 32, 32), role)).ToArray();
+            return Draw(p, width, height, space, slots: sample, replaceIcons: true, lace: lace);
+        }
 
         internal static DrawingImage Draw(Palette p, double width, double height, Rect space, bool top = false,
-            double[] ribbons = null)
+            (Rect Plate, string Role)[] slots = null, bool replaceIcons = false, bool lace = true)
         {
             return Ink.Picture(p, width, height, ink =>
             {
-                var dc = ink.Dc;
-                dc.PushOpacity(.11);
-                dc.DrawRectangle(p.Main, null, new Rect(0, 0, width, height));
-                dc.Pop();
-                if (top) dc.PushTransform(new MatrixTransform(1, 0, 0, -1, 0, height));
-                // The center of a button stays clear. Along the edge a translucent
-                // satin border fades to transparent within the first few pixels.
-                var blush = Ink.Fade(p.Soft, p.Main, 90);
-                blush.GradientStops[1].Color = Colors.Transparent;
-                dc.PushOpacity(.43);
-                dc.DrawRectangle(blush, null, new Rect(0, 0, width, Math.Min(11, height * .25)));
-                dc.Pop();
-                dc.PushOpacity(.88);
-                dc.DrawRectangle(p.Main, null, new Rect(0, 0, width, 1));
-                dc.Pop();
-                double count = Math.Max(1, Math.Round(width / 18)), step = width / count;
-                for (int i = 0; i < count; i++)
+                if (lace) DrawLace(ink, width, height, space, top);
+                if (slots == null || !(replaceIcons || lace)) return;
+                var rim = new Pen(p.Main, 1.15);
+                var white = new Pen(Ink.White, 2.6);
+                var fill = Ink.Fade(p.Mist, p.Tint, 70);
+                foreach (var slot in slots)
                 {
-                    double x = step * (i + .5);
-                    bool clear = !space.IsEmpty && x > space.Left + 9 && x < space.Right - 9;
-                    dc.PushOpacity(clear ? .97 : .74);
-                    dc.PushTransform(new TranslateTransform(x, 0));
-                    dc.PushTransform(new ScaleTransform(step / 18, (clear ? 1 : .72) * Math.Min(1, height / 40)));
-                    ink.Path("M-9 0 C-8 9 8 9 9 0", p.Soft, Ink.White, .85);
-                    ink.Path("M-9 0 Q0 9 9 0Z", p.Main);
-                    ink.Oval(0, 3.6, 1.15, 1.15, Ink.White);
-                    dc.Pop(); dc.Pop(); dc.Pop();
-                }
-                if (top) dc.Pop();
-                if (ribbons != null)
-                    foreach (double x in ribbons)
-                        ink.Bow(x, Math.Max(8, height / 2 - 12), 14, -20, true, 6);
-                if (space.IsEmpty) return;
-                double center = space.Left + space.Width / 2;
-                double size = Math.Min(42, height * .84);
-                double y = height * (top ? .44 : .56);
-                dc.PushOpacity(.19);
-                dc.PushOpacityMask(new LinearGradientBrush(new GradientStopCollection {
-                    new GradientStop(Colors.Transparent, 0), new GradientStop(Colors.White, .24),
-                    new GradientStop(Colors.White, .76), new GradientStop(Colors.Transparent, 1)
-                }, 0));
-                dc.DrawRectangle(p.Soft, null, space);
-                dc.Pop(); dc.Pop();
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    for (int n = 0; n < 4; n++)
+                    var plate = slot.Plate;
+                    if (replaceIcons)
                     {
-                        double offset = size * (.84 + .61 * n);
-                        if (offset > space.Width / 2 - 9) break;
-                        double x = center + side * offset;
-                        if (n % 2 == 0) ink.Heart(x, y + size * .04, size * (n == 0 ? .31 : .21), side * 16,
-                            n == 0 ? p.Main : p.Soft, Ink.White, 3.8);
-                        else ink.Sparkle(x, y - size * .12, size * (n == 1 ? .23 : .16), -side * 8, Ink.Gold, Ink.White);
+                        double radius = plate.Width * .24;
+                        ink.Dc.DrawRoundedRectangle(null, white, plate, radius, radius);
+                        ink.Dc.DrawRoundedRectangle(slot.Role == null ? null : fill, rim, plate, radius, radius);
+                        if (slot.Role != null)
+                        {
+                            ink.Dc.DrawImage(ShellIconMap.Preview(slot.Role, p, (int)plate.Width), plate);
+                            continue;
+                        }
                     }
+                    // Unknown app: preserve the entire center for its actual logo.
+                    ink.Bow(plate.Left + 5, plate.Top + 3, 13, -20, true, 6);
                 }
-                ink.Kitty(center, y, size, -5, true, true);
             });
+        }
+
+        static void DrawLace(Ink ink, double width, double height, Rect space, bool top)
+        {
+            var p = ink.P;
+            var dc = ink.Dc;
+            dc.PushOpacity(.11);
+            dc.DrawRectangle(p.Main, null, new Rect(0, 0, width, height));
+            dc.Pop();
+            if (top) dc.PushTransform(new MatrixTransform(1, 0, 0, -1, 0, height));
+            // The center of a button stays clear. Along the edge a translucent
+            // satin border fades to transparent within the first few pixels.
+            var blush = Ink.Fade(p.Soft, p.Main, 90);
+            blush.GradientStops[1].Color = Colors.Transparent;
+            dc.PushOpacity(.43);
+            dc.DrawRectangle(blush, null, new Rect(0, 0, width, Math.Min(11, height * .25)));
+            dc.Pop();
+            dc.PushOpacity(.88);
+            dc.DrawRectangle(p.Main, null, new Rect(0, 0, width, 1));
+            dc.Pop();
+            double count = Math.Max(1, Math.Round(width / 18)), step = width / count;
+            for (int i = 0; i < count; i++)
+            {
+                double x = step * (i + .5);
+                bool clear = !space.IsEmpty && x > space.Left + 9 && x < space.Right - 9;
+                dc.PushOpacity(clear ? .97 : .74);
+                dc.PushTransform(new TranslateTransform(x, 0));
+                dc.PushTransform(new ScaleTransform(step / 18, (clear ? 1 : .72) * Math.Min(1, height / 40)));
+                ink.Path("M-9 0 C-8 9 8 9 9 0", p.Soft, Ink.White, .85);
+                ink.Path("M-9 0 Q0 9 9 0Z", p.Main);
+                ink.Oval(0, 3.6, 1.15, 1.15, Ink.White);
+                dc.Pop(); dc.Pop(); dc.Pop();
+            }
+            if (top) dc.Pop();
+            if (space.IsEmpty) return;
+            double center = space.Left + space.Width / 2;
+            double size = Math.Min(42, height * .84);
+            double y = height * (top ? .44 : .56);
+            dc.PushOpacity(.19);
+            dc.PushOpacityMask(new LinearGradientBrush(new GradientStopCollection {
+                new GradientStop(Colors.Transparent, 0), new GradientStop(Colors.White, .24),
+                new GradientStop(Colors.White, .76), new GradientStop(Colors.Transparent, 1)
+            }, 0));
+            dc.DrawRectangle(p.Soft, null, space);
+            dc.Pop(); dc.Pop();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int n = 0; n < 4; n++)
+                {
+                    double offset = size * (.84 + .61 * n);
+                    if (offset > space.Width / 2 - 9) break;
+                    double x = center + side * offset;
+                    if (n % 2 == 0) ink.Heart(x, y + size * .04, size * (n == 0 ? .31 : .21), side * 16,
+                        n == 0 ? p.Main : p.Soft, Ink.White, 3.8);
+                    else ink.Sparkle(x, y - size * .12, size * (n == 1 ? .23 : .16), -side * 8, Ink.Gold, Ink.White);
+                }
+            }
+            ink.Kitty(center, y, size, -5, true, true);
         }
 
         sealed class Layer
@@ -220,14 +278,15 @@ namespace BowCursor
             public readonly Window Window = new Window();
             readonly Image image = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill };
             Task<ButtonInfo[]> probe;
-            double[] ribbons = Array.Empty<double>();
-            DateTime nextProbe, freshUntil, earliestProbe;
+            (Rect Plate, string Role)[] slots = Array.Empty<(Rect, string)>();
+            long nextProbe, freshUntil, earliestProbe, probeExpires;
             IntPtr lastForeground, handle;
             Rect probedBar;
             Rect space = Rect.Empty, position = Rect.Empty;
             double dpi;
             int edge;
             Palette color;
+            bool icons, lace;
 
             public Layer()
             {
@@ -236,48 +295,78 @@ namespace BowCursor
                 Window.Content = image;
             }
 
-            public void Update(IntPtr tray, Rect bar, Rect work, double scale, Palette palette)
+            public bool ProbeReady => probe != null && probe.IsCompleted;
+
+            public bool OverApp(Point pointer)
+            {
+                if (!position.Contains(pointer)) return false;
+                var local = new Point((pointer.X - position.Left) / dpi, (pointer.Y - position.Top) / dpi);
+                foreach (var slot in slots)
+                    if (Rect.Inflate(slot.Plate, 6, 8).Contains(local)) return true;
+                return false;
+            }
+
+            // A probe that was already running must never repaint old icons
+            // over reordered buttons, even if the tray itself didn't move.
+            public void Invalidate()
+            {
+                probedBar = Rect.Empty;
+                freshUntil = nextProbe = -1;
+            }
+
+            public void Update(IntPtr tray, Rect bar, Rect work, double scale, Palette palette,
+                bool replaceIcons, bool drawLace)
             {
                 bool vertical = bar.Height > bar.Width;
                 int orient = vertical ? (bar.Left >= work.Right - 2 ? 3 : 1) : (bar.Top >= work.Bottom - 2 ? 0 : 2);
                 bool moved = position != bar || scale != dpi || orient != edge;
-                var available = moved ? Rect.Empty : space;
-                var marks = moved ? Array.Empty<double>() : ribbons;
-                var now = DateTime.UtcNow;
-                if (probe != null && probe.IsCompleted)
+                if (moved || icons != replaceIcons) Invalidate();
+                var available = space;
+                var marks = slots;
+                long now = clock.ElapsedMilliseconds;
+                if (ProbeReady)
                 {
-                    if (bar == probedBar && !probe.IsFaulted)
+                    if (bar == probedBar && !probe.IsFaulted && now <= probeExpires)
                     {
                         var buttons = probe.Result;
                         available = Gap(bar, scale, buttons.Select(b => b.Bounds).ToArray());
-                        marks = Ribbons(bar, scale, buttons);
+                        marks = Slots(bar, scale, buttons);
+                        freshUntil = probeExpires;
                     }
                     probe = null;
-                    freshUntil = now.AddSeconds(7);
                 }
-                if (now > freshUntil) { available = Rect.Empty; marks = Array.Empty<double>(); }
+                if (now > freshUntil) { available = Rect.Empty; marks = Array.Empty<(Rect, string)>(); }
                 var foreground = GetForegroundWindow();
                 if (!vertical && probe == null && (moved || now >= nextProbe ||
                     (foreground != lastForeground && now >= earliestProbe)))
                 {
                     lastForeground = foreground;
                     probedBar = bar;
-                    probe = Task.Run(() => Buttons(tray));
-                    earliestProbe = now.AddSeconds(1.5);
-                    nextProbe = now.AddSeconds(5);
+                    probe = Task.Run(() => Buttons(tray, replaceIcons));
+                    probeExpires = now + (replaceIcons ? 3000 : 7000);
+                    earliestProbe = now + (replaceIcons ? 500 : 1500);
+                    nextProbe = now + (replaceIcons ? 1500 : 5000);
                 }
-                if (moved || color != palette || space != available || !ribbons.SequenceEqual(marks))
+                if (moved || color != palette || space != available || !slots.SequenceEqual(marks) ||
+                    icons != replaceIcons || lace != drawLace)
                 {
                     double width = (vertical ? bar.Height : bar.Width) / scale;
                     double height = (vertical ? bar.Width : bar.Height) / scale;
-                    ribbons = marks;
-                    image.Source = Draw(palette, width, height, available, orient == 2, ribbons);
+                    slots = marks;
+                    icons = replaceIcons;
+                    lace = drawLace;
+                    image.Source = Draw(palette, width, height, available, orient == 2, slots, icons, lace);
                     image.LayoutTransform = vertical ? new RotateTransform(orient * 90) : Transform.Identity;
                     position = bar;
                     dpi = scale;
                     edge = orient;
                     space = available;
                     color = palette;
+                }
+                if (!lace && slots.Length == 0)
+                {
+                    if (Window.IsVisible) Window.Hide();
+                    return;
                 }
                 if (moved || !Window.IsVisible)
                 {
@@ -288,11 +377,72 @@ namespace BowCursor
             }
         }
 
-        readonly Dictionary<IntPtr, Layer> layers = new Dictionary<IntPtr, Layer>();
-        bool closed;
-        public void Update(Palette color)
+        internal sealed class DragState
         {
-            if (closed || (color == null && layers.Count == 0)) return;
+            Point? origin;
+            public bool Pressed => origin.HasValue;
+            public bool Moving { get; private set; }
+            public void Sample(Point pointer, bool down)
+            {
+                if (!down) { origin = null; Moving = false; return; }
+                if (!Pressed) origin = pointer;
+                if ((pointer - origin.Value).LengthSquared >= 16) Moving = true;
+            }
+        }
+
+        readonly Dictionary<IntPtr, Layer> layers = new Dictionary<IntPtr, Layer>();
+        readonly DragState drag = new DragState();
+        bool closed, replace, decorated;
+        Palette current;
+        long resume;
+
+        public void CheckDrag()
+        {
+            if (closed || !replace || layers.Count == 0) return;
+            bool wasMoving = drag.Moving;
+            if (GetCursorPos(out var point))
+            {
+                var pointer = new Point(point.X, point.Y);
+                // Sample only the primary mouse button while over a taskbar
+                // app or finishing its drag. No global input hooks.
+                bool sample = drag.Pressed;
+                if (!sample)
+                    foreach (var layer in layers.Values)
+                        if (layer.OverApp(pointer)) { sample = true; break; }
+                if (sample)
+                {
+                    const int swapButtons = 23, leftButton = 1, rightButton = 2;
+                    int primary = GetSystemMetrics(swapButtons) == 0 ? leftButton : rightButton;
+                    drag.Sample(pointer, GetAsyncKeyState(primary) < 0);
+                }
+            }
+            else drag.Sample(default, false);
+            if (drag.Moving)
+            {
+                if (!wasMoving)
+                    foreach (var layer in layers.Values)
+                    {
+                        layer.Invalidate();
+                        if (layer.Window.IsVisible) layer.Window.Hide();
+                    }
+                return;
+            }
+            if (wasMoving) resume = clock.ElapsedMilliseconds + 120;
+            if (resume != 0 || layers.Values.Any(layer => layer.ProbeReady))
+                Update(current, replace, decorated);
+        }
+
+        public void Update(Palette color, bool replaceIcons = false, bool lace = true)
+        {
+            if (closed) return;
+            if (!replaceIcons && !lace) color = null;
+            current = color;
+            replace = replaceIcons && color != null;
+            decorated = lace;
+            if (!replace) drag.Sample(default, false);
+            if (replace && (drag.Moving || clock.ElapsedMilliseconds < resume)) return;
+            resume = 0;
+            if (color == null && layers.Count == 0) return;
             var seen = new HashSet<IntPtr>();
             if (color != null)
             {
@@ -311,7 +461,7 @@ namespace BowCursor
                         try { scale = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
                         catch (EntryPointNotFoundException) { }
                         if (!layers.TryGetValue(hwnd, out var layer)) layers[hwnd] = layer = new Layer();
-                        layer.Update(hwnd, visibleBar, info.Work.Rect, scale, color);
+                        layer.Update(hwnd, visibleBar, info.Work.Rect, scale, color, replace, lace);
                         seen.Add(hwnd);
                     }
                 }

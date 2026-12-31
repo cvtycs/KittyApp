@@ -11,6 +11,53 @@ namespace BowCursor
             {
                 switch (role)
                 {
+                    case "clock":
+                        Disc(candy);
+                        d.Oval(50, 50, 35, 35, White, line, pen);
+                        d.Stroke("M50 25 V51 L68 62", line, 7);
+                        d.Oval(50, 51, 5, 5, p.Main, line, 2);
+                        Bow(74, 19, 39, 18);
+                        break;
+                    case "spotify":
+                        Disc(Fade(Ink.Color("#94F3B1"), Lagoon, 80));
+                        d.Stroke("M20 33 Q48 22 80 37 M23 49 Q50 39 76 52 M27 64 Q50 56 70 67", line, 7);
+                        Bow(73, 74, 42, -18);
+                        break;
+                    case "notion":
+                        Shape("M8 16 L72 9 L91 22 V84 L25 91 L8 76Z", milk);
+                        d.Path("M25 29 L91 22 V84 L25 91Z", White, line, pen);
+                        d.Stroke("M40 77 V41 L76 73 V37 M34 42 L42 41 M72 37 L81 36", line, 7);
+                        Bow(25, 23, 42, -16);
+                        break;
+                    case "happ":
+                        Card(7, 7, 86, 86, 23, Fade(Ink.Color("#473747"), line, 80));
+                        d.Path("M38 18 H51 L43 42 H60 L67 18 H80 L61 82 H48 L56 55 H39 L31 82 H18Z", White);
+                        Bow(73, 68, 40, -19);
+                        break;
+                    case "xampp":
+                        Card(7, 7, 86, 86, 22, Fade(Apricot, Coral, 85));
+                        d.Stroke("M34 34 L66 66 M66 34 L34 66", White, 10);
+                        foreach (var x in new[] { 31, 69 }) foreach (var y in new[] { 31, 69 })
+                            d.Oval(x, y, 10, 10, null, White, 7);
+                        Bow(71, 23, 38, 17);
+                        break;
+                    case "codex":
+                        Shape("M23 79 C-1 75 4 41 22 38 C27 5 76 3 81 39 C102 44 97 80 76 80Z", Fade(Sky, Violet, 65));
+                        d.Stroke("M28 42 L42 54 L28 66 M51 65 H68", White, 6);
+                        Bow(69, 25, 40, 20);
+                        break;
+                    case "chatgpt":
+                        Disc(Fade(Lagoon, Sea, 75));
+                        for (int i = 0; i < 6; i++)
+                            d.At(50, 50, 1, i * 60, () => d.Stroke("M-12 0 V-16 C-12 -37 18 -38 21 -18 L11 -12", White, 5));
+                        Bow(76, 76, 38, -18);
+                        break;
+                    case "obs":
+                        Disc(Fade(Ink.Color("#514652"), line, 90));
+                        for (int i = 0; i < 3; i++)
+                            d.At(50, 50, 1, i * 120, () => d.Path("M0 0 C-35 -7 -16 -46 6 -33 C-12 -31 -7 -10 14 -14 Q11 -2 0 0Z", White));
+                        Bow(74, 72, 39, -15);
+                        break;
                     case "chrome":
                         Disc(candy);
                         // The three arms meet tangentially under the centre portrait.

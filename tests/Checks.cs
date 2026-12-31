@@ -88,6 +88,8 @@ static partial class Checks
             IconManagement();
             InstallationTests();
             CleanupTests();
+            ShellRefreshTests();
+            ShellLayoutTests();
             CompanionStartupTests();
             CompanionTests();
             TaskbarTrimTests();

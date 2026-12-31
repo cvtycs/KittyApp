@@ -46,10 +46,14 @@ static partial class Checks
                 string doc = Directory.CreateDirectory(Path.Combine(simulation, "Documents")).FullName;
                 File.SetAttributes(doc, File.GetAttributes(doc) | FileAttributes.ReadOnly);
                 string ini = Path.Combine(doc, "desktop.ini");
-                File.WriteAllText(ini, "\r\n[.ShellClassInfo]\r\nIconResource=user.ico,0\r\nInfoTip=Тест\r\n", Encoding.Unicode);
+                File.WriteAllText(ini, "\r\n[.ShellClassInfo]\r\nIconResource=user.ico,0\r\nInfoTip=Тест\r\n" +
+                    "IconFile=%SystemRoot%\\system32\\shell32.dll\r\nIconIndex=-235\r\n[ViewState]\r\nMode=1\r\n", Encoding.Unicode);
                 File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
                 var desktop = File.ReadAllBytes(ini);
-                Check(manager.DescribeTargets().Any(t => t.Contains("Документы")), "Folder inventory");
+                var inventory = manager.DescribeTargets();
+                Check(inventory.Any(t => t.Contains("Документы")), "Folder inventory");
+                Check(inventory.Any(manager.IsNewCopy) && inventory.Where(manager.IsNewCopy).All(t => t.StartsWith("Пуск / KittyApp")),
+                    "Creating Start menu copies requires an explicit selection");
                 var palette = Palette.All.First();
                 var icon = IconArt.FileBytes("pc", palette);
                 var pack = IconArt.Roles.ToDictionary(role => role, role => icon);
@@ -64,7 +68,11 @@ static partial class Checks
                 using (var link = new ShellShortcut(links[0]))
                     Check(link.Arguments == "example.txt" && link.IconLocation.EndsWith("vscode.ico,0") &&
                         Path.GetFileName(link.TargetPath).Equals("notepad.exe", StringComparison.OrdinalIgnoreCase), "Preserve shortcut metadata");
-                Check(File.ReadAllText(ini).Contains("documents.ico,0") && File.ReadAllText(ini).Contains("InfoTip=Тест"), "Folder metadata");
+                var docLines = File.ReadAllLines(ini);
+                string docIcon = Path.Combine(folder, "Icons", palette.Key, "documents.ico");
+                Check(docLines.Contains("IconResource=" + docIcon + ",0") && docLines.Contains("IconFile=" + docIcon) &&
+                    docLines.Contains("IconIndex=0") && docLines.Contains("InfoTip=Тест") && docLines.Contains("Mode=1") &&
+                    !docLines.Any(line => line.Contains("shell32.dll") || line.Contains("-235")), "Consistent folder icon keys and metadata");
                 Check(File.Exists(extra) && File.ReadAllBytes(common).SequenceEqual(shared), "Public shortcut never edited");
                 string edited = Path.Combine(programs, "KittyApp", "Центр обновления Windows.lnk");
                 File.WriteAllBytes(edited, previousCustom);
@@ -128,15 +136,55 @@ static partial class Checks
                 manager.Restore();
                 Check(!manager.UsesOurFiles() && !File.Exists(ico) && File.ReadAllBytes(links[0]).SequenceEqual(originals[0]),
                     "Restore the original shortcut after moving it back");
+                PinnedFolderIcons(test, folder, simulation, palette, pack);
                 Console.WriteLine("OK    Icons: isolated registry, shortcuts, folder, recolor, corruption, exact restore.");
             }
         }
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(path, false);
-            string doc = Path.Combine(simulation, "Documents");
-            if (Directory.Exists(doc)) File.SetAttributes(doc, FileAttributes.Directory);
+            if (Directory.Exists(simulation))
+                foreach (string dir in Directory.GetDirectories(simulation, "*", SearchOption.AllDirectories))
+                    File.SetAttributes(dir, FileAttributes.Directory);
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
+    }
+
+    static void PinnedFolderIcons(RegistryKey test, string folder, string simulation, Palette palette, Dictionary<string, byte[]> pack)
+    {
+        string Create(string name) => Directory.CreateDirectory(Path.Combine(simulation, name)).FullName;
+        var plain = Create(@"Desktop\Example\assets");
+        var custom = Create(@"Desktop\Example\content");
+        var other = Create(@"Desktop\Example\other");
+        string config = Path.Combine(custom, "desktop.ini");
+        string added = Path.Combine(plain, "desktop.ini");
+        File.WriteAllText(config, "[ViewState]\r\nFolderType=Generic\r\n", Encoding.UTF8);
+        var bytes = File.ReadAllBytes(config);
+        var flags = File.GetAttributes(plain);
+        var iniFlags = File.GetAttributes(config);
+        var pins = new[] { plain, custom, plain, Create("Documents"), Create(@"AppData\Private"), folder, @"\\remote\share" };
+        var manager = new IconManager(test, folder, pinned: pins);
+        var selected = new HashSet<string>(manager.DescribeTargets(IconManager.Group.Folders)
+            .Where(s => s.StartsWith("Быстрый доступ")));
+        Check(selected.Count == 2 && manager.Apply(palette, pack, selected) == 2, "Only eligible, pinned personal folders");
+        Check(!File.Exists(Path.Combine(other, "desktop.ini")) && File.GetAttributes(plain).HasFlag(FileAttributes.ReadOnly)
+            && File.GetAttributes(added).HasFlag(FileAttributes.Hidden | FileAttributes.System)
+            && File.ReadAllBytes(added).Take(2).SequenceEqual(Encoding.Unicode.GetPreamble())
+            && File.ReadAllText(added).Contains("folder.ico,0") && File.ReadAllText(config).Contains("FolderType=Generic"),
+            "Shell attributes, Unicode and existing sections");
+        var reopened = new IconManager(test, folder); // user has unpinned both and restarted
+        Check(!reopened.DescribeTargets().Any(s => s.Contains("Example")), "Former pins are restore-only");
+        reopened.Restore();
+        Check(!File.Exists(added) && File.GetAttributes(plain) == flags && File.GetAttributes(config) == iniFlags &&
+            File.ReadAllBytes(config).SequenceEqual(bytes), "Restore unpinned folders and exact file flags");
+        manager.Apply(palette, pack, selected);
+        File.AppendAllText(added, "InfoTip=Сохранить\r\n", Encoding.Unicode);
+        File.Delete(config);
+        File.WriteAllText(config, "[.ShellClassInfo]\r\nIconResource=user.ico,0\r\n", Encoding.Unicode);
+        var replacement = File.ReadAllBytes(config);
+        new IconManager(test, folder).Restore();
+        Check(File.ReadAllBytes(config).SequenceEqual(replacement), "Leave a manually replaced unpinned desktop.ini intact");
+        Check(File.ReadAllText(added).Contains("InfoTip=Сохранить") && !File.ReadAllText(added).Contains("IconResource=") &&
+            !File.ReadAllText(added).Contains("folder.ico"), "Restore preserves unrelated desktop.ini edits");
     }
 }

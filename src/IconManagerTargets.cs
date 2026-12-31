@@ -14,11 +14,13 @@ namespace BowCursor
         readonly string storage, testRoot;
         public static IconManager Windows() => new IconManager(Registry.CurrentUser, SchemeManager.UserFolder, true);
 
-        internal IconManager(RegistryKey root, string folder, bool live = false)
+        readonly IEnumerable<string> testPins;
+        internal IconManager(RegistryKey root, string folder, bool live = false, IEnumerable<string> pinned = null)
         {
             this.root = root;
             storage = Path.GetFullPath(Path.Combine(folder, "Icons"));
             testRoot = live ? null : Path.GetFullPath(Path.Combine(folder, "TestWindows"));
+            if (!live) testPins = pinned ?? Array.Empty<string>();
         }
 
         string Folder(string name, Environment.SpecialFolder folder) =>
@@ -45,12 +47,15 @@ namespace BowCursor
         sealed class Target
         {
             public Kind Type;
+            public bool RestoreOnly;
             public string Path, Name, Role, Label, Source, Arguments, Executable;
             public string Id => Type + "|" + Path + "|" + Name;
         }
 
         static string AppRole(string name)
         {
+            var matched = ShellIconMap.Role(name);
+            if (matched != null && matched != "hub") return matched;
             var n = name.ToLowerInvariant();
             if (n.Contains("chrome")) return "chrome";
             if (n.Contains("visual studio code") || n.Contains("vscode")) return "vscode";
@@ -134,20 +139,7 @@ namespace BowCursor
             Desktop(bin, "Корзина", "recycle", "empty");
 
             string desktop = Folder("Desktop", Environment.SpecialFolder.DesktopDirectory);
-            void Known(string path, string role, string label)
-            {
-                // Only change existing customized folders. Never create metadata in arbitrary directories.
-                if (!Local(path) || (!checkReferences && (File.GetAttributes(path) & (FileAttributes.ReadOnly | FileAttributes.System)) == 0)) return;
-                var file = Path.Combine(path, "desktop.ini");
-                if (Eligible(file, checkReferences) && !targets.Any(t => t.Path.Equals(file, StringComparison.OrdinalIgnoreCase)))
-                    targets.Add(new Target { Type = Kind.Folder, Path = file, Role = role, Label = "Папки · " + label });
-            }
-            Known(desktop, "desktop", "Рабочий стол");
-            Known(Downloads(), "downloads", "Загрузки");
-            Known(Folder("Documents", Environment.SpecialFolder.MyDocuments), "documents", "Документы");
-            Known(Folder("Pictures", Environment.SpecialFolder.MyPictures), "pictures", "Изображения");
-            Known(Folder("Music", Environment.SpecialFolder.MyMusic), "music", "Музыка");
-            Known(Folder("Videos", Environment.SpecialFolder.MyVideos), "videos", "Видео");
+            AddFolders(targets, desktop, journal, checkReferences);
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             void Personal(string location, string dir, bool recursive)
@@ -221,14 +213,19 @@ namespace BowCursor
             return targets;
         }
 
-        HashSet<string> preview;
+        HashSet<string> preview, optionalCopies;
+        // A newly created Start shortcut is an extra entry, not a change
+        // to an existing pin. Only create these when explicitly ticked.
+        internal bool IsNewCopy(string label) => optionalCopies?.Contains(label) == true;
         [Flags]
         internal enum Group { Desktop = 1, Folders = 2, Shortcuts = 4, All = Desktop | Folders | Shortcuts }
         public string[] DescribeTargets(Group groups = Group.All)
         {
             var targets = Inventory(CanRestore ? ReadJournal() : null);
             preview = new HashSet<string>(targets.Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
-            return targets.Where(t => groups.HasFlag(t.Type == Kind.Folder ? Group.Folders : t.Type == Kind.Desktop
+            optionalCopies = new HashSet<string>(targets.Where(t => t.Type == Kind.Extra && !File.Exists(t.Path))
+                .Select(t => t.Label), StringComparer.Ordinal);
+            return targets.Where(t => !t.RestoreOnly && groups.HasFlag(t.Type == Kind.Folder ? Group.Folders : t.Type == Kind.Desktop
                 ? Group.Desktop : Group.Shortcuts)).Select(t => t.Label).Distinct().OrderBy(s => s).ToArray();
         }
     }

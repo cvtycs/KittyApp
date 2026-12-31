@@ -21,7 +21,9 @@ namespace BowCursor
             ("firefox","Firefox"), ("telegram","Telegram"), ("discord","Discord"),
             ("steam","Steam"), ("terminal","Терминал"), ("notepad","Блокнот"),
             ("paint","Paint"), ("calculator","Калькулятор"), ("mail","Почта"),
-            ("word","Word"), ("excel","Excel"), ("powerpoint","PowerPoint"), ("store","Microsoft Store"), ("app","Приложения")
+            ("word","Word"), ("excel","Excel"), ("powerpoint","PowerPoint"), ("store","Microsoft Store"),
+            ("clock","Часы"), ("spotify","Spotify"), ("notion","Notion"), ("happ","Happ"),
+            ("xampp","XAMPP"), ("codex","Codex"), ("obs","OBS Studio"), ("chatgpt","ChatGPT"), ("app","Приложения")
         };
         public static readonly string[] Roles = Catalog.Select(pair => pair.Key).ToArray();
         public static string Label(string role) => role == "hub" ? "KittyApp" :

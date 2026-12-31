@@ -85,7 +85,7 @@ namespace BowCursor
             if (Overlay.IsVisible || busy) return;
             section = sender == CursorTab ? Section.Cursors : sender == IconTab ? Section.Icons : Section.Themes;
             var applied = section == Section.Themes ? themeColor ?? companion.Active :
-                section == Section.Icons ? icons.Active : desktop?.Active;
+                section == Section.Icons ? icons.Active ?? companion.IconColor : desktop?.Active;
             if (applied != null) selected = applied;
             savedOnly = false;
             Search.Clear();
@@ -160,7 +160,7 @@ namespace BowCursor
                 pack.Title,
                 Cover = pack.Banner(color),
                 Summary = (WithCursors ? Role.All.Length + " курсоров  ·  " : "") +
-                    (WithIcons ? IconArt.Roles.Length + " иконки  ·  " : "") + pack.Variants.Length + " расцветок",
+                    (WithIcons ? IconArt.Roles.Length + " иконка  ·  " : "") + pack.Variants.Length + " расцветок",
                 Rows = new[] { examples.Take(split), examples.Skip(split) }
             };
             var container = new Grid { Margin = new Thickness(0, 0, 0, 16) };

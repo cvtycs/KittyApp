@@ -11,7 +11,9 @@ using Microsoft.Win32;
 namespace BowCursor
 {
     [Flags]
-    internal enum Decorations { None = 0, Explorer = 1, Settings = 2, Store = 4, Taskbar = 8 }
+    internal enum Decorations { None = 0, Explorer = 1, Settings = 2, Store = 4, Taskbar = 8,
+        StartIcons = 16, TaskIcons = 32, HomeIcons = 64,
+        Icons = StartIcons | TaskIcons | HomeIcons }
 
     // The opt-in and its palette are one visible Startup Apps entry. No extra
     // scheduled task or background service is needed for the desktop companion.
@@ -46,15 +48,20 @@ namespace BowCursor
                     if (child == null) throw new IOException("Не удалось открыть KittyApp.");
             });
 
-        const Decorations All = Decorations.Explorer | Decorations.Settings | Decorations.Store | Decorations.Taskbar;
+        const Decorations All = Decorations.Explorer | Decorations.Settings | Decorations.Store | Decorations.Taskbar | Decorations.Icons;
         static bool Valid(Decorations options) => options != Decorations.None && (options & ~All) == 0;
-        static string Args(Palette p, Decorations options) =>
-            Argument + " " + p.Key + " " + ((int)options).ToString(CultureInfo.InvariantCulture);
+        static string Args(Palette p, Decorations options, Palette icons) =>
+            Argument + " " + p.Key + " " + ((int)options).ToString(CultureInfo.InvariantCulture) +
+            ((options & Decorations.Icons) != 0 ? " " + (icons ?? p).Key : "");
         static object Read(RegistryKey key) => key?.GetValue(Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
 
         // Never run or trust executable paths read from startup settings.
-        Palette Parse(object value, out Version version, out Decorations options)
+        Palette Parse(object value, out Version version, out Decorations options) =>
+            Parse(value, out version, out options, out _);
+
+        Palette Parse(object value, out Version version, out Decorations options, out Palette icons)
         {
+            icons = null;
             version = null;
             options = Decorations.None;
             const string separator = "\" " + Argument + " ";
@@ -65,8 +72,15 @@ namespace BowCursor
             string command = "\"" + store.AppPath(version) + separator;
             if (!text.StartsWith(command, StringComparison.OrdinalIgnoreCase)) return null;
             string[] fields = text.Substring(command.Length).Split(' ');
-            if (fields.Length != 2 || !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
+            if (fields.Length < 2 || !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
                 || !Valid((Decorations)bits)) return null;
+            bool extended = ((Decorations)bits & Decorations.Icons) != 0;
+            if (fields.Length != (extended ? 3 : 2)) return null;
+            if (extended)
+            {
+                icons = Palette.All.FirstOrDefault(item => item.Key == fields[2]);
+                if (icons == null) return null;
+            }
             var p = Palette.All.FirstOrDefault(item => item.Key == fields[0]);
             if (p != null) options = (Decorations)bits;
             return p;
@@ -77,6 +91,24 @@ namespace BowCursor
             using (var startup = hive.OpenSubKey(RunKey)) return Parse(Read(startup), out _, out options);
         }
         public Palette Active => Preference(out _);
+        public Palette IconColor
+        {
+            get
+            {
+                using (var startup = hive.OpenSubKey(RunKey))
+                    return Parse(Read(startup), out _, out _, out var icons) != null ? icons : null;
+            }
+        }
+
+        public void SetIcons(Palette color, Decorations selected)
+        {
+            var active = Preference(out var flags);
+            var original = flags & ~Decorations.Icons;
+            var combined = original | (selected & Decorations.Icons);
+            if (combined == flags && selected == 0) return;
+            if (combined == 0) Disable();
+            else Enable(original != 0 ? active : color, combined, color);
+        }
         public Decorations Options { get { Preference(out var flags); return flags; } }
 
         string VerifiedPath() => store.AppPath(store.Installed() ??
@@ -90,7 +122,7 @@ namespace BowCursor
             return null;
         }
 
-        public void Enable(Palette p, Decorations flags)
+        public void Enable(Palette p, Decorations flags, Palette icons = null)
         {
             if (p == null) throw new ArgumentNullException(nameof(p));
             if (!Valid(flags)) throw new ArgumentOutOfRangeException(nameof(flags));
@@ -100,14 +132,14 @@ namespace BowCursor
                 if (old != null && Parse(old, out _, out _) == null)
                     throw new IOException("Название KittyApp в автозагрузке уже занято. Эта запись сохранена.");
                 string path = VerifiedPath();
-                string command = "\"" + path + "\" " + Args(p, flags);
+                string command = "\"" + path + "\" " + Args(p, flags, icons);
                 if (command.Length > 260) throw new IOException("Путь к приложению слишком длинный для автозагрузки.");
                 startup.SetValue(Name, command);
                 try
                 {
                     // A running companion reads palette changes itself.
                     if (EventWaitHandle.TryOpenExisting(instance, out var running)) running.Dispose();
-                    else launch(path, Args(p, flags));
+                    else launch(path, Args(p, flags, icons));
                 }
                 catch
                 {
@@ -126,10 +158,10 @@ namespace BowCursor
         {
             object value;
             using (var startup = hive.OpenSubKey(RunKey)) value = Read(startup);
-            var p = Parse(value, out var old, out var flags);
+            var p = Parse(value, out var old, out var flags, out var icons);
             if (p == null || old >= UpdateStore.Current) return;
             string path = VerifiedPath();
-            string command = "\"" + path + "\" " + Args(p, flags);
+            string command = "\"" + path + "\" " + Args(p, flags, icons);
             if (command.Length > 260) throw new IOException("Слишком длинный путь для автозагрузки.");
             using (var startup = hive.OpenSubKey(RunKey, true))
             {
@@ -150,7 +182,7 @@ namespace BowCursor
                     try { stopped = running.WaitOne(TimeSpan.FromSeconds(3)); }
                     finally { if (Read(startup) == null) startup.SetValue(Name, command); }
                 }
-                if (stopped && Equals(Read(startup), command)) launch(path, Args(p, flags));
+                if (stopped && Equals(Read(startup), command)) launch(path, Args(p, flags, icons));
             }
         }
 
@@ -174,7 +206,7 @@ namespace BowCursor
             if (handle == null) return false;
             try
             {
-                var pet = new Companion(() => Active, () => launch(VerifiedPath(), ""), () => Disable(false), () => Options);
+                var pet = new Companion(() => Active, () => launch(VerifiedPath(), ""), () => Disable(false), () => Options, () => IconColor);
                 pet.Closed += (_, __) =>
                 {
                     handle.Set();
