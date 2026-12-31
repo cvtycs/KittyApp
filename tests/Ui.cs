@@ -34,6 +34,26 @@ static partial class Checks
         Check(!w.InfoPanel.IsVisible, w.InfoText.Text);
     }
 
+    static MainWindow ShowForTest(MainWindow window)
+    {
+        window.ShowActivated = window.ShowInTaskbar = false;
+        window.Opacity = 0;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = window.Top = 0;
+        window.Show();
+        window.Width = 1000; window.Height = 728;
+        ProcessUi();
+        window.UpdateLayout();
+        return window;
+    }
+
+    static void RenderFrame(MainWindow w, string name)
+    {
+        ProcessUi();
+        w.UpdateLayout();
+        Png(w.Frame, "artifacts/" + name + ".png", (int)Math.Round(w.Frame.ActualWidth), (int)Math.Round(w.Frame.ActualHeight));
+    }
+
     static void UpdateUi(Func<Action, MainWindow> create, string folder)
     {
         // No real process, scheduler or network, even when running as administrator.
@@ -129,20 +149,10 @@ static partial class Checks
                 }
                 MainWindow Create(Action cleanup = null)
                 {
-                    var window = new MainWindow(manager, new IconManager(test, folder), pet, pref, cleanup ?? ClearTestData) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
-                    window.Show();
-                    window.Width = 1000; window.Height = 728;
-                    ProcessUi();
-                    window.UpdateLayout();
-                    return window;
+                    return ShowForTest(new MainWindow(manager, new IconManager(test, folder), pet, pref, cleanup ?? ClearTestData));
                 }
                 var w = Create();
-                void Render(string name)
-                {
-                    ProcessUi();
-                    w.UpdateLayout();
-                    Png(w.Frame, "artifacts/" + name + ".png", (int)Math.Round(w.Frame.ActualWidth), (int)Math.Round(w.Frame.ActualHeight));
-                }
+                void Render(string name) => RenderFrame(w, name);
                 void Category(int index)
                 {
                     var links = (Panel)((Grid)w.Packs.Children[0]).Children[2];
@@ -386,6 +396,12 @@ static partial class Checks
                 Render("Cleanup");
                 Press(w.CancelCleanup);
                 Check(File.Exists(pref) && cleanCount == 0, "Cancel without changes");
+                Press(w.PaletteButton);
+                Press((Button)w.Studio.Themes.Children[3]);
+                w.SetPicture(File.ReadAllBytes("artifacts/CompactCatalog.png"));
+                Press(w.Studio.Done);
+                Check(w.Wallpaper.IsVisible && File.Exists(Path.Combine(folder, AppearanceOptions.FileName)),
+                    "Custom appearance before cleanup");
                 Press(w.SettingsButton);
                 Press(w.CleanupButton);
                 Press(w.ConfirmCleanup); WaitForWork(w);
@@ -394,12 +410,16 @@ static partial class Checks
                 Check(w.PaletteName.Text == Palette.All[0].Name, "Reset the preview palette");
                 w.Close();
                 Check(!File.Exists(pref) && !File.Exists(selection) && !File.Exists(favorites), "No settings recreated on close");
+                Check(!File.Exists(Path.Combine(folder, AppearanceOptions.FileName)) &&
+                    !File.Exists(Path.Combine(folder, AppearanceOptions.PictureName)), "Remove owned wallpaper and preferences");
                 w = Create();
                 Press(w.OnlySaved);
                 Check(w.EmptyHub.IsVisible, "No favorites after reset");
                 Render("Empty");
                 w.Close();
                 UpdateUi(Create, folder);
+                using (var profile = test.CreateSubKey("Appearance"))
+                    AppearanceUi(profile, Path.Combine(folder, "Appearance"));
                 Console.WriteLine("OK    UI: theme selections, individual exclusions, cleanup, cancel, close after reset.");
                 Console.WriteLine("OK    UI: help, preview, color, size, background, apply, close and reopen, restore.");
             }

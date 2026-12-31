@@ -70,6 +70,7 @@ namespace BowCursor
             CollectionView.Visibility = ApplyButton.Visibility = hub ? Visibility.Collapsed : Visibility.Visible;
             RestoreButton.Margin = new Thickness(0, 0, hub ? 0 : 12, 0);
             HideToast();
+            ShowTransition(hub ? Hub : CollectionView);
             if (hub)
             {
                 ReleaseCursors();
@@ -169,6 +170,7 @@ namespace BowCursor
             open.SetResourceReference(HeightProperty, "CoverHeight");
             AutomationProperties.SetName(open, pack.Title + " · " + open.ToolTip);
             open.Click += (_, __) => OpenPack(target, color);
+            HoverMotion(open);
             container.Children.Add(open);
             bool favorite = favorites.Contains(pack.Id);
             var save = new Button
@@ -213,8 +215,10 @@ namespace BowCursor
                 preview.SetResourceReference(HeightProperty, "SampleHeight");
                 AutomationProperties.SetName(preview, Caption(page) + " · " + pack.Title);
                 preview.Click += (_, __) => OpenPack(page, color);
+                HoverMotion(preview);
                 links.Children.Add(preview);
             }
+            if (Search.Text.Length == 0) Reveal(links, 0, 8, 290, 50);
             return container;
         }
 

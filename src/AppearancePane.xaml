@@ -1,0 +1,259 @@
+<UserControl x:Class="BowCursor.AppearancePane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:local="clr-namespace:BowCursor"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Foreground="{DynamicResource Ink}" FontSize="14" Background="Transparent">
+    <UserControl.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,19,0,10"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="19"/>
+        </Style>
+        <Style TargetType="Button" x:Key="Choice">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="1"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Box" CornerRadius="8" BorderThickness="1" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Hover}"/>
+                            </Trigger>
+                            <Trigger Property="Selector.IsSelected" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentWash}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Rim}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Box" Property="Opacity" Value=".72"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                            <Border x:Name="Rail" Width="38" Height="22" Background="{DynamicResource Hover}"
+                                    BorderThickness="1" BorderBrush="{DynamicResource Rim}" CornerRadius="12" HorizontalAlignment="Right">
+                                <Ellipse x:Name="Dot" Width="14" Height="14" Margin="3" HorizontalAlignment="Left" Fill="{DynamicResource Muted}"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Rail" Property="Background" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource ActionInk}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Rail" Property="BorderBrush" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="RepeatButton" x:Key="Groove">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent">
+                            <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="IsSnapToTickEnabled" Value="True"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Track x:Name="PART_Track">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource Groove}" Background="{DynamicResource Accent}"/>
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Width="16" Cursor="Hand">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Grid Background="Transparent">
+                                                <Ellipse Width="15" Height="15" Fill="{DynamicResource Accent}" Stroke="White" StrokeThickness="1.5"/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource Groove}" Background="{DynamicResource Hairline}"/>
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <local:GlassBorder Background="{DynamicResource Sheet}" CornerRadius="18" BorderThickness="1" BorderBrush="{DynamicResource Rim}" Padding="0,16,0,14">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Margin="21,0,21,0">
+                <Grid Margin="0,0,-6,13">
+                    <Path Data="{DynamicResource PaletteIcon}" Stroke="{DynamicResource Accent}" StrokeThickness="1.9" StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" HorizontalAlignment="Left" Stretch="Uniform" Width="21" Height="21"/>
+                    <TextBlock Text="Оформление" VerticalAlignment="Center" Margin="32,0,0,1" FontSize="21" FontWeight="Bold"/>
+                    <Button Style="{DynamicResource Small}" x:Name="ClosePane" ToolTip="Закрыть (Esc)" AutomationProperties.Name="Закрыть" HorizontalAlignment="Right">
+                        <Path Style="{DynamicResource Glyph}" Data="{DynamicResource CloseIcon}" Width="14" Height="14"/>
+                    </Button>
+                </Grid>
+                <Border Background="#47000000" Padding="3" CornerRadius="11">
+                    <UniformGrid Rows="1">
+                        <Button Style="{StaticResource Choice}" x:Name="StyleTab" Content="Стиль"/>
+                        <Button Style="{StaticResource Choice}" x:Name="BackgroundTab" Content="Фон"/>
+                        <Button Style="{StaticResource Choice}" x:Name="EffectsTab" Content="Эффекты"/>
+                    </UniformGrid>
+                </Border>
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="21,0,21,16">
+                <Grid>
+                    <StackPanel x:Name="StylePage">
+                        <TextBlock Text="Тема окна" Style="{StaticResource Heading}"/>
+                        <UniformGrid Rows="2" Columns="4" x:Name="Themes" Margin="0,-3"/>
+                        <TextBlock Text="Акцентный цвет" Style="{StaticResource Heading}"/>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" CornerRadius="8" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="7,0" Background="#2A000000">
+                                <TextBox x:Name="Hex" MaxLength="7" Width="67" FontFamily="Consolas" FontSize="14" BorderThickness="0" VerticalAlignment="Center"
+                                         Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Accent}" Background="Transparent"
+                                         AutomationProperties.Name="Акцентный цвет в формате HEX" ToolTip="Свой цвет · #RRGGBB"/>
+                            </Border>
+                            <UniformGrid Rows="1" x:Name="Accents" Margin="0,0,7,0"/>
+                        </DockPanel>
+                        <TextBlock Text="Панели" Style="{StaticResource Heading}"/>
+                        <Border Background="#47000000" Padding="3" CornerRadius="11">
+                            <UniformGrid Rows="1">
+                                <Button x:Name="GlassMode" Style="{StaticResource Choice}" Content="Стекло"/>
+                                <Button x:Name="SolidMode" Style="{StaticResource Choice}" Content="Сплошные"/>
+                            </UniformGrid>
+                        </Border>
+                        <StackPanel x:Name="GlassTools" Margin="0,6,0,0">
+                            <Grid Margin="0,10,0,2">
+                                <TextBlock Text="Прозрачность" FontSize="13"/>
+                                <TextBlock Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                           Text="{Binding Value, ElementName=Transparency, StringFormat={}{0:0} %}"/>
+                            </Grid>
+                            <Slider x:Name="Transparency" Maximum="75" AutomationProperties.Name="Прозрачность"/>
+                            <Grid Margin="0,10,0,2">
+                                <TextBlock Text="Размытие под стеклом" FontSize="13"/>
+                                <TextBlock Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                           Text="{Binding Value, ElementName=Frost, StringFormat={}{0:0} px}"/>
+                            </Grid>
+                            <Slider x:Name="Frost" Maximum="40" AutomationProperties.Name="Размытие под стеклом"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Чтобы увидеть размытие, добавьте изображение во вкладке «Фон»." x:Name="FrostHint"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="BackgroundPage" Visibility="Collapsed">
+                        <TextBlock Text="Фоновое изображение" Style="{StaticResource Heading}"/>
+                        <Button Style="{DynamicResource Base}" x:Name="PickPicture" Padding="0" Height="155"
+                                AutomationProperties.Name="Выбрать изображение" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                            <Grid>
+                                <Border x:Name="PicturePreview" Background="#30000000" CornerRadius="12" BorderBrush="{DynamicResource Rim}" BorderThickness="1"/>
+                                <StackPanel x:Name="EmptyPicture" VerticalAlignment="Center">
+                                    <Path Stroke="{DynamicResource Accent}" Width="32" Height="28" Stretch="Uniform" StrokeThickness="1.7" StrokeLineJoin="Round"
+                                          Data="M6 3 H20 Q23 3 23 6 V18 Q23 21 20 21 H6 Q3 21 3 18 V6 Q3 3 6 3 Z M3 17 L9 11 14 16 17 13 23 19 M18 8 A1.5 1.5 0 1 1 15 8 A1.5 1.5 0 1 1 18 8 Z"/>
+                                    <TextBlock Text="Выбрать файл или перетащить сюда" HorizontalAlignment="Center" Margin="0,12,0,5"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="PNG, JPG или BMP  ·  до 16 МБ" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                                <Border x:Name="ChangePicture" Background="#CF11131B" CornerRadius="9" Padding="14,7" Visibility="Collapsed"
+                                        VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="12">
+                                    <TextBlock Text="Заменить изображение" FontSize="13"/>
+                                </Border>
+                            </Grid>
+                        </Button>
+                        <Grid Margin="0,9,0,6">
+                            <Button x:Name="PastePicture" Style="{DynamicResource Flat}" Content="Вставить из буфера   Ctrl+V" HorizontalAlignment="Left"/>
+                            <Button x:Name="RemovePicture" Style="{DynamicResource Flat}" Content="Убрать" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <StackPanel x:Name="PictureTools">
+                            <Grid Margin="0,10,0,2">
+                                <TextBlock Text="Яркость фона" FontSize="13"/>
+                                <TextBlock Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                           Text="{Binding Value, ElementName=PictureVisibility, StringFormat={}{0:0} %}"/>
+                            </Grid>
+                            <Slider x:Name="PictureVisibility" Maximum="100" AutomationProperties.Name="Яркость фона"/>
+                            <Grid Margin="0,10,0,2">
+                                <TextBlock Text="Размытие фона" FontSize="13"/>
+                                <TextBlock Foreground="{DynamicResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                           Text="{Binding Value, ElementName=Blur, StringFormat={}{0:0} px}"/>
+                            </Grid>
+                            <Slider x:Name="Blur" Maximum="40" AutomationProperties.Name="Размытие фона"/>
+                        </StackPanel>
+                        <CheckBox x:Name="Glow" Content="Мягкое свечение и линии" Margin="0,10,0,0"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,9,0,0"
+                                   Text="Копия хранится на этом компьютере. Исходный файл и обои рабочего стола останутся без изменений."/>
+                    </StackPanel>
+                    <StackPanel x:Name="EffectsPage" Visibility="Collapsed">
+                        <CheckBox x:Name="Animate" Content="Плавные анимации" Margin="0,13,0,0"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="Переходы между разделами, появление карточек и отклик кнопок. Учитываются настройки Windows."/>
+                        <TextBlock Style="{StaticResource Heading}" Text="Переход между разделами"/>
+                        <Border x:Name="TransitionGroup" Background="#47000000" Padding="3" CornerRadius="11">
+                            <UniformGrid Rows="1">
+                                <Button x:Name="Fade" Style="{StaticResource Choice}" Content="Плавный"/>
+                                <Button x:Name="Slide" Style="{StaticResource Choice}" Content="Сдвиг"/>
+                                <Button x:Name="Flip" Style="{StaticResource Choice}" Content="Листание"/>
+                            </UniformGrid>
+                        </Border>
+                        <Border Height="1" Margin="0,22,0,10" Background="{DynamicResource Hairline}"/>
+                        <CheckBox x:Name="Ornaments" Content="Серебряные подвески"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="Цепочки по краям окна и кулоны, которые покачиваются при движении мыши."/>
+                        <TextBlock Text="Частицы на фоне" Style="{StaticResource Heading}"/>
+                        <Border Background="#47000000" Padding="3" CornerRadius="11">
+                            <UniformGrid Rows="1">
+                                <Button x:Name="None" Style="{StaticResource Choice}" Content="Нет"/>
+                                <Button x:Name="Stars" Style="{StaticResource Choice}" Content="Звёзды"/>
+                                <Button x:Name="Snow" Style="{StaticResource Choice}" Content="Снег"/>
+                            </UniformGrid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+            <Border Grid.Row="2" Padding="19,13,21,0" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <Button Style="{DynamicResource Flat}" x:Name="ResetLook" Content="Сбросить" HorizontalAlignment="Left"
+                            ToolTip="Вернуть исходное оформление и убрать свой фон"/>
+                    <Button Style="{DynamicResource Action}" x:Name="Done" Content="Готово" Height="38" FontSize="14" MinWidth="119" HorizontalAlignment="Right"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </local:GlassBorder>
+</UserControl>

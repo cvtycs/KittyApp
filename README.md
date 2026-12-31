@@ -14,6 +14,16 @@
 
 KittyApp opens in the catalog. Pick a collection, try a cursor, or choose exactly which parts of your desktop to change. **Hello Kitty** is the first collection, with **17 cursors, 41 icons, and six colors**. You can apply each set separately and restore your original settings later.
 
+## Window appearance in the preview build
+
+Run [`./preview.ps1`](preview.ps1) in PowerShell from the project directory, then open `artifacts\preview\KittyAppPreview.exe`. The preview uses its own profile in `%LOCALAPPDATA%\KittyAppPreview`. Installation, updates, and applying changes to Windows are disabled.
+
+Click the palette in the title bar or press **Ctrl+,**. Changes appear immediately and save automatically.
+
+- **Стиль** offers eight themes, a custom accent color, and controls for panel transparency and blur.
+- **Фон** starts without a background image. Select a PNG, JPG, or BMP up to 16 MB and 32 megapixels, drag it into the window, or press **Ctrl+V** in the appearance panel. **Убрать** deletes only the copy in the preview profile.
+- **Эффекты** lets you choose transitions, pendants, stars, or snow and turn animations off.
+
 ## Get started
 
 1. Run [KittyApp.exe](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe) from your regular Windows account. Choose **Установить и открыть** to install it for your account and add shortcuts to the desktop and Start menu.

@@ -1,0 +1,164 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+
+namespace BowCursor
+{
+    public partial class MainWindow
+    {
+        bool Moving => look.Motion && SystemParameters.ClientAreaAnimation && IsVisible &&
+            Opacity > 0 && WindowState != WindowState.Minimized;
+
+        void InitializeMotion()
+        {
+            Frame.PreviewMouseMove += (_, e) => Jewelry.React(e.GetPosition(Jewelry));
+            SourceInitialized += (_, __) =>
+            {
+                if (PresentationSource.FromVisual(this) is HwndSource source) source.AddHook(WatchCaption);
+            };
+            Loaded += (_, __) => { ApplyMotion(); Reveal(Workspace, 0, 9, 320); };
+            StateChanged += (_, __) => ApplyMotion();
+            Activated += (_, __) => DrawParticles();
+            Deactivated += (_, __) => DrawParticles();
+            foreach (var button in new[] { PaletteButton, AppearanceButton, HomeTab, CursorTab, IconTab,
+                ThemeTab, OnlySaved, CollapseMenu, UpdatesButton, SettingsButton, HelpButton })
+                HoverMotion(button, button == PaletteButton ? 0 : 2);
+        }
+
+        // The draggable part of WindowChrome receives non-client mouse movement.
+        IntPtr WatchCaption(IntPtr handle, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (message == 0xA0 && Moving) Jewelry.React(Mouse.GetPosition(Jewelry));
+            return IntPtr.Zero;
+        }
+
+        static DoubleAnimation Tween(double from, double to, int ms) => new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
+        };
+
+        void Reveal(FrameworkElement element, double x, double y, int duration, int delay = 0)
+        {
+            if (!Moving) return;
+            var move = new TranslateTransform();
+            element.RenderTransform = move;
+            DoubleAnimation Enter(double from, double to, int ms)
+            {
+                var animation = Tween(from, to, ms + delay);
+                if (delay != 0) animation.EasingFunction = new DelayedEase(delay / (double)(ms + delay));
+                return animation;
+            }
+            if (x != 0) move.BeginAnimation(TranslateTransform.XProperty, Enter(x, 0, duration));
+            if (y != 0) move.BeginAnimation(TranslateTransform.YProperty, Enter(y, 0, duration));
+            element.BeginAnimation(OpacityProperty, Enter(0, (double)element.GetAnimationBaseValue(OpacityProperty), duration));
+        }
+
+        sealed class DelayedEase : IEasingFunction
+        {
+            readonly double delay;
+            public DelayedEase(double delay) => this.delay = delay;
+            public double Ease(double t) => t < delay ? 0 : 1 - Math.Pow((1 - t) / (1 - delay), 3);
+        }
+
+        void ShowTransition(FrameworkElement page)
+        {
+            if (look.Transition == 0) Reveal(page, 0, 0, 380);
+            else if (look.Transition == 1) Reveal(page, page == Hub ? -9 : 9, 0, 255);
+            else Reveal(page, 0, 17, 460);
+        }
+
+        void HoverMotion(Button button, double shift = 0)
+        {
+            var move = new TranslateTransform();
+            button.RenderTransform = move;
+            void Move(bool over)
+            {
+                var property = shift == 0 ? TranslateTransform.YProperty : TranslateTransform.XProperty;
+                double from = (double)move.GetValue(property);
+                double target = over && Moving ? (shift == 0 ? -2 : shift) : 0;
+                move.SetValue(property, target);
+                move.BeginAnimation(property, Moving ? Tween(from, target, over ? 220 : 160) : null);
+            }
+            button.MouseEnter += (_, __) => Move(true);
+            button.MouseLeave += (_, __) => Move(false);
+        }
+
+        void ToggleNavigation(object sender, RoutedEventArgs e)
+        {
+            if (ActualWidth < 942) return;
+            look.Compact = !look.Compact;
+            FitNavigation(true);
+            SaveLookSoon();
+        }
+
+        void FitNavigation(bool animate)
+        {
+            bool narrow = ActualWidth < 942, compact = narrow || look.Compact;
+            double from = Navigation.Width;
+            double to = compact ? 46 : 164;
+            Navigation.Width = to;
+            Navigation.Tag = compact ? "Compact" : null;
+            CollapseMenu.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+            CollapseMenu.Tag = FindResource(compact ? "ExpandIcon" : "CollapseIcon");
+            CollapseMenu.ToolTip = CollapseMenu.Content = compact ? "Развернуть меню" : "Свернуть меню";
+            Navigation.BeginAnimation(WidthProperty, animate && Moving ? Tween(from, to, 215) : null);
+            Workspace.Margin = new Thickness(compact ? 17 : 26, 0, compact ? 17 : 26, 0);
+            Workspace.MaxWidth = Math.Min(1280, Math.Max(720, ActualHeight * 1.47));
+        }
+
+        void ApplyMotion()
+        {
+            Jewelry.Visibility = look.Jewelry ? Visibility.Visible : Visibility.Collapsed;
+            Jewelry.MotionEnabled = Moving;
+            DrawParticles();
+        }
+
+        void ResizeParticles(object sender, SizeChangedEventArgs e)
+        {
+            if (look != null) DrawParticles();
+        }
+        void DrawParticles()
+        {
+            Sparks.Children.Clear();
+            if (look.Particles == 0 || WindowState == WindowState.Minimized || Sparks.ActualWidth <= 0) return;
+            bool snow = look.Particles == 2, animate = Moving && IsActive;
+            var random = new Random(173);
+            double width = Sparks.ActualWidth, height = Sparks.ActualHeight;
+            for (int i = 0; i < (snow ? 46 : 26); i++)
+            {
+                bool star = !snow && i % 4 == 0;
+                double size = star ? 6 + random.NextDouble() * 6 : 1 + random.NextDouble() * 2;
+                Shape speck = star ? (Shape)new Path { Data = (Geometry)FindResource("StarIcon"), Stretch = Stretch.Fill } : new Ellipse();
+                speck.Width = speck.Height = size;
+                speck.Fill = BrushFor("Accent");
+                speck.Opacity = random.NextDouble() * .34 + .14;
+                Canvas.SetLeft(speck, random.NextDouble() * width);
+                double y = random.NextDouble() * height;
+                Canvas.SetTop(speck, y);
+                Sparks.Children.Add(speck);
+                if (!animate) continue;
+                if (snow)
+                {
+                    var drift = new TranslateTransform();
+                    speck.RenderTransform = drift;
+                    double seconds = 16 + random.NextDouble() * 17;
+                    drift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-y - 4, height - y, TimeSpan.FromSeconds(seconds))
+                    {
+                        BeginTime = TimeSpan.FromSeconds(-seconds * y / height), RepeatBehavior = RepeatBehavior.Forever
+                    });
+                }
+                else speck.BeginAnimation(OpacityProperty, new DoubleAnimation(.07, speck.Opacity + .16,
+                    TimeSpan.FromSeconds(1.7 + random.NextDouble() * 3.2))
+                {
+                    BeginTime = TimeSpan.FromSeconds(-i), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+                });
+            }
+        }
+    }
+}

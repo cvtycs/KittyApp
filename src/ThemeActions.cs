@@ -137,8 +137,10 @@ namespace BowCursor
                 int index = i;
                 var entry = choices[i];
                 var selectedPart = picked[i];
-                var symbol = new Image { Width = 36, Height = 36, HorizontalAlignment = HorizontalAlignment.Left,
+                var symbol = new Image { HorizontalAlignment = HorizontalAlignment.Left,
                     Source = i == 0 ? Role.All[0].Draw(selected) : IconArt.Preview(entry.role, selected, 48) };
+                symbol.SetResourceReference(WidthProperty, "PartIcon");
+                symbol.SetResourceReference(HeightProperty, "PartIcon");
                 var tick = new Border
                 {
                     Width = 18, Height = 18, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right,
@@ -160,11 +162,12 @@ namespace BowCursor
                 content.Children.Add(description);
                 var item = new Button
                 {
-                    Style = (Style)FindResource("Base"), Content = content, ToolTip = entry.detail,
+                    Style = (Style)FindResource("Part"), Content = content, ToolTip = entry.detail,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(4), Padding = new Thickness(13,0,13,0),
                     BorderThickness = new Thickness(1), Background = BrushFor(selectedPart ? "AccentWash" : "Surface"),
                     BorderBrush = BrushFor(selectedPart ? "Accent" : "Hairline")
                 };
+                HoverMotion(item);
                 AutomationProperties.SetName(item, entry.name + (picked[i] ? " · выбрано" : " · не выбрано"));
                 item.Click += (_, __) => {
                     picked[index] = !picked[index];

@@ -1,12 +1,13 @@
 <Window x:Class="BowCursor.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:BowCursor"
         Title="KittyApp" Width="1080" Height="764" MinWidth="755" MinHeight="565"
         WindowStyle="None" WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}"
         FontFamily="Segoe UI" Foreground="{DynamicResource Ink}" FontSize="14" TextOptions.TextFormattingMode="Ideal"
         UseLayoutRounding="True" PreviewKeyDown="KeyPressed" Closed="WindowClosed">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="56" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
         <ResourceDictionary Source="Controls.xaml"/>
@@ -22,41 +23,41 @@
             </Style>
         </Grid.Style>
         <Grid.RowDefinitions>
-            <RowDefinition Height="62"/>
+            <RowDefinition Height="56"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <Grid Margin="19,0,10,0">
+        <Grid Grid.RowSpan="2" ClipToBounds="True" IsHitTestVisible="False">
+            <Border x:Name="Ambient"/>
+            <Border x:Name="Wallpaper" Visibility="Collapsed"/>
+            <Border x:Name="Shade">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#76030710" Offset="0"/>
+                        <GradientStop Color="#2C030510" Offset=".35"/>
+                        <GradientStop Color="#06040A16" Offset=".78"/>
+                        <GradientStop Color="#3E060913" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+            </Border>
+            <Canvas x:Name="Sparks" ClipToBounds="True" SizeChanged="ResizeParticles"/>
+        </Grid>
+        <Border Background="#3011141D" BorderThickness="0,0,0,1" BorderBrush="#1CFFFFFF" IsHitTestVisible="False"/>
+        <Grid Margin="17,0,14,0">
             <StackPanel x:Name="BrandBar" Orientation="Horizontal" VerticalAlignment="Center">
-                <Image Width="46" Height="46" x:Name="Logo" Margin="0,0,4,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
-                <Rectangle Height="1" Width="96">
-                    <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#00FF8E94" Offset="0"/>
-                        <GradientStop Color="#64FF8E94" Offset="1"/>
-                    </LinearGradientBrush></Rectangle.Fill>
-                </Rectangle>
-                <Path Fill="#B7797D" Data="{StaticResource StarIcon}" Width="8" Height="8" Stretch="Fill" Margin="18,0,14,0"/>
-                <Path Stroke="#B7797D" Data="M0 4 L4 0 8 4 4 8 Z" VerticalAlignment="Center"/>
-                <Path Stroke="#EB979B" Data="{StaticResource StarIcon}" Width="12" Height="12" Stretch="Fill" Margin="18,0"/>
-                <Path Stroke="#FF9196" Data="{StaticResource HeartIcon}" Width="11" Height="10" StrokeThickness="1.5" Stretch="Fill"/>
-                <Path Stroke="#EB979B" Data="{StaticResource StarIcon}" Width="12" Height="12" Stretch="Fill" Margin="18,0"/>
-                <Path Stroke="#B7797D" Data="M0 4 L4 0 8 4 4 8 Z" VerticalAlignment="Center"/>
-                <Path Fill="#B7797D" Data="{StaticResource StarIcon}" Width="8" Height="8" Stretch="Fill" Margin="14,0,18,0"/>
-                <Rectangle Height="1" Width="96">
-                    <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#64FF8E94" Offset="0"/>
-                        <GradientStop Color="#00FF8E94" Offset="1"/>
-                    </LinearGradientBrush></Rectangle.Fill>
-                </Rectangle>
+                <Image Width="42" Height="42" x:Name="Logo" Margin="0,0,4,0" RenderOptions.BitmapScalingMode="HighQuality"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right"
                         WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button x:Name="PaletteButton" Style="{StaticResource Small}" Click="OpenStudio"
+                        ToolTip="Оформление окна (Ctrl+,)" AutomationProperties.Name="Оформление окна">
+                    <Path Style="{StaticResource Glyph}" Data="{StaticResource PaletteIcon}" StrokeThickness="1.55"/>
+                </Button>
+                <Rectangle Width="1" Height="16" Fill="{DynamicResource Hairline}" Margin="5,0"/>
                 <Button Style="{StaticResource WindowButton}" Click="MinimizeWindow" ToolTip="Свернуть" AutomationProperties.Name="Свернуть">
-                    <Path Data="M0 6 H12" Stroke="{StaticResource Muted}" StrokeThickness="1.3" Height="12" Width="12"/>
+                    <Path Data="M0 6 H12" Stroke="{DynamicResource Muted}" StrokeThickness="1.3" Height="12" Width="12"/>
                 </Button>
                 <Button Style="{StaticResource WindowButton}" Click="ToggleMaximized" ToolTip="Размер окна" AutomationProperties.Name="Размер окна">
-                    <Rectangle Height="11" Width="11" Stroke="{StaticResource Muted}" StrokeThickness="1.3" RadiusX="2" RadiusY="2"/>
+                    <Rectangle Height="11" Width="11" Stroke="{DynamicResource Muted}" StrokeThickness="1.3" RadiusX="2" RadiusY="2"/>
                 </Button>
                 <Button Style="{StaticResource WindowButton}" Click="CloseWindow" ToolTip="Закрыть" AutomationProperties.Name="Закрыть">
                     <Button.Resources><SolidColorBrush x:Key="Hover" Color="#882529"/></Button.Resources>
@@ -69,19 +70,25 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
-            <Border CornerRadius="0,16,0,0" Background="#151518" BorderBrush="#2B2A30" BorderThickness="0,1,1,0">
-                <DockPanel x:Name="Navigation" Width="164" Margin="12,14,12,16">
+            <local:GlassBorder CornerRadius="15" Background="{DynamicResource Sidebar}" Margin="11,10,0,12"
+                               BorderBrush="{DynamicResource Rim}" BorderThickness="1" ClipToBounds="True">
+                <DockPanel x:Name="Navigation" Width="164" Margin="8,9,8,9">
                     <StackPanel DockPanel.Dock="Bottom">
+                        <Button x:Name="AppearanceButton" Style="{StaticResource Nav}" Click="OpenStudio" Tag="{StaticResource PaletteIcon}"
+                                Content="Оформление" ToolTip="Оформление окна (Ctrl+,)"/>
                         <Grid>
                             <Button x:Name="UpdatesButton" Style="{StaticResource Nav}" Click="OpenUpdates" Tag="{StaticResource UpdateIcon}"
                                     Content="Обновления" ToolTip="Обновления KittyApp"/>
                             <Ellipse x:Name="UpdateDot" Width="7" Height="7" HorizontalAlignment="Right" Margin="0,0,7,16"
-                                     Fill="{StaticResource Accent}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                                     Fill="{DynamicResource Accent}" Visibility="Collapsed" IsHitTestVisible="False"/>
                         </Grid>
                         <Button x:Name="HelpButton" Style="{StaticResource Nav}" Click="OpenHelp" Tag="{StaticResource HelpIcon}"
                                 Content="Справка" ToolTip="Как пользоваться (F1)"/>
                         <Button x:Name="SettingsButton" Style="{StaticResource Nav}" Click="OpenSettings" Tag="{StaticResource SettingsIcon}"
                                 Content="Настройки" ToolTip="Настройки"/>
+                        <Rectangle Height="1" Margin="10,8" Fill="{DynamicResource Hairline}"/>
+                        <Button x:Name="CollapseMenu" Style="{StaticResource Nav}" Click="ToggleNavigation" Tag="{StaticResource CollapseIcon}"
+                                Content="Свернуть меню" ToolTip="Свернуть меню"/>
                     </StackPanel>
                     <StackPanel>
                         <Button x:Name="HomeTab" Style="{StaticResource Nav}" Click="ChooseSection" Tag="{StaticResource GridIcon}"
@@ -92,20 +99,20 @@
                                 Content="Иконки" ToolTip="Наборы иконок"/>
                         <Button x:Name="ThemeTab" Style="{StaticResource Nav}" Click="ChooseSection" Tag="{StaticResource LayersIcon}"
                                 Content="Темы" ToolTip="Темы оформления"/>
-                        <Rectangle Height="1" Margin="10,13" Fill="{StaticResource Hairline}"/>
+                        <Rectangle Height="1" Margin="10,8" Fill="{DynamicResource Hairline}"/>
                         <Button x:Name="OnlySaved" Style="{StaticResource Nav}" Click="ChooseSection" Tag="{StaticResource HeartIcon}"
                                 Content="Избранное" ToolTip="Избранные коллекции"/>
                     </StackPanel>
                 </DockPanel>
-            </Border>
-            <Grid Grid.Column="1" Margin="25,0,25,0" MaxWidth="1320" x:Name="Workspace">
+            </local:GlassBorder>
+            <Grid Grid.Column="1" Margin="26,0,26,0" MaxWidth="1280" x:Name="Workspace">
                 <Grid.RowDefinitions>
                     <RowDefinition/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <Grid x:Name="Hub">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="72"/>
+                        <RowDefinition Height="65"/>
                         <RowDefinition/>
                     </Grid.RowDefinitions>
                     <Grid>
@@ -113,25 +120,25 @@
                             <TextBlock x:Name="HubTitle" Style="{StaticResource Title}"/>
                             <Border Style="{StaticResource Count}"><TextBlock x:Name="PackCount"/></Border>
                         </StackPanel>
-                        <Border Background="{StaticResource Surface}" BorderThickness="1" CornerRadius="10"
-                                Width="252" Height="37" HorizontalAlignment="Right">
+                        <local:GlassBorder Background="{DynamicResource Sidebar}" BorderThickness="1" CornerRadius="10"
+                                Width="246" Height="35" HorizontalAlignment="Right">
                             <Border.Style>
                                 <Style TargetType="Border">
-                                    <Setter Property="BorderBrush" Value="{StaticResource Hairline}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
                                     <Style.Triggers>
                                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                         </Trigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
                             <Grid>
-                                <Path Stroke="{StaticResource Muted}" Style="{StaticResource Glyph}" HorizontalAlignment="Left" Margin="12,0,0,0"
+                                <Path Stroke="{DynamicResource Muted}" Style="{StaticResource Glyph}" HorizontalAlignment="Left" Margin="12,0,0,0"
                                       Data="M16 9 A7 7 0 1 1 2 9 A7 7 0 1 1 16 9Z M14 14 L20 20" Width="15" Height="15"/>
-                                <TextBlock x:Name="SearchHint" Foreground="#AAA6B0" VerticalAlignment="Center" FontSize="13" Margin="35,0,0,0"
+                                <TextBlock x:Name="SearchHint" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" FontSize="13" Margin="35,0,0,0"
                                            Text="Поиск по названию или цвету" IsHitTestVisible="False"/>
-                                <TextBox x:Name="Search" Margin="32,0,30,0" VerticalContentAlignment="Center" Foreground="{StaticResource Ink}"
-                                         Background="Transparent" BorderThickness="0" CaretBrush="{StaticResource Ink}" SelectionBrush="{StaticResource Accent}"
+                                <TextBox x:Name="Search" Margin="32,0,30,0" VerticalContentAlignment="Center" Foreground="{DynamicResource Ink}"
+                                         Background="Transparent" BorderThickness="0" CaretBrush="{DynamicResource Ink}" SelectionBrush="{DynamicResource Accent}"
                                          FontSize="13" TextChanged="SearchEdited" AutomationProperties.Name="Поиск по каталогу" MaxLength="100">
                                     <TextBox.Template>
                                         <ControlTemplate TargetType="TextBox">
@@ -144,7 +151,7 @@
                                     <Path Style="{StaticResource Glyph}" Data="{StaticResource CloseIcon}" Width="11" Height="11"/>
                                 </Button>
                             </Grid>
-                        </Border>
+                        </local:GlassBorder>
                     </Grid>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PackScroll">
                         <StackPanel x:Name="Packs" VerticalAlignment="Top"/>
@@ -152,17 +159,17 @@
                     <StackPanel Grid.Row="1" x:Name="EmptyHub" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Image Width="64" Height="64" Source="{Binding ElementName=Logo, Path=Source}" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock x:Name="EmptyCaption" Style="{StaticResource Subtitle}" Margin="0,6,0,0" HorizontalAlignment="Center"/>
-                        <Button Style="{StaticResource Flat}" Click="ClearFilters" Content="Показать все коллекции" Foreground="{StaticResource Accent}" Margin="0,8,0,0"/>
+                        <Button Style="{StaticResource Flat}" Click="ClearFilters" Content="Показать все коллекции" Foreground="{DynamicResource Accent}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Grid>
-                <Grid x:Name="CollectionView" Visibility="Collapsed">
+                <Grid x:Name="CollectionView" Visibility="Collapsed" Margin="0,10,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="65"/>
                         <RowDefinition/>
                     </Grid.RowDefinitions>
-                    <Border x:Name="GalleryHeader" Height="170" CornerRadius="14" Background="{StaticResource Surface}">
-                        <Border CornerRadius="14" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
+                    <local:GlassBorder x:Name="GalleryHeader" Height="170" CornerRadius="14" Background="{DynamicResource Surface}">
+                        <Border CornerRadius="14" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
                             <Border.Background>
                                 <ImageBrush x:Name="Banner" Stretch="Uniform" AlignmentX="Right" AlignmentY="Bottom"/>
                             </Border.Background>
@@ -175,19 +182,19 @@
                                         <Path.RenderTransform><RotateTransform Angle="-9"/></Path.RenderTransform>
                                     </Path>
                                 </StackPanel>
-                                <TextBlock x:Name="HeroSubtitle" FontSize="14" Foreground="{StaticResource Muted}" Margin="1,1,0,0"/>
+                                <TextBlock x:Name="HeroSubtitle" FontSize="14" Foreground="{DynamicResource Muted}" Margin="1,1,0,0"/>
                                 <StackPanel x:Name="ColorPicker" Orientation="Horizontal" Margin="-3,13,0,0">
                                     <StackPanel x:Name="Swatches" Orientation="Horizontal"/>
-                                    <TextBlock x:Name="PaletteName" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+                                    <TextBlock x:Name="PaletteName" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
                                                VerticalAlignment="Center" Margin="10,0,0,0"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
-                    </Border>
+                    </local:GlassBorder>
                     <Grid x:Name="GalleryBar" Grid.Row="1" Margin="0,1,0,0">
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="CatalogButton" Style="{StaticResource Small}" Margin="0,0,10,0" Click="BackToHub"
-                                    ToolTip="Вернуться в каталог" AutomationProperties.Name="Вернуться в каталог" Background="{StaticResource Raised}">
+                                    ToolTip="Вернуться в каталог" AutomationProperties.Name="Вернуться в каталог" Background="{DynamicResource Raised}">
                                 <Path Style="{StaticResource Glyph}" Data="{StaticResource BackIcon}" Width="17" Height="15"/>
                             </Button>
                             <TextBlock x:Name="GalleryTitle" Style="{StaticResource Title}">Курсоры</TextBlock>
@@ -196,12 +203,12 @@
                             </Border>
                         </StackPanel>
                         <StackPanel x:Name="ThemeTools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
-                            <Button Style="{StaticResource Flat}" Content="Выбрать всё" Click="SelectAllParts" Foreground="{StaticResource Accent}"/>
+                            <Button Style="{StaticResource Flat}" Content="Выбрать всё" Click="SelectAllParts" Foreground="{DynamicResource Accent}"/>
                             <Button Style="{StaticResource Flat}" Content="Снять выбор" Click="ClearParts"/>
                         </StackPanel>
                         <StackPanel x:Name="GalleryTools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock x:Name="GalleryTip" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center">Наведите на курсор, чтобы примерить</TextBlock>
-                            <Border Background="{StaticResource Surface}" CornerRadius="10" Padding="3" Margin="15,0,0,0">
+                            <TextBlock x:Name="GalleryTip" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center">Наведите на курсор, чтобы примерить</TextBlock>
+                            <Border Background="{DynamicResource Surface}" CornerRadius="10" Padding="3" Margin="15,0,0,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="LightMode" Style="{StaticResource Small}" Height="28" Click="ChangeBackground"
                                             ToolTip="Светлый фон" AutomationProperties.Name="Светлый фон">
@@ -225,31 +232,32 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <UniformGrid x:Name="Parts" Rows="2" Columns="4" Margin="-4,-4,-4,0"/>
-                        <TextBlock Grid.Row="1" FontSize="13" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
+                        <TextBlock Grid.Row="1" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"
                                    Text="Панель задач · Папки и ярлыки можно выбрать перед применением темы."/>
-                        <Border Grid.Row="2" Margin="0,0,0,14" Background="{StaticResource Surface}" CornerRadius="10" BorderBrush="{StaticResource Hairline}" BorderThickness="1">
+                        <Border Grid.Row="2" Margin="0,0,0,14" Background="{DynamicResource Surface}" CornerRadius="10" BorderBrush="{DynamicResource Hairline}" BorderThickness="1">
                             <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
                                 <Grid Width="934" Height="60">
                                     <Image x:Name="TrimSample" Stretch="Fill"/>
-                                    <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Ink}" Margin="0,24,24,0" FontSize="13" Text="13:00"/>
+                                    <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" Margin="0,24,24,0" FontSize="13" Text="13:00"/>
                                 </Grid>
                             </Viewbox>
                         </Border>
                     </Grid>
                 </Grid>
-                <Border Grid.Row="1" Height="82" x:Name="StatusBar" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Hairline}">
+                <local:GlassBorder Grid.Row="1" Height="69" x:Name="StatusBar" BorderThickness="1" CornerRadius="14"
+                                   Background="{DynamicResource Sidebar}" Padding="14,0" Margin="0,11,0,12" BorderBrush="{DynamicResource Rim}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <DockPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                            <Border x:Name="MonitorBadge" Width="43" Height="43" CornerRadius="12" Background="{StaticResource Raised}" Margin="0,0,12,0">
-                                <Path Style="{StaticResource Glyph}" Stroke="{StaticResource Muted}" Data="{StaticResource MonitorIcon}"
+                            <Border x:Name="MonitorBadge" Width="43" Height="43" CornerRadius="12" Background="{DynamicResource Raised}" Margin="0,0,12,0">
+                                <Path Style="{StaticResource Glyph}" Stroke="{DynamicResource Muted}" Data="{StaticResource MonitorIcon}"
                                       Width="21" Height="21" HorizontalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock FontSize="12.5" Foreground="{StaticResource Muted}" Text="Сейчас в Windows"/>
+                                <TextBlock x:Name="StatusCaption" FontSize="12.5" Foreground="{DynamicResource Muted}" Text="Сейчас в Windows"/>
                                 <TextBlock x:Name="CurrentTheme" FontSize="15" FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                             </StackPanel>
@@ -270,14 +278,20 @@
                             </Button>
                         </StackPanel>
                     </Grid>
-                </Border>
+                </local:GlassBorder>
             </Grid>
         </Grid>
-
+        <Border Grid.RowSpan="2" BorderBrush="{DynamicResource Rim}" BorderThickness="1" IsHitTestVisible="False"/>
+        <local:WindowJewelry Grid.RowSpan="2" x:Name="Jewelry"/>
+        <Grid x:Name="StudioLayer" Grid.RowSpan="2" Visibility="Collapsed" Background="#24000000"
+              MouseDown="StudioBackdropClick" WindowChrome.IsHitTestVisibleInChrome="True">
+            <local:AppearancePane HorizontalAlignment="Right" x:Name="Studio" Margin="0,9,10,9" Width="394"
+                                  KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle"/>
+        </Grid>
         <Border Grid.RowSpan="2" x:Name="Overlay" Background="#A8000000" Visibility="Collapsed"
                 WindowChrome.IsHitTestVisibleInChrome="True" MouseDown="OverlayClick">
             <Viewbox StretchDirection="DownOnly" Margin="24">
-                <Border Background="{StaticResource Surface}" BorderBrush="#404045" BorderThickness="1" CornerRadius="18" Padding="26,20,26,25" Width="490" x:Name="Dialog"
+                <local:GlassBorder Background="{DynamicResource Sheet}" BorderBrush="{DynamicResource Rim}" BorderThickness="1" CornerRadius="18" Padding="26,20,26,25" Width="490" x:Name="Dialog"
                         KeyboardNavigation.TabNavigation="Cycle">
                     <StackPanel>
                         <Grid Margin="0,0,-6,0">
@@ -289,6 +303,8 @@
                             </Button>
                         </Grid>
                         <StackPanel x:Name="HelpPanel" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Subtitle}">Оформление окна</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">Нажмите на палитру или Ctrl+, чтобы выбрать стиль панелей, фон и анимации. Свой фон можно перетащить в окно.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Курсоры</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Выберите коллекцию и цвет. Наведите мышь на карточку, чтобы примерить курсор. Размер указателей можно изменить в настройках.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Иконки</TextBlock>
@@ -300,6 +316,7 @@
                             <Button Style="{StaticResource Action}" Margin="0,24,0,0" Content="Понятно" Click="Dismiss"/>
                         </StackPanel>
                         <StackPanel x:Name="SettingsPanel" Visibility="Collapsed">
+                            <Button x:Name="SettingsAppearance" Style="{StaticResource Secondary}" Click="OpenStudio" Content="Оформление окна и фон" Margin="0,10,0,0"/>
                             <TextBlock Style="{StaticResource Subtitle}">Размер указателей</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Базовый размер в пикселях при масштабе 100 %. Изменится после применения набора.</TextBlock>
                             <UniformGrid x:Name="Sizes" Rows="1" Margin="-4,18,-4,8"/>
@@ -307,7 +324,7 @@
                                       Content="Показывать точку клика в предпросмотре"/>
                             <Button x:Name="DisableTrim" Style="{StaticResource Secondary}" Margin="0,14,0,0" Visibility="Collapsed"
                                     Content="Отключить помощника и убрать декор" Click="StopDecorations"/>
-                            <Border CornerRadius="12" Padding="16,12" Background="{StaticResource Raised}" Margin="0,22,0,0">
+                            <Border CornerRadius="12" Padding="16,12" Background="{DynamicResource Raised}" Margin="0,22,0,0">
                                 <StackPanel>
                                     <TextBlock FontWeight="SemiBold">Где хранятся курсоры и иконки</TextBlock>
                                     <TextBlock x:Name="ProfilePath" Style="{StaticResource Paragraph}" FontSize="13"/>
@@ -319,7 +336,7 @@
                                 <Button x:Name="RefreshButton" Style="{StaticResource Secondary}" Margin="0,0,5,0" Padding="6,0"
                                         Content="Обновить значки" Click="RefreshShell" ToolTip="Если в Windows остались старые картинки"/>
                                 <Button x:Name="CleanupButton" Grid.Column="1" Style="{StaticResource Secondary}" Margin="5,0,0,0" Padding="6,0"
-                                        Content="Очистить данные" Click="OpenCleanup" Foreground="{StaticResource Accent}"/>
+                                        Content="Очистить данные" Click="OpenCleanup" Foreground="{DynamicResource Accent}"/>
                             </Grid>
                             <Button Style="{StaticResource Action}" Margin="0,10,0,0" Content="Готово" Click="SaveSettings"/>
                         </StackPanel>
@@ -327,8 +344,8 @@
                             <TextBlock Style="{StaticResource Subtitle}">Вернётся прежнее оформление Windows</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">KittyApp вернёт курсоры и значки, отключит декор. Если вы меняли значок папок для всего ПК, Windows запросит подтверждение для его возврата.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Что удалится</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Избранное, выбор цветов и значков, настройки просмотра, файлы тем, их резервные копии и старые версии приложения. Отменить очистку нельзя.</TextBlock>
-                            <Border CornerRadius="12" Background="{StaticResource Raised}" Padding="16,12" Margin="0,16,0,0">
+                            <TextBlock Style="{StaticResource Paragraph}">Избранное, выбор цветов и значков, настройки просмотра и оформления, копия фона, файлы тем, их резервные копии и старые версии приложения. Отменить очистку нельзя.</TextBlock>
+                            <Border CornerRadius="12" Background="{DynamicResource Raised}" Padding="16,12" Margin="0,16,0,0">
                                 <TextBlock Style="{StaticResource Paragraph}" Margin="0">KittyApp, её ярлыки, настройки обновлений и ваши личные файлы останутся на месте.</TextBlock>
                             </Border>
                             <Grid Margin="0,20,0,0">
@@ -375,7 +392,7 @@
                                     <Image x:Name="FolderDefaultSample" Grid.Column="1" Width="40" Height="40"/>
                                 </Grid>
                             </Border>
-                            <Border x:Name="SurfaceBox" Background="{StaticResource Raised}" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+                            <Border x:Name="SurfaceBox" Background="{DynamicResource Raised}" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
                                 <StackPanel>
                                     <TextBlock FontWeight="SemiBold" FontSize="14" Text="Дополнительный декор поверх кнопок"/>
                                     <CheckBox x:Name="StartTiles" Margin="0,8,0,0" FontSize="13" VerticalContentAlignment="Center" Content="«Пуск» · закреплённые и список приложений"/>
@@ -383,10 +400,10 @@
                                 </StackPanel>
                             </Border>
                             <TextBlock x:Name="CompanionNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,0,0,12"/>
-                            <Border x:Name="TargetBox" CornerRadius="12" Background="{StaticResource Raised}" Padding="14,10">
+                            <Border x:Name="TargetBox" CornerRadius="12" Background="{DynamicResource Raised}" Padding="14,10">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Button x:Name="AllTargets" Style="{StaticResource Flat}" Content="Выбрать всё" Click="SetTargets" Foreground="{StaticResource Accent}"/>
+                                        <Button x:Name="AllTargets" Style="{StaticResource Flat}" Content="Выбрать всё" Click="SetTargets" Foreground="{DynamicResource Accent}"/>
                                         <Button Style="{StaticResource Flat}" Content="Снять выбор" Click="SetTargets"/>
                                     </StackPanel>
                                     <ScrollViewer x:Name="TargetScroll" VerticalScrollBarVisibility="Auto" MaxHeight="176">
@@ -398,7 +415,7 @@
                             <Button x:Name="ConfirmApply" Style="{StaticResource Action}" Margin="0,18,0,0" Click="ApplyConfirmed" Content="Применить"/>
                         </StackPanel>
                         <StackPanel x:Name="UpdatesPanel" Visibility="Collapsed">
-                            <Border CornerRadius="14" Background="{StaticResource Raised}" Padding="16" Margin="0,18,0,2">
+                            <Border CornerRadius="14" Background="{DynamicResource Raised}" Padding="16" Margin="0,18,0,2">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <Image Width="36" Height="36" Source="{Binding ElementName=Logo, Path=Source}" Margin="-4,0,7,0" RenderOptions.BitmapScalingMode="HighQuality"/>
@@ -409,10 +426,10 @@
                             </Border>
                             <CheckBox x:Name="AutoCheck" FontWeight="SemiBold" Click="ToggleUpdates" Margin="0,22,0,0"
                                       VerticalContentAlignment="Center" Content="Обновлять автоматически каждый день"/>
-                            <TextBlock Style="{StaticResource Paragraph}" Margin="0,8,0,0">Планировщик Windows проверяет GitHub в 13:00, даже когда хаб закрыт. Пропущенная проверка выполняется при следующем запуске.</TextBlock>
-                            <TextBlock x:Name="ScheduleStatus" TextWrapping="Wrap" Foreground="{StaticResource Accent}" Margin="0,8,0,0" FontSize="13"/>
-                            <TextBlock Style="{StaticResource Paragraph}">Новая версия откроется при следующем запуске. Курсоры, настройки и избранное сохранятся.</TextBlock>
-                            <Button Style="{StaticResource Flat}" Content="История версий на GitHub  ↗" Click="ReleasePage" Foreground="{StaticResource Accent}"
+                            <TextBlock x:Name="ScheduleHint" Style="{StaticResource Paragraph}" Margin="0,8,0,0">Планировщик Windows проверяет GitHub в 13:00, даже когда хаб закрыт. Пропущенная проверка выполняется при следующем запуске.</TextBlock>
+                            <TextBlock x:Name="ScheduleStatus" TextWrapping="Wrap" Foreground="{DynamicResource Accent}" Margin="0,8,0,0" FontSize="13"/>
+                            <TextBlock x:Name="RestartHint" Style="{StaticResource Paragraph}">Новая версия откроется при следующем запуске. Курсоры, настройки и избранное сохранятся.</TextBlock>
+                            <Button Style="{StaticResource Flat}" Content="История версий на GitHub  ↗" Click="ReleasePage" Foreground="{DynamicResource Accent}"
                                     HorizontalAlignment="Left" Margin="0,13,0,0" Padding="0"/>
                             <Button Style="{StaticResource Action}" Content="Проверить сейчас" x:Name="CheckNow" Margin="0,17,0,0" Click="CheckClick"/>
                         </StackPanel>
@@ -421,10 +438,10 @@
                             <Button Style="{StaticResource Action}" Margin="0,22,0,0" Content="Понятно" Click="Dismiss"/>
                         </StackPanel>
                     </StackPanel>
-                </Border>
+                </local:GlassBorder>
             </Viewbox>
         </Border>
-        <Border Grid.Row="1" x:Name="Toast" Background="#36353A" BorderBrush="#504D55" BorderThickness="1" Padding="19,11" CornerRadius="13"
+        <Border Grid.Row="1" x:Name="Toast" Background="{DynamicResource Sheet}" BorderBrush="{DynamicResource Rim}" BorderThickness="1" Padding="19,11" CornerRadius="13"
                 VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,94" Visibility="Collapsed" IsHitTestVisible="False">
             <TextBlock x:Name="ToastText" Foreground="White" FontSize="14" FontWeight="SemiBold"/>
         </Border>

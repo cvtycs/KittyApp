@@ -73,7 +73,7 @@ namespace BowCursor
             }
             Installation.RemoveEmpty(themes);
             ClearFolder(icons, Array.Empty<string>(), ".lnk", "original.bak");
-            ClearFolder(profile, new[] { "favorites.txt", "view.txt", "theme-selection.txt" }, null, "original.bak");
+            ClearFolder(profile, new[] { "favorites.txt", "view.txt", "theme-selection.txt", AppearanceOptions.FileName, AppearanceOptions.PictureName }, null, "original.bak");
             if (!Directory.Exists(app)) return;
             foreach (var dir in Directory.GetDirectories(app))
                 if (Releases.ValidVersion(Path.GetFileName(dir), out _) &&

@@ -46,6 +46,7 @@ namespace BowCursor
             this.icons = icons;
             this.preferences = preferences;
             InitializeComponent();
+            InitializeAppearance();
             ProfilePath.Text = @"%LOCALAPPDATA%\" + Path.GetFileName(SchemeManager.UserFolder);
             var available = SystemParameters.WorkArea;
             MinHeight = Math.Min(MinHeight, available.Height);
@@ -53,14 +54,13 @@ namespace BowCursor
             Width = Math.Min(Width, available.Width);
             Height = Math.Min(Height, available.Height);
             Workspace.SizeChanged += (_, __) => FitContent();
-            SizeChanged += (_, __) =>
+            Parts.SizeChanged += (_, __) =>
             {
-                bool compact = ActualWidth < 942;
-                Navigation.Width = compact ? 46 : 164;
-                Navigation.Tag = compact ? "Compact" : null;
-                Workspace.Margin = new Thickness(compact ? 16 : 25, 0, compact ? 16 : 25, 0);
-                Workspace.MaxWidth = Math.Min(1280, Math.Max(720, ActualHeight * 1.45));
+                double cell = Parts.ActualHeight / Parts.Rows;
+                Resources["PartDetail"] = cell < 100 ? Visibility.Collapsed : Visibility.Visible;
+                Resources["PartIcon"] = Math.Max(16, Math.Min(36, Math.Floor(cell - 46)));
             };
+            SizeChanged += (_, __) => FitNavigation(false);
             Icon = Logo.Source = Brand.Logo;
             BrandBar.Children.Add(Brand.Wordmark(Resources, 24));
             toastTimer.Tick += (_, __) => HideToast();
@@ -82,14 +82,13 @@ namespace BowCursor
         void FitContent()
         {
             double width = Workspace.ActualWidth, height = Workspace.ActualHeight;
-            StatusBar.Height = height < 575 ? 68 : 82;
-            Resources["CoverHeight"] = Math.Round(Math.Max(112, Math.Min(Math.Min(width * .208, height * .23), 215)));
+            StatusBar.Height = height < 575 ? 60 : 69;
+            Resources["CoverHeight"] = Math.Round(Math.Max(112, Math.Min(Math.Min(width * .208, height * .22), 198)));
             Resources["SampleHeight"] = Math.Round(Math.Max(94, Math.Min(126, height * .17)));
-            GalleryHeader.Height = Math.Max(132, Math.Min(width * .213, height * .26));
+            GalleryHeader.Height = Math.Max(132, Math.Min(width * .205, height * .245));
             GalleryTip.Visibility = width < 690 ? Visibility.Collapsed : Visibility.Visible;
             MonitorBadge.Visibility = width < 730 ? Visibility.Collapsed : Visibility.Visible;
             Gallery.Columns = width < 730 ? 5 : 6;
-            Resources["PartDetail"] = height < 575 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         void ReadPreferences()
@@ -111,6 +110,10 @@ namespace BowCursor
 
         void WindowClosed(object sender, EventArgs e)
         {
+            FlushLook();
+            updateGlass.Stop();
+            GlassBorder.SetBackdrop(Frame, null, 0, 0);
+            Sparks.Children.Clear();
             HideToast();
             ReleaseCursors();
         }
@@ -255,6 +258,7 @@ namespace BowCursor
                     var tile = new Button { Style = (Style)FindResource("Tile"), Tag = key, Content = content };
                     AutomationProperties.SetName(tile, IconArt.Label(key));
                     tile.Click += (_, __) => OpenDetail(Array.IndexOf(IconArt.Roles, key));
+                    HoverMotion(tile);
                     Gallery.Children.Add(tile);
                 }
             }
@@ -268,6 +272,7 @@ namespace BowCursor
                 var button = new Button { Style = (Style)FindResource("Tile"), Tag = role, Content = content };
                 AutomationProperties.SetName(button, role.Description);
                 button.Click += (_, __) => OpenDetail(IconCount + Array.IndexOf(Role.Gallery, role));
+                HoverMotion(button);
                 Gallery.Children.Add(button);
             }
             var stack = new StackPanel();
@@ -288,11 +293,12 @@ namespace BowCursor
                 Content = stack,
                 Background = BrushFor("AccentWash"),
                 Foreground = BrushFor("Accent"),
-                BorderBrush = Ink.Color("#613135"),
+                BorderBrush = BrushFor("Rim"),
                 ToolTip = "Сохранить набор в ZIP-архив"
             };
             AutomationProperties.SetName(export, "Сохранить ZIP");
             export.Click += ExportClick;
+            HoverMotion(export);
             Gallery.Children.Add(export);
             if (ready) RefreshCursors();
         }
@@ -377,6 +383,7 @@ namespace BowCursor
             DialogTitle.Text = title;
             MainContent.IsEnabled = false;
             Overlay.Visibility = Visibility.Visible;
+            Reveal(Dialog, 0, 10, 260);
             DialogClose.Focus();
         }
 
@@ -474,6 +481,7 @@ namespace BowCursor
             Dismiss(sender, e);
             if (!await Perform("Очищаю…", cleanup, null)) return;
 
+            RestoreLook(false);
             favorites.Clear();
             skippedIcons.Clear();
             Locations.Children.Clear();
@@ -522,6 +530,7 @@ namespace BowCursor
                 DrawPointer(LargeIcon, role);
                 Trial.Cursor = cursors.Count == PointerCount ? cursors[i] : Cursors.Arrow;
             }
+            Reveal(LargeIcon, 0, 6, 240);
             DetailCount.Text = (detail + 1) + " из " + length;
         }
 
@@ -531,6 +540,8 @@ namespace BowCursor
         void KeyPressed(object sender, KeyEventArgs e)
         {
             if (busy) return;
+            if (StudioKeys(e)) { e.Handled = true; return; }
+            if (StudioLayer.IsVisible) return;
             if (Overlay.IsVisible)
             {
                 if (e.Key == Key.Escape) { Dismiss(sender, e); e.Handled = true; }
@@ -556,6 +567,7 @@ namespace BowCursor
             HideToast();
             ToastText.Text = message;
             Toast.Visibility = Visibility.Visible;
+            Reveal(Toast, 0, 10, 220);
             toastTimer.Start();
         }
 
