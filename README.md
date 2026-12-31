@@ -16,17 +16,17 @@ Choose from **Strawberry, Cherry, Peach, Mint, Sky, and Lilac**. Match everythin
 
 - **Cursors** · Hover over any of the 17 designs to try it out. Pick a size that feels comfortable, from a petite pointer to a larger arrow.
 - **Icons** · Choose from 33 designs for your desktop, folders, and app shortcuts. Give Chrome, Edge, or VS Code a little Hello Kitty flair. You can pick individual shortcuts before applying the look.
-- **Themes** · Choose exactly what to decorate. You can add a lace trim to the taskbar and keep your usual icons, or give File Explorer a colorful frame and leave the rest of your windows alone.
+- **Themes** · Choose exactly what to decorate. KittyApp remembers the colors and items you picked when you applied your theme. You can add a lace trim to the taskbar and keep your usual icons, or give File Explorer a colorful frame and leave the rest of your windows alone.
 
 [Browse the full icon collection](docs/previews/icons.png)
 
 ## Meet your desktop companion
 
-Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. When there’s room between your taskbar buttons, she can pop up there too.
+Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. Her frame steps out of the way while you move or resize a window. On Windows 11, tiny bows sit beside supported taskbar icons. When there’s room between your buttons, Kitty can pop up there too.
 
 ## Change your mind anytime
 
-Restore your original cursors or icons separately, turn off the decorations, or bring everything back to the way it was in one go.
+Restore your original cursors or icons separately, turn off the decorations, or bring everything back in one go. For a fresh start, [open Settings](docs/screenshots/settings.png) and choose [Clear app data](docs/screenshots/cleanup.png). KittyApp will restore your desktop and clear your saved themes, favorites, and preferences. The app stays installed.
 
 ## See KittyApp in action
 

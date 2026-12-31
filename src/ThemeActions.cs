@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -19,7 +21,7 @@ namespace BowCursor
             ("explorer", "Проводник", "Рамка и Китти", Decorations.Explorer),
             ("settings", "Параметры", "Рамка и Китти", Decorations.Settings),
             ("store", "Microsoft Store", "Рамка и Китти", Decorations.Store),
-            ("hub", "Панель задач", "Кружево и сердца", Decorations.Taskbar)
+            ("hub", "Панель задач", "Кружево и банты", Decorations.Taskbar)
         };
         readonly bool[] picked = new bool[choices.Length];
         Decorations WindowOptions => choices.Where((c,i) => picked[i]).Aggregate(Decorations.None, (all, c) => all | c.option);
@@ -27,11 +29,74 @@ namespace BowCursor
             (picked[1] ? IconManager.Group.Desktop : 0) | (picked[2] ? IconManager.Group.Folders : 0) |
             (picked[3] ? IconManager.Group.Shortcuts : 0);
 
+        // Remember the last confirmed choices, including exclusions. This file
+        // controls the preview only. Startup consent always comes from Windows.
+        string SelectionPath => Path.Combine(Path.GetDirectoryName(preferences), "theme-selection.txt");
+        string savedParts;
+        Palette themeColor;
+        readonly HashSet<string> skippedIcons = new HashSet<string>();
+        static string IconId(string label) => Releases.Digest(Encoding.UTF8.GetBytes(label));
+
+        void ReadSelection()
+        {
+            try
+            {
+                if (preferences == null || !File.Exists(SelectionPath) || new FileInfo(SelectionPath).Length > 1024 * 1024) return;
+                var lines = File.ReadAllLines(SelectionPath);
+                if (lines.Length < 2) return;
+                var color = Palette.All.FirstOrDefault(p => p.Key == lines[0]);
+                if (color != null && lines[1].Length == 4 && lines[1].All(c => c == '0' || c == '1'))
+                {
+                    themeColor = color;
+                    savedParts = lines[1];
+                }
+                foreach (var id in lines.Skip(2).Where(id => id.Length == 71 && id.StartsWith("sha256:", StringComparison.Ordinal)))
+                    skippedIcons.Add(id);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+        }
+
+        bool SaveSelection()
+        {
+            if (preferences == null) return true;
+            try
+            {
+                if (savedParts == null && skippedIcons.Count == 0)
+                {
+                    if (File.Exists(SelectionPath)) File.Delete(SelectionPath);
+                    return true;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(preferences));
+                string data = string.Join("\n", new[] { themeColor?.Key ?? "", savedParts ?? "" }.Concat(skippedIcons));
+                LocalFiles.AtomicWrite(SelectionPath, Encoding.UTF8.GetBytes(data), true);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Info("Не удалось запомнить выбор", "Изменения в Windows уже внесены. Список для следующего запуска сохранить не удалось.\n" + ex.Message);
+                return false;
+            }
+        }
+
         void InitializeParts()
         {
             var options = companion.Options;
-            for (int i = 0; i < choices.Length; i++)
-                picked[i] = choices[i].option == 0 ? options == 0 : options.HasFlag(choices[i].option);
+            if (savedParts != null)
+            {
+                for (int i = 0; i < savedParts.Length; i++) picked[i] = savedParts[i] == '1';
+            }
+            else
+            {
+                // Older versions saved the cursor scheme and icon journal separately.
+                var groups = icons.AppliedGroups;
+                bool first = desktop?.Active == null && groups == 0 && options == 0;
+                picked[0] = first || desktop?.Active != null;
+                picked[1] = first || groups.HasFlag(IconManager.Group.Desktop);
+                picked[2] = first || groups.HasFlag(IconManager.Group.Folders);
+                picked[3] = first || groups.HasFlag(IconManager.Group.Shortcuts);
+            }
+            for (int i = 4; i < choices.Length; i++)
+                picked[i] = options.HasFlag(choices[i].option);
         }
 
         void SelectAllParts(object sender, RoutedEventArgs e) => ChooseAll(true);
@@ -42,6 +107,7 @@ namespace BowCursor
             DrawParts();
         }
 
+        Palette samplePalette;
         void DrawParts()
         {
             GalleryTitle.Text = "Что изменить";
@@ -77,11 +143,21 @@ namespace BowCursor
                 };
                 Parts.Children.Add(item);
             }
-            TrimSample.Source = TaskbarTrim.Preview(selected, 934, 60, 300);
-            BarApps.Children.Clear();
-            foreach (var role in new[] { "windows", "explorer", "chrome", "vscode", "store", "settings" })
-                BarApps.Children.Add(new Image { Source = IconArt.Preview(role, selected, 34),
-                    Width = 33, Height = 33, Margin = new Thickness(8,7,8,0) });
+            if (samplePalette != selected)
+            {
+                TrimSample.Source = TaskbarTrim.Preview(selected, 934, 60, 300);
+                BarApps.Children.Clear();
+                var bow = Ink.Picture(selected, 18, 14, ink => ink.Bow(9, 7, 14, -20, true, 6));
+                foreach (var role in new[] { "explorer", "chrome", "vscode", "telegram", "store", "settings" })
+                {
+                    var app = new Grid { Width = 49, Height = 48 };
+                    app.Children.Add(new Image { Source = IconArt.Preview(role, selected, 34), Width = 33, Height = 33 });
+                    app.Children.Add(new Image { Source = bow, Width = 18, Height = 14, Margin = new Thickness(3,3,0,0),
+                        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top });
+                    BarApps.Children.Add(app);
+                }
+                samplePalette = selected;
+            }
             DisplayIconStatus();
         }
 
@@ -120,7 +196,7 @@ namespace BowCursor
                 foreach (string text in targets)
                 {
                     var item = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 337 },
-                        Tag = text, FontSize = 13, IsChecked = true, Margin = new Thickness(0,4,0,4) };
+                        Tag = text, FontSize = 13, IsChecked = !skippedIcons.Contains(IconId(text)), Margin = new Thickness(0,4,0,4) };
                     Locations.Children.Add(item);
                 }
                 TargetScroll.ScrollToTop();
@@ -165,10 +241,9 @@ namespace BowCursor
                 return;
             }
             Dismiss(sender, e);
-            await Perform("Применяю…", () =>
+            bool success = await Perform("Применяю…", () =>
             {
-                var pack = include.Count > 0 ? IconArt.Pack(palette) : null;
-                void ApplyIcons() { if (pack != null) count = icons.Apply(palette, pack, include); }
+                void ApplyIcons() { if (include.Count > 0) count = icons.ApplySelected(palette, include); }
                 if (pointers) manager.Apply(palette, size, CursorFiles.Pack(palette), ApplyIcons);
                 else ApplyIcons();
                 if (theme)
@@ -185,8 +260,22 @@ namespace BowCursor
                     }
                 }
             }, null);
-            if (!Overlay.IsVisible)
-                Notify("Применено · " + palette.Name + (count > 0 ? " · обновлено значков — " + count : ""));
+            if (!success) return;
+            if (theme)
+            {
+                themeColor = palette;
+                savedParts = string.Concat(picked.Take(4).Select(value => value ? "1" : "0"));
+            }
+            foreach (CheckBox item in Locations.Children)
+            {
+                string key = IconId((string)item.Tag);
+                if (item.IsChecked == true) skippedIcons.Remove(key);
+                else skippedIcons.Add(key);
+            }
+            SavePreferences();
+            if (SaveSelection() && !Overlay.IsVisible)
+                Notify("Применено · " + palette.Name + (count > 0 ? " · обновлено значков — " + count : "") +
+                    (include.Count > count ? " · пропущено — " + (include.Count - count) : ""));
         }
 
         async void StopDecorations(object sender, RoutedEventArgs e)

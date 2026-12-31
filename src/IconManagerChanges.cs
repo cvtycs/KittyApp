@@ -16,30 +16,66 @@ namespace BowCursor
         [DllImport("user32.dll")]
         static extern bool DestroyIcon(IntPtr icon);
 
-        void SaveIcons(Palette p, Dictionary<string, byte[]> files)
+        void SaveIcons(Palette p, IEnumerable<string> roles, Func<string, byte[]> render)
         {
             if (!Palette.All.Contains(p) || storage.Contains(","))
                 throw new IOException("Недоступен путь для сохранения иконок.");
             string dir = Path.Combine(storage, p.Key);
             Directory.CreateDirectory(dir);
             if (!Local(dir)) throw new IOException("Недоступна папка иконок.");
-            foreach (string role in IconArt.Roles)
+            foreach (string role in roles.Distinct())
             {
-                if (!files.TryGetValue(role, out byte[] bytes) || bytes == null || bytes.Length < 22)
+                byte[] bytes = render(role);
+                if (bytes == null || bytes.Length < 22)
                     throw new InvalidDataException("Нет файла иконки " + role);
                 string path = IconPath(p, role);
                 if (File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(bytes)) continue;
                 string test = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".ico");
                 try
                 {
-                    File.WriteAllBytes(test, bytes);
+                    using (var stream = new FileStream(test, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        stream.Write(bytes, 0, bytes.Length);
+                        stream.Flush(true);
+                    }
                     var handle = LoadImage(IntPtr.Zero, test, 1, 32, 32, 0x10);
                     if (handle == IntPtr.Zero) throw new InvalidDataException("Повреждена иконка " + role);
                     DestroyIcon(handle);
-                    LocalFiles.AtomicWrite(path, bytes, true);
+                    if (File.Exists(path)) File.Replace(test, path, null);
+                    else File.Move(test, path);
                 }
                 finally { File.Delete(test); }
             }
+        }
+
+        bool ReferencesIcons(byte[] data)
+        {
+            if (data.Length == 0) return false;
+            string prefix = storage + Path.DirectorySeparatorChar;
+            bool HasPath(string text) => text.IndexOf(prefix, StringComparison.OrdinalIgnoreCase) >= 0;
+            // Shell links can contain unaligned UTF-16 strings. desktop.ini
+            // can be Unicode in either byte order, UTF-8, or the system code page.
+            return HasPath(Encoding.Unicode.GetString(data)) ||
+                   HasPath(Encoding.Unicode.GetString(data, 1, data.Length - 1)) ||
+                   HasPath(Encoding.Default.GetString(data)) ||
+                   (data[0] == 0xFE && HasPath(Encoding.BigEndianUnicode.GetString(data))) ||
+                   (data[0] == 0xEF && HasPath(Encoding.UTF8.GetString(data)));
+        }
+
+        // Even when a backup was removed or a themed shortcut was renamed,
+        // cleanup must not delete an icon still in use by the Windows shell.
+        public bool UsesOurFiles()
+        {
+            string prefix = storage + Path.DirectorySeparatorChar;
+            foreach (var target in Inventory(checkReferences: true))
+            {
+                if (target.Type == Kind.Desktop)
+                {
+                    if (Read(target).Value?.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) == true) return true;
+                }
+                else if (ReferencesIcons(File.ReadAllBytes(target.Path))) return true;
+            }
+            return false;
         }
 
         // If another program changed a themed link, preserve that change and
@@ -51,11 +87,7 @@ namespace BowCursor
             string prefix = storage + Path.DirectorySeparatorChar;
             if (target.Type == Kind.Desktop)
                 return current.Value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? old : current;
-            byte[] data = Convert.FromBase64String(current.Value);
-            bool HasPath(string text) => text.IndexOf(prefix, StringComparison.OrdinalIgnoreCase) >= 0;
-            if (!HasPath(Encoding.Unicode.GetString(data)) &&
-                !HasPath(Encoding.Unicode.GetString(data, 1, data.Length - 1)) &&
-                !HasPath(Encoding.Default.GetString(data))) return current;
+            if (!ReferencesIcons(Convert.FromBase64String(current.Value))) return current;
             return Change(target, current, ",0", old);
         }
 
@@ -69,7 +101,7 @@ namespace BowCursor
         {
             // A missing file may have been deleted. If a surviving item was
             // redirected or became read-only, keep its backup and ICO files.
-            var live = new HashSet<string>(targets.Select(t => t.Id));
+            var live = new HashSet<string>(targets.Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
             foreach (string id in journal.Entries.Keys)
             {
                 if (live.Contains(id)) continue;
@@ -84,28 +116,46 @@ namespace BowCursor
             }
         }
 
-        public int Apply(Palette p, Dictionary<string, byte[]> files, HashSet<string> include = null)
+        public int ApplySelected(Palette p, HashSet<string> include) =>
+            Apply(p, role => IconArt.FileBytes(role, p), include);
+
+        public int Apply(Palette p, Dictionary<string, byte[]> files, HashSet<string> include = null) =>
+            Apply(p, role => files.TryGetValue(role, out var bytes) ? bytes : null, include);
+
+        static bool Unavailable(Exception error) =>
+            error is UnauthorizedAccessException || error is FileNotFoundException ||
+            error is DirectoryNotFoundException || (error is IOException &&
+                ((error.HResult & 0xFFFF) == 32 || (error.HResult & 0xFFFF) == 33)); // sharing or lock violation
+
+        int Apply(Palette p, Func<string, byte[]> render, HashSet<string> include)
         {
             using (Lock())
             {
                 byte[] previous = CanRestore ? File.ReadAllBytes(Backup) : null;
-                var journal = previous == null ? new Journal { CreatedFolder = !Directory.Exists(Extra) } : ReadJournal();
+                var journal = previous == null ? new Journal { CreatedFolder = !Directory.Exists(Extra) } : ReadJournal(previous);
                 var targets = Inventory(journal);
                 if (preview != null && !preview.SetEquals(targets.Select(t => t.Id)))
                     throw new IOException("Список ярлыков изменился. Откройте список ещё раз перед применением.");
                 preview = null;
                 CheckInventory(journal, targets);
-                SaveIcons(p, files);
                 var edits = new List<Edit>();
                 foreach (var t in targets)
                 {
                     if (include != null && !include.Contains(t.Label)) continue;
-                    Record before = Read(t);
                     journal.Entries.TryGetValue(t.Id, out var saved);
-                    if (t.Type == Kind.Extra && before.Value != null &&
-                        (saved == null || (saved.Applied != before.Digest && saved.Previous != before.Digest))) continue;
-                    Record after;
-                    try { after = Change(t, before, IconPath(p, t.Role) + ",0"); }
+                    Record before, after;
+                    try
+                    {
+                        before = Read(t);
+                        if (t.Type == Kind.Extra && before.Value != null &&
+                            (saved == null || (saved.Applied != before.Digest && saved.Previous != before.Digest))) continue;
+                        if (t.Type != Kind.Desktop && t.Type != Kind.Extra && before.Value == null) continue;
+                        after = Change(t, before, IconPath(p, t.Role) + ",0");
+                    }
+                    // Skip unavailable new files only during preparation. Once
+                    // committed, a failure must roll back the entire operation.
+                    catch (Exception ex) when (saved == null && t.Type != Kind.Desktop && Unavailable(ex)) { continue; }
+                    catch (NotSupportedException) when (t.Type == Kind.Link || t.Type == Kind.Extra) { continue; }
                     catch (COMException) when (saved == null) { continue; } // unsupported shortcut
                     catch (InvalidDataException) when (saved == null && t.Type == Kind.Folder) { continue; }
                     var original = saved == null ? before : Original(t, before, saved);
@@ -115,6 +165,7 @@ namespace BowCursor
                     edits.Add(new Edit { Target = t, Before = before, After = after });
                 }
                 if (edits.Count == 0) throw new IOException("Нет доступных объектов для выбранных иконок.");
+                SaveIcons(p, edits.Select(edit => edit.Target.Role), render);
                 journal.PaletteKey = p.Key;
                 LocalFiles.AtomicWrite(Backup, Encode(journal), previous != null);
                 var applied = new Stack<Edit>();
@@ -149,7 +200,11 @@ namespace BowCursor
                     else { File.Delete(Backup); Clean(journal); }
                     throw;
                 }
-                finally { Notify(); }
+                finally
+                {
+                    lock (statusLock) status = default;
+                    if (applied.Count != 0) Notify();
+                }
                 return edits.Select(e => e.Target.Label).Distinct().Count();
             }
         }
@@ -178,7 +233,10 @@ namespace BowCursor
                 Notify();
                 if (errors.Count > 0)
                     throw new AggregateException("Не все иконки восстановлены. Копия сохранена. " + errors[0].Message, errors);
+                if (UsesOurFiles())
+                    throw new IOException("Сохранились ссылки на иконки KittyApp. Верните перемещённые ярлыки на место или смените их значки и повторите восстановление. Копия сохранена.");
                 File.Delete(Backup);
+                lock (statusLock) status = default;
                 Clean(journal);
             }
         }

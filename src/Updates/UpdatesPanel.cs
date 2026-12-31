@@ -17,7 +17,8 @@ namespace BowCursor
         {
             store = userStore;
             if (UpdateStore.Elevated) return;
-            Activated += (_, __) => RefreshUpdates();
+            // Avoid hashing the entire EXE on every focus change.
+            Activated += (_, __) => { if (UpdatesPanel.IsVisible) RefreshUpdates(); };
             var timer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
             timer.Tick += async (_, __) => await CheckRelease(false);
             Closed += (_, __) => timer.Stop();

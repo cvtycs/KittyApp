@@ -27,6 +27,7 @@ namespace BowCursor
         int IconCount => WithIcons ? IconArt.Roles.Length : 0;
         int TotalCount => PointerCount + IconCount;
         readonly string preferences;
+        readonly Action cleanup;
         readonly List<Cursor> cursors = new List<Cursor>();
         readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         DesktopState desktop;
@@ -35,10 +36,11 @@ namespace BowCursor
         bool dark, hotspots, busy, ready;
         IInputElement previousFocus;
 
-        public MainWindow() : this(SchemeManager.Windows(), IconManager.Windows(), CompanionStartup.User(), Path.Combine(SchemeManager.UserFolder, "view.txt")) { }
+        public MainWindow() : this(SchemeManager.Windows(), IconManager.Windows(), CompanionStartup.User(), Path.Combine(SchemeManager.UserFolder, "view.txt"), Cleanup.Run) { }
 
-        internal MainWindow(SchemeManager manager, IconManager icons, CompanionStartup companion, string preferences)
+        internal MainWindow(SchemeManager manager, IconManager icons, CompanionStartup companion, string preferences, Action cleanup = null)
         {
+            this.cleanup = cleanup;
             this.companion = companion;
             this.manager = manager;
             this.icons = icons;
@@ -63,6 +65,7 @@ namespace BowCursor
             selected = desktop?.Active ?? Palette.All[0];
             ReadPreferences();
             LoadFavorites();
+            ReadSelection();
             FillSwatches();
             UpdateBackground();
             UpdatePalette();
@@ -77,10 +80,12 @@ namespace BowCursor
             try
             {
                 string[] fields = File.ReadAllLines(preferences);
-                if (fields.Length != 3) return;
-                if (desktop?.Active == null) selected = Palette.All.FirstOrDefault(p => p.Key == fields[0] || p.Id == fields[0]) ?? selected;
+                if (fields.Length != 3 && fields.Length != 4) return;
+                selected = Palette.All.FirstOrDefault(p => p.Key == fields[0] || p.Id == fields[0]) ?? selected;
                 dark = fields[1] == "dark";
                 hotspots = fields[2] == "show";
+                if (fields.Length == 4 && int.TryParse(fields[3], out int size) && (size == 32 || size == 48 || size == 64))
+                    baseSize = size;
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -90,15 +95,23 @@ namespace BowCursor
         {
             HideToast();
             ReleaseCursors();
+        }
+
+        // Save on change. Closing an idle window should never overwrite a newer
+        // profile, or recreate preferences just removed by Cleanup.
+        void SavePreferences()
+        {
             if (preferences == null) return;
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(preferences));
-                string text = string.Join("\n", selected.Key, dark ? "dark" : "light", hotspots ? "show" : "hide");
+                string text = string.Join("\n", selected.Key, dark ? "dark" : "light", hotspots ? "show" : "hide", baseSize);
                 LocalFiles.AtomicWrite(preferences, System.Text.Encoding.UTF8.GetBytes(text), true);
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Info("Не удалось сохранить настройки", "Цвет и размер могут сброситься при следующем запуске.\n" + ex.Message);
+            }
         }
 
         void FillSwatches()
@@ -133,7 +146,13 @@ namespace BowCursor
                     Padding = new Thickness(0)
                 };
                 AutomationProperties.SetName(button, color.Name);
-                button.Click += (_, __) => { selected = color; UpdatePalette(); };
+                button.Click += (_, __) =>
+                {
+                    if (selected == color) return;
+                    selected = color;
+                    UpdatePalette();
+                    SavePreferences();
+                };
                 Swatches.Children.Add(button);
             }
         }
@@ -159,6 +178,7 @@ namespace BowCursor
         {
             dark = sender == DarkMode;
             UpdateBackground();
+            SavePreferences();
         }
 
         void UpdateBackground()
@@ -314,7 +334,6 @@ namespace BowCursor
 
         void DisplayStatus()
         {
-            if (inHub && ready) ShowPacks();
             if (WithIcons) { DisplayIconStatus(); return; }
             bool installed = desktop?.Active != null;
             bool saved = desktop?.CanRestore == true;
@@ -336,7 +355,7 @@ namespace BowCursor
         {
             HideToast();
             previousFocus = Keyboard.FocusedElement;
-            foreach (var item in new[] { HelpPanel, SettingsPanel, DetailPanel, InfoPanel, UpdatesPanel, ConfirmPanel })
+            foreach (var item in new[] { HelpPanel, SettingsPanel, DetailPanel, InfoPanel, UpdatesPanel, ConfirmPanel, CleanupPanel })
                 item.Visibility = item == panel ? Visibility.Visible : Visibility.Collapsed;
             DialogTitle.Text = title;
             MainContent.IsEnabled = false;
@@ -366,6 +385,7 @@ namespace BowCursor
 
         void OpenSettings(object sender, RoutedEventArgs e)
         {
+            CleanupButton.IsEnabled = cleanup != null;
             pendingSize = baseSize;
             DisableTrim.Visibility = companion.Active == null ? Visibility.Collapsed : Visibility.Visible;
             ShowHotspot.IsChecked = hotspots;
@@ -409,11 +429,44 @@ namespace BowCursor
         {
             bool sizeChanged = pendingSize != baseSize;
             baseSize = pendingSize;
+            bool previewChanged = hotspots != (ShowHotspot.IsChecked == true);
             hotspots = ShowHotspot.IsChecked == true;
-            RebuildGallery();
+            if (!inHub && section == Section.Cursors && (previewChanged || sizeChanged)) RebuildGallery();
             DisplayStatus();
             Dismiss(sender, e);
-            if (sizeChanged) Notify("Выбран размер " + baseSize + " px. Нажмите «Применить тему» для установки.");
+            SavePreferences();
+            if (sizeChanged && !Overlay.IsVisible) Notify("Выбран размер " + baseSize + " px. Нажмите «Применить тему» для установки.");
+        }
+
+        void OpenCleanup(object sender, RoutedEventArgs e)
+        {
+            ShowPanel(CleanupPanel, "Очистить данные KittyApp?");
+            CancelCleanup.Focus();
+        }
+
+        async void ClearData(object sender, RoutedEventArgs e)
+        {
+            if (busy || cleanup == null || !CleanupPanel.IsVisible) return;
+            Dismiss(sender, e);
+            if (!await Perform("Очищаю…", cleanup, null)) return;
+
+            favorites.Clear();
+            skippedIcons.Clear();
+            Locations.Children.Clear();
+            savedParts = updateMessage = null;
+            themeColor = null;
+            Array.Clear(picked, 0, picked.Length);
+            selected = Palette.All[0];
+            baseSize = pendingSize = desktop?.Size ?? 32;
+            savedOnly = dark = hotspots = false;
+            section = Section.Cursors;
+            Search.Clear();
+            PackScroll.ScrollToTop();
+            ShowScreen(true);
+            FillSwatches();
+            UpdateBackground();
+            UpdatePalette();
+            Notify("Данные KittyApp очищены. Прежнее оформление восстановлено.");
         }
 
         void OpenDetail(int index)
@@ -497,9 +550,9 @@ namespace BowCursor
             return task.Task;
         }
 
-        async Task Perform(string progress, Action work, string success)
+        async Task<bool> Perform(string progress, Action work, string success)
         {
-            if (busy) return;
+            if (busy) return false;
             busy = true;
             HideToast();
             ApplyLabel.Text = progress;
@@ -508,8 +561,9 @@ namespace BowCursor
             {
                 await RunSta(work);
                 if (success != null) Notify(success);
+                return true;
             }
-            catch (Exception e) { Info("Не удалось завершить действие", e.Message); }
+            catch (Exception e) { Info("Не удалось завершить действие", e.Message); return false; }
             finally
             {
                 Frame.IsEnabled = true;
@@ -523,20 +577,26 @@ namespace BowCursor
             var color = selected;
             int size = baseSize;
             if (WithIcons) { await ConfirmIcons(); return; }
-            await Perform("Применяю…", () => manager.Apply(color, size, CursorFiles.Pack(color)),
-                "Набор «" + color.Label + "» установлен. Приложение можно закрыть.");
+            if (await Perform("Применяю…", () => manager.Apply(color, size, CursorFiles.Pack(color)),
+                "Набор «" + color.Label + "» установлен. Приложение можно закрыть.")) SavePreferences();
         }
 
         async void RestoreClick(object sender, RoutedEventArgs e)
         {
             if (WithIcons)
             {
-                await Perform("Возвращаю…", () =>
+                if (await Perform("Возвращаю…", () =>
                 {
                     if (WithCursors) companion.Disable();
                     if (icons.CanRestore) icons.Restore();
                     if (WithCursors && manager.ReadState().CanRestore) manager.Restore();
-                }, WithCursors ? "Прежние иконки и курсоры восстановлены." : "Прежние иконки восстановлены.");
+                }, WithCursors ? "Прежние иконки и курсоры восстановлены." : "Прежние иконки восстановлены."))
+                {
+                    skippedIcons.Clear();
+                    if (WithCursors) { savedParts = null; themeColor = null; }
+                    SaveSelection();
+                    if (WithCursors && !inHub) { InitializeParts(); DrawParts(); }
+                }
                 return;
             }
             await Perform("Возвращаю…", manager.Restore, "Прежние курсоры и настройки Windows восстановлены.");

@@ -21,6 +21,17 @@ static partial class Checks
         Check(TaskbarTrim.Gap(bar, 1.5, new[] { bar, occupied[0] }).IsEmpty, "No mascot on crowded bar");
         Check(TaskbarTrim.Gap(bar, 1.5, Array.Empty<Rect>()).IsEmpty, "No mascot without shell bounds");
 
+        const string app = "Taskbar.TaskListButtonAutomationPeer";
+        var buttons = new[] {
+            new TaskbarTrim.ButtonInfo(new Rect(-1200, 1008, 66, 72), app),
+            new TaskbarTrim.ButtonInfo(new Rect(-1100, 1008, 66, 72), "SystemTray.NormalButton"),
+            new TaskbarTrim.ButtonInfo(new Rect(-1000, 1008, 132, 72), app),
+            new TaskbarTrim.ButtonInfo(new Rect(300, 1008, 66, 72), app)
+        };
+        var ribbons = TaskbarTrim.Ribbons(bar, 1.5, buttons);
+        Check(ribbons.Length == 1 && ribbons[0] == 492, "Ribbons on app buttons only, excluding tray, text and other monitors");
+        var trim = TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, false, ribbons);
+        Check(trim.IsFrozen && trim.Width == 1280 && trim.Height == 48, "Trim with app button ribbons");
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {

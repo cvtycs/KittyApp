@@ -87,6 +87,7 @@ static partial class Checks
             IconArtChecks();
             IconManagement();
             InstallationTests();
+            CleanupTests();
             CompanionStartupTests();
             CompanionTests();
             TaskbarTrimTests();

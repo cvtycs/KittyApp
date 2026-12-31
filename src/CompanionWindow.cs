@@ -9,7 +9,7 @@ using System.Windows.Media;
 
 namespace BowCursor
 {
-    // Both overlays are our own top-level windows. No handles to other apps
+    // All overlays are our own top-level windows. No handles to other apps
     // are used for anything except identifying the foreground and reading bounds.
     internal sealed partial class Companion : Window
     {
@@ -21,8 +21,16 @@ namespace BowCursor
         }
         [StructLayout(LayoutKind.Sequential)]
         struct MonitorInfo { public int Size; public Bounds Monitor, Work; public uint Flags; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct GuiThreadInfo
+        {
+            public int Size, Flags;
+            public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret;
+            public Bounds CaretRect;
+        }
         delegate bool ChildCallback(IntPtr child, IntPtr param);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint threadId, ref GuiThreadInfo info);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
@@ -70,6 +78,13 @@ namespace BowCursor
             return found;
         }
 
+        static bool Moving()
+        {
+            const int guiInMoveSize = 2;
+            var info = new GuiThreadInfo { Size = Marshal.SizeOf(typeof(GuiThreadInfo)) };
+            return GetGUIThreadInfo(0, ref info) && (info.Flags & guiInMoveSize) != 0;
+        }
+
         static bool ReadFrame(IntPtr hwnd, out Rect frame, out Rect work, out double scale)
         {
             var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
@@ -87,6 +102,18 @@ namespace BowCursor
 
         // All rectangles use physical screen coordinates, including negative
         // coordinates on a monitor to the left of the primary display.
+        internal static Rect[] Edges(Rect frame, double scale)
+        {
+            double band = Math.Ceiling(22 * scale), stroke = Math.Ceiling(3 * scale);
+            return new[]
+            {
+                new Rect(frame.Left, frame.Top, frame.Width, band),
+                new Rect(frame.Left, frame.Bottom - band, frame.Width, band),
+                new Rect(frame.Left, frame.Top + band, stroke, frame.Height - band * 2),
+                new Rect(frame.Right - stroke, frame.Top + band, stroke, frame.Height - band * 2)
+            };
+        }
+
         internal static Rect Place(Rect frame, Rect work, double scale, int corner, bool menu)
         {
             double w = (menu ? 228 : 62) * scale, h = (menu ? 270 : 58) * scale;

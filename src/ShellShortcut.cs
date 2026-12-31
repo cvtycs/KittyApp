@@ -9,6 +9,13 @@ namespace BowCursor
     // Use the Unicode shell API for both names and targets regardless of the ANSI code page.
     internal sealed class ShellShortcut : IDisposable
     {
+        // MS-SHLLINK ShellLinkHeader.LinkFlags, SLDF_HAS_DARWINID. These
+        // are Windows Installer entry points. Their apparent executable can
+        // be derived from the icon path instead of a regular file target.
+        public static bool IsAdvertised(byte[] bytes) =>
+            bytes != null && bytes.Length >= 0x4C && BitConverter.ToUInt32(bytes, 0) == 0x4C &&
+            (BitConverter.ToUInt32(bytes, 20) & 0x1000) != 0;
+
         [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IShellLinkW
         {

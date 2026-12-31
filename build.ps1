@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.5.0')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.5.1')
 
 $ErrorActionPreference = 'Stop'
 $project = Get-Item -LiteralPath $PSScriptRoot
@@ -21,6 +21,7 @@ try {
     Copy-Item -LiteralPath .\artifacts\KittyApp.png -Destination .\docs\screenshots\catalog.png
     Copy-Item -LiteralPath .\artifacts\Lilac.png -Destination .\docs\screenshots\colors.png
     Copy-Item -LiteralPath .\artifacts\Settings.png -Destination .\docs\screenshots\settings.png
+    Copy-Item -LiteralPath .\artifacts\Cleanup.png -Destination .\docs\screenshots\cleanup.png
     Copy-Item -LiteralPath .\artifacts\Applied.png -Destination .\docs\screenshots\applied.png
     Copy-Item -LiteralPath .\artifacts\Themes.png -Destination .\docs\screenshots\themes.png
     Copy-Item -LiteralPath .\artifacts\IconGallery.png -Destination .\docs\screenshots\icons.png

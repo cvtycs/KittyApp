@@ -15,6 +15,8 @@ namespace BowCursor
         readonly UpdateStore store;
         readonly RegistryKey hive;
         readonly string[] linkFolders;
+        FileStream session;
+        internal static Installation Running { get; private set; }
         string FileName => store.AppPath(UpdateStore.Current);
         string Command => "\"" + FileName + "\" --uninstall";
         string Profile => Path.GetDirectoryName(store.Root);
@@ -33,25 +35,62 @@ namespace BowCursor
 
         static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
         static bool Redirected(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
-        static void RemoveEmpty(string path)
+        internal static void RemoveEmpty(string path)
         {
             if (Directory.Exists(path) && !Redirected(path) && !Directory.EnumerateFileSystemEntries(path).Any())
                 Directory.Delete(path);
         }
 
-        // The app may have multiple open windows/processes. An uninstaller needs
-        // exclusive access until the settings and their referenced files are safe.
-        internal FileStream Enter(bool exclusive)
+        void CheckStore()
         {
+            Cleanup.CheckPath(Profile);
+            Cleanup.CheckPath(store.Root);
+            Cleanup.CheckPath(Session);
+            Cleanup.CheckPath(Path.Combine(store.Root, "check.lock"));
+        }
+
+        // Cleanup and uninstall both need exclusive access to the profile.
+        internal FileStream Enter(bool exclusive, string busy = Busy)
+        {
+            CheckStore();
             Directory.CreateDirectory(store.Root);
-            if (Redirected(Profile) || Redirected(store.Root))
-                throw new IOException("Папка KittyApp перенаправлена. Проверьте путь установки.");
             try
             {
                 return new FileStream(Session, FileMode.OpenOrCreate, exclusive ? FileAccess.ReadWrite : FileAccess.Read,
                     exclusive ? FileShare.None : FileShare.Read, 1, exclusive ? FileOptions.DeleteOnClose : FileOptions.None);
             }
-            catch (IOException ex) { throw new IOException(Busy, ex); }
+            catch (IOException ex) { throw new IOException(busy, ex); }
+        }
+
+        internal void BeginSession() => session = Enter(false);
+        internal void EndSession()
+        {
+            session?.Dispose();
+            session = null;
+        }
+
+        internal void Reset(Action restore)
+        {
+            const string retry = "Закройте другие окна KittyApp и дождитесь завершения проверки обновлений.";
+            // Hold the updater lock across both transitions. A second hub still
+            // holding a shared session prevents any changes to the profile.
+            CheckStore();
+            using (var gate = store.TryLock() ?? throw new IOException(retry))
+            {
+                if (session == null || !IsRegistered(out bool current) || !current ||
+                    store.Installed() != UpdateStore.Current)
+                    throw new IOException("Откройте установленную версию KittyApp заново и повторите очистку.");
+                EndSession();
+                try
+                {
+                    using (Enter(true, retry))
+                    {
+                        Cleanup.Clear(Profile, restore);
+                        CleanVersions(UpdateStore.Current);
+                    }
+                }
+                finally { BeginSession(); }
+            }
         }
 
         public static bool Prepare(UpdateStore store, bool daily)
@@ -66,8 +105,9 @@ namespace BowCursor
                     if (daily) return true; // An existing BowCursor task cannot give installation consent.
                     if (new InstallationDialog(false, store.Enabled).ShowDialog() != true) return false;
                 }
-                var session = app.Enter(false);
-                Application.Current.Exit += (_, __) => session.Dispose();
+                app.BeginSession();
+                Running = app;
+                Application.Current.Exit += (_, __) => app.EndSession();
                 if (!current || !File.Exists(app.FileName))
                 {
                     store.MarkCurrent();
@@ -204,14 +244,7 @@ namespace BowCursor
                 Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 app.Remove(() =>
                 {
-                    CompanionStartup.User().Disable();
-                    var cursors = SchemeManager.Windows();
-                    var state = cursors.ReadState();
-                    if (state.CanRestore) cursors.Restore();
-                    if (cursors.ReadState().UsesOurFiles)
-                        throw new IOException("Выберите другую схему курсоров в Windows перед удалением KittyApp.");
-                    var icons = IconManager.Windows();
-                    if (icons.CanRestore) icons.Restore();
+                    Cleanup.RestoreWindows();
                     DailySchedule.Set(store, false);
                 });
             }
@@ -224,27 +257,14 @@ namespace BowCursor
 
         internal void Remove(Action restore)
         {
-            using (Enter(true))
+            CheckStore();
             using (var gate = store.TryLock() ?? throw new IOException(Busy))
+            using (Enter(true))
             {
                 if (!IsRegistered(out bool current) || !current) throw new IOException(Busy);
-                restore(); // On failure keep the uninstaller, binaries and backups for a retry.
+                Cleanup.Clear(Profile, restore);
                 ChangeLinks(true, false);
-                RemoveEmpty(Path.Combine(Profile, "Icons"));
-                var themes = Path.Combine(Profile, "Themes");
-                if (Directory.Exists(themes) && !Redirected(themes))
-                {
-                    foreach (var palette in Palette.All)
-                    {
-                        var dir = Path.Combine(themes, palette.Key);
-                        if (!Directory.Exists(dir) || Redirected(dir)) continue;
-                        foreach (var role in Role.All) File.Delete(Path.Combine(dir, role.FileName));
-                        RemoveEmpty(dir);
-                    }
-                    RemoveEmpty(themes);
-                }
-                foreach (var name in new[] { "favorites.txt", "view.txt" }) File.Delete(Path.Combine(Profile, name));
-                foreach (var name in new[] { "manual-only", "checked.txt", "installed.txt" }) File.Delete(Path.Combine(store.Root, name));
+                foreach (var name in new[] { "manual-only", "installed.txt" }) File.Delete(Path.Combine(store.Root, name));
                 CleanVersions(null);
                 hive.DeleteSubKey(Key, false);
             }

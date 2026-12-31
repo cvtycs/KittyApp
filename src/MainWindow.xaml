@@ -152,7 +152,7 @@
                     </Grid.RowDefinitions>
                     <UniformGrid x:Name="Parts" Rows="2" Columns="4" Margin="27,-5,27,0"/>
                     <TextBlock Grid.Row="1" Margin="32,0" FontSize="13" VerticalAlignment="Center" Foreground="#73586A"
-                               Text="Пример оформления панели задач · Кружево пропускает нажатия, Китти появляется на свободном месте."/>
+                               Text="Панель задач · На кнопках приложений появятся бантики, на свободном месте — Китти. Значки могут остаться прежними."/>
                     <Border Grid.Row="2" Background="#F8F0F6" CornerRadius="13" Margin="32,0" BorderBrush="#EBDCE6" BorderThickness="1">
                         <Grid>
                             <Image x:Name="TrimSample" Stretch="Fill"/>
@@ -256,7 +256,7 @@
                             <TextBlock Style="{StaticResource Subtitle}">Иконки</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Нажмите на значок, чтобы рассмотреть его. Перед установкой KittyApp покажет доступные папки и ярлыки. Кнопка «Пуск» и значки внутри программ останутся прежними.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Темы</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Выберите нужные части темы. Рамки окон, меню Китти и кружево на панели задач работают поверх Windows, пока запущен помощник. Его можно отключить в настройках KittyApp.</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">Выберите нужные части темы. KittyApp запомнит ваш выбор после применения. Пока вы двигаете окно, рамка и Китти временно скрываются. Декор можно отключить в настройках.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Как вернуть всё обратно?</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">«Вернуть прежние» восстанавливает выбранный раздел. Во вкладке «Темы» вернутся и иконки, и курсоры.</TextBlock>
                             <Button Style="{StaticResource Action}" Margin="0,24,0,0" Content="Понятно" Click="Dismiss"/>
@@ -276,7 +276,28 @@
                                     <TextBlock Style="{StaticResource Paragraph}" FontSize="13">Здесь же лежит копия прежней схемы. Сохраните эту папку, пока пользуетесь темой.</TextBlock>
                                 </StackPanel>
                             </Border>
-                            <Button Style="{StaticResource Action}" Margin="0,22,0,0" Content="Готово" Click="SaveSettings"/>
+                            <Button x:Name="CleanupButton" Style="{StaticResource Secondary}" Margin="0,16,0,0"
+                                    Content="Очистка программы" Click="OpenCleanup" Foreground="#BD2055"/>
+                            <Button Style="{StaticResource Action}" Margin="0,10,0,0" Content="Готово" Click="SaveSettings"/>
+                        </StackPanel>
+                        <StackPanel x:Name="CleanupPanel" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Subtitle}">Вернётся прежнее оформление Windows</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">KittyApp восстановит ваши курсоры и иконки, отключит оформление окон и панели задач.</TextBlock>
+                            <TextBlock Style="{StaticResource Subtitle}">Что удалится</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">Избранное, выбор цветов и значков, настройки просмотра, файлы тем, их резервные копии и старые версии приложения. Отменить очистку нельзя.</TextBlock>
+                            <Border CornerRadius="12" Background="#FFF3F7" Padding="16,12" Margin="0,16,0,0">
+                                <TextBlock Style="{StaticResource Paragraph}" Margin="0">KittyApp, её ярлыки, настройки обновлений и ваши личные файлы останутся на месте.</TextBlock>
+                            </Border>
+                            <Grid Margin="0,20,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/>
+                                    <ColumnDefinition Width="3*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="CancelCleanup" Style="{StaticResource Secondary}" Margin="0,0,6,0"
+                                        Content="Отмена" Click="Dismiss"/>
+                                <Button x:Name="ConfirmCleanup" Grid.Column="1" Style="{StaticResource Action}" Margin="6,0,0,0"
+                                        Content="Очистить данные" Click="ClearData"/>
+                            </Grid>
                         </StackPanel>
                         <StackPanel x:Name="DetailPanel" Visibility="Collapsed">
                             <TextBlock x:Name="DetailTip" Style="{StaticResource Paragraph}" Text="Наведите мышь на поле для примерки."/>
@@ -308,7 +329,7 @@
                                     </ScrollViewer>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="IconNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,12,0,0">Снимите отметки с ненужных значков. «Пуск / KittyApp» означает новые ярлыки в меню «Пуск». Кнопка «Пуск» не изменится. Часть значков обновится после следующего входа.</TextBlock>
+                            <TextBlock x:Name="IconNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,12,0,0">Изменятся только выбранные объекты. Новые ярлыки появятся в «Пуск / KittyApp». Часть значков обновится после следующего входа. «Пуск» и значки запущенных программ могут остаться прежними.</TextBlock>
                             <Button x:Name="ConfirmApply" Style="{StaticResource Action}" Margin="0,18,0,0" Click="ApplyConfirmed" Content="Применить"/>
                         </StackPanel>
                         <StackPanel x:Name="UpdatesPanel" Visibility="Collapsed">

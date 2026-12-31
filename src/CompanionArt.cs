@@ -10,23 +10,32 @@ namespace BowCursor
 {
     internal sealed partial class Companion
     {
-        internal sealed class Trim : FrameworkElement
+        // Share one immutable vector drawing. Only the four narrow edge
+        // windows get transparent surfaces, even on a maximized 4K monitor.
+        internal static DrawingBrush[] EdgeBrushes(Palette p, Rect frame, Rect[] edges, double scale)
         {
-            public Palette Palette { get; set; }
-            protected override void OnRender(DrawingContext dc)
+            double w = frame.Width / scale, h = frame.Height / scale;
+            var art = Picture(p, w, h, d =>
             {
-                var p = Palette;
-                double w = ActualWidth, h = ActualHeight;
-                if (p == null || w < 60 || h < 60) return;
-                var d = new Ink(dc, p);
-                dc.DrawRoundedRectangle(null, new Pen(Fade(p.Main, p.Soft, 30), 2.5),
+                d.Dc.DrawRoundedRectangle(null, new Pen(Fade(p.Main, p.Soft, 30), 2.5),
                     new Rect(1.25, 1.25, w - 2.5, h - 2.5), 7, 7);
                 d.Heart(8, 8, 12, -16, p.Main, White, 3.8);
                 d.Sparkle(23, 5, 6, 9, Gold, White);
                 d.Bow(w - 18, h - 9, 24, -8, false, 5);
                 d.Heart(7, h - 9, 9, 13, p.Main, White);
                 d.Heart(19, h - 6, 6, -8, p.Soft, White);
-            }
+            }).Drawing;
+            return Array.ConvertAll(edges, edge =>
+            {
+                var brush = new DrawingBrush(art)
+                {
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = new Rect((edge.Left - frame.Left) / scale, (edge.Top - frame.Top) / scale,
+                        edge.Width / scale, edge.Height / scale)
+                };
+                brush.Freeze();
+                return brush;
+            });
         }
 
         internal static DrawingImage Badge(Palette p) => Picture(p, 62, 58, d =>

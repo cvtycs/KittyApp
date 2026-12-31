@@ -128,9 +128,30 @@ namespace BowCursor
             using (var startup = hive.OpenSubKey(RunKey)) value = Read(startup);
             var p = Parse(value, out var old, out var flags);
             if (p == null || old >= UpdateStore.Current) return;
+            string path = VerifiedPath();
+            string command = "\"" + path + "\" " + Args(p, flags);
+            if (command.Length > 260) throw new IOException("Слишком длинный путь для автозагрузки.");
             using (var startup = hive.OpenSubKey(RunKey, true))
-                if (Equals(Read(startup), value))
-                    startup.SetValue(Name, "\"" + VerifiedPath() + "\" " + Args(p, flags));
+            {
+                if (startup == null || !Equals(Read(startup), value)) return;
+                if (!EventWaitHandle.TryOpenExisting(instance, out var running))
+                {
+                    startup.SetValue(Name, command);
+                    return;
+                }
+
+                // Version 0.5 observes removal of its opt-in once a second.
+                // Ask only an already-running instance to exit and switch to
+                // the verified new build, without killing another process.
+                bool stopped;
+                using (running)
+                {
+                    startup.DeleteValue(Name, false);
+                    try { stopped = running.WaitOne(TimeSpan.FromSeconds(3)); }
+                    finally { if (Read(startup) == null) startup.SetValue(Name, command); }
+                }
+                if (stopped && Equals(Read(startup), command)) launch(path, Args(p, flags));
+            }
         }
 
         public void Disable() => Disable(true);

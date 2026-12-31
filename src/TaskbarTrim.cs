@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Interop;
 
 namespace BowCursor
 {
@@ -34,6 +35,28 @@ namespace BowCursor
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out Bounds bounds, int cb);
 
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
+
+        // Explorer can raise its own topmost window when it regains focus.
+        // Reposition only our click-through trim, and only if the tray covers it.
+        static void KeepVisible(IntPtr trim, IntPtr tray)
+        {
+            const uint previous = 3;
+            const int noMove = 2, noSize = 1, noActivate = 16;
+            var above = trim;
+            for (int i = 0; i < 32; ++i)
+            {
+                above = GetWindow(above, previous);
+                if (above == IntPtr.Zero) break;
+                if (above == tray)
+                {
+                    SetWindowPos(trim, new IntPtr(-1), 0, 0, 0, 0, noMove | noSize | noActivate);
+                    break;
+                }
+            }
+        }
+
         static Rect Front()
         {
             var hwnd = GetForegroundWindow();
@@ -56,15 +79,27 @@ namespace BowCursor
                 bar.Right <= work.Left + 2 || bar.Left >= work.Right - 2;
         }
 
-        // Ask only for physical control bounds, never titles or names. A slow
-        // shell provider cannot block the UI thread, and no UIA object crosses it.
-        static Rect[] Buttons(IntPtr taskbar)
+        // Cache only geometry and the shell's control class. Never read names,
+        // window titles, executable paths, or text from a running application.
+        internal readonly struct ButtonInfo
+        {
+            public readonly Rect Bounds;
+            public readonly bool App;
+            public ButtonInfo(Rect bounds, string controlClass)
+            {
+                Bounds = bounds;
+                App = controlClass == "Taskbar.TaskListButtonAutomationPeer";
+            }
+        }
+
+        static ButtonInfo[] Buttons(IntPtr taskbar)
         {
             try
             {
                 var root = AutomationElement.FromHandle(taskbar);
                 var request = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
                 request.Add(AutomationElement.BoundingRectangleProperty);
+                request.Add(AutomationElement.ClassNameProperty);
                 var controls = new[] { ControlType.Button, ControlType.SplitButton, ControlType.ListItem,
                     ControlType.TabItem, ControlType.CheckBox, ControlType.RadioButton, ControlType.Edit,
                     ControlType.Text, ControlType.MenuItem, ControlType.ComboBox, ControlType.Hyperlink };
@@ -73,10 +108,11 @@ namespace BowCursor
                 using (request.Activate())
                 {
                     return root.FindAll(TreeScope.Descendants, filter).Cast<AutomationElement>()
-                        .Select(e => e.Cached.BoundingRectangle).Where(r => !r.IsEmpty && r.Width > 0 && r.Height > 0).ToArray();
+                        .Select(e => new ButtonInfo(e.Cached.BoundingRectangle, e.Cached.ClassName))
+                        .Where(b => !b.Bounds.IsEmpty && b.Bounds.Width > 0 && b.Bounds.Height > 0).ToArray();
                 }
             }
-            catch (Exception) { return Array.Empty<Rect>(); } // Tray restart or unavailable UI Automation provider.
+            catch (Exception) { return Array.Empty<ButtonInfo>(); } // Tray restart or unavailable UI Automation provider.
         }
 
         // Return a safe horizontal interval in logical pixels between controls.
@@ -101,15 +137,27 @@ namespace BowCursor
             return length >= 84 ? new Rect(Math.Round(start), 0, Math.Floor(length), bar.Height / scale) : Rect.Empty;
         }
 
+        // A small ribbon beside each app works even for buttons whose native
+        // icon Windows takes from a running process instead of its shortcut.
+        internal static double[] Ribbons(Rect bar, double scale, ButtonInfo[] buttons)
+        {
+            if (bar.Height >= bar.Width || bar.Height < 36 * scale) return Array.Empty<double>();
+            return buttons.Where(b => b.App && bar.Contains(b.Bounds) && b.Bounds.Width >= 36 * scale &&
+                    b.Bounds.Width <= 64 * scale && b.Bounds.Height >= 32 * scale)
+                .Select(b => Math.Round((b.Bounds.Left + b.Bounds.Width / 2 - bar.Left) / scale) - 10)
+                .Distinct().OrderBy(x => x).ToArray();
+        }
+
         public static DrawingImage Preview(Palette p, double width = 660, double height = 48, double freeWidth = 0)
             => Draw(p, width, height, new Rect(0, 0, freeWidth > 0 ? freeWidth : width, height));
 
-        static DrawingImage Draw(Palette p, double width, double height, Rect space, bool top = false)
+        internal static DrawingImage Draw(Palette p, double width, double height, Rect space, bool top = false,
+            double[] ribbons = null)
         {
             return Ink.Picture(p, width, height, ink =>
             {
                 var dc = ink.Dc;
-                dc.PushOpacity(.075);
+                dc.PushOpacity(.11);
                 dc.DrawRectangle(p.Main, null, new Rect(0, 0, width, height));
                 dc.Pop();
                 if (top) dc.PushTransform(new MatrixTransform(1, 0, 0, -1, 0, height));
@@ -128,15 +176,18 @@ namespace BowCursor
                 {
                     double x = step * (i + .5);
                     bool clear = !space.IsEmpty && x > space.Left + 9 && x < space.Right - 9;
-                    dc.PushOpacity(clear ? .97 : .55);
+                    dc.PushOpacity(clear ? .97 : .74);
                     dc.PushTransform(new TranslateTransform(x, 0));
-                    dc.PushTransform(new ScaleTransform(step / 18, (clear ? 1 : .53) * Math.Min(1, height / 40)));
+                    dc.PushTransform(new ScaleTransform(step / 18, (clear ? 1 : .72) * Math.Min(1, height / 40)));
                     ink.Path("M-9 0 C-8 9 8 9 9 0", p.Soft, Ink.White, .85);
                     ink.Path("M-9 0 Q0 9 9 0Z", p.Main);
                     ink.Oval(0, 3.6, 1.15, 1.15, Ink.White);
                     dc.Pop(); dc.Pop(); dc.Pop();
                 }
                 if (top) dc.Pop();
+                if (ribbons != null)
+                    foreach (double x in ribbons)
+                        ink.Bow(x, Math.Max(8, height / 2 - 12), 14, -20, true, 6);
                 if (space.IsEmpty) return;
                 double center = space.Left + space.Width / 2;
                 double size = Math.Min(42, height * .84);
@@ -168,8 +219,11 @@ namespace BowCursor
         {
             public readonly Window Window = new Window();
             readonly Image image = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill };
-            Task<Rect[]> probe;
-            DateTime nextProbe, freshUntil;
+            Task<ButtonInfo[]> probe;
+            double[] ribbons = Array.Empty<double>();
+            DateTime nextProbe, freshUntil, earliestProbe;
+            IntPtr lastForeground, handle;
+            Rect probedBar;
             Rect space = Rect.Empty, position = Rect.Empty;
             double dpi;
             int edge;
@@ -188,24 +242,36 @@ namespace BowCursor
                 int orient = vertical ? (bar.Left >= work.Right - 2 ? 3 : 1) : (bar.Top >= work.Bottom - 2 ? 0 : 2);
                 bool moved = position != bar || scale != dpi || orient != edge;
                 var available = moved ? Rect.Empty : space;
+                var marks = moved ? Array.Empty<double>() : ribbons;
                 var now = DateTime.UtcNow;
                 if (probe != null && probe.IsCompleted)
                 {
-                    if (!moved && !probe.IsFaulted) available = Gap(bar, scale, probe.Result);
+                    if (bar == probedBar && !probe.IsFaulted)
+                    {
+                        var buttons = probe.Result;
+                        available = Gap(bar, scale, buttons.Select(b => b.Bounds).ToArray());
+                        marks = Ribbons(bar, scale, buttons);
+                    }
                     probe = null;
-                    freshUntil = now.AddSeconds(3);
+                    freshUntil = now.AddSeconds(7);
                 }
-                if (now > freshUntil) available = Rect.Empty;
-                if (!vertical && probe == null && (moved || now >= nextProbe))
+                if (now > freshUntil) { available = Rect.Empty; marks = Array.Empty<double>(); }
+                var foreground = GetForegroundWindow();
+                if (!vertical && probe == null && (moved || now >= nextProbe ||
+                    (foreground != lastForeground && now >= earliestProbe)))
                 {
+                    lastForeground = foreground;
+                    probedBar = bar;
                     probe = Task.Run(() => Buttons(tray));
-                    nextProbe = now.AddSeconds(1.5);
+                    earliestProbe = now.AddSeconds(1.5);
+                    nextProbe = now.AddSeconds(5);
                 }
-                if (moved || color != palette || space != available)
+                if (moved || color != palette || space != available || !ribbons.SequenceEqual(marks))
                 {
                     double width = (vertical ? bar.Height : bar.Width) / scale;
                     double height = (vertical ? bar.Width : bar.Height) / scale;
-                    image.Source = Draw(palette, width, height, available, orient == 2);
+                    ribbons = marks;
+                    image.Source = Draw(palette, width, height, available, orient == 2, ribbons);
                     image.LayoutTransform = vertical ? new RotateTransform(orient * 90) : Transform.Identity;
                     position = bar;
                     dpi = scale;
@@ -213,7 +279,12 @@ namespace BowCursor
                     space = available;
                     color = palette;
                 }
-                if (moved || !Window.IsVisible) Companion.MoveOverlay(Window, bar);
+                if (moved || !Window.IsVisible)
+                {
+                    Companion.MoveOverlay(Window, bar);
+                    handle = new WindowInteropHelper(Window).Handle;
+                }
+                KeepVisible(handle, tray);
             }
         }
 
@@ -221,7 +292,7 @@ namespace BowCursor
         bool closed;
         public void Update(Palette color)
         {
-            if (closed) return;
+            if (closed || (color == null && layers.Count == 0)) return;
             var seen = new HashSet<IntPtr>();
             if (color != null)
             {

@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 using BowCursor;
 
@@ -45,6 +47,19 @@ static partial class Checks
                     pet.Refresh();
                     Check((string)startup.GetValue("KittyApp") == current && pet.Options == Decorations.Store,
                         "A new release retargets the existing startup entry");
+                    Check(starts == 1, "Do not start a stopped helper on update");
+                    startup.SetValue("KittyApp", current.Replace(path, store.AppPath(new Version(0, 0, 1))));
+                    using (var running = pet.TryEnter())
+                    {
+                        var oldHelper = Task.Run(() =>
+                        {
+                            if (SpinWait.SpinUntil(() => pet.Active == null, 2500)) running.Set();
+                        });
+                        pet.Refresh();
+                        oldHelper.GetAwaiter().GetResult();
+                    }
+                    Check(starts == 2 && path == store.AppPath(UpdateStore.Current) && pet.Active == p &&
+                        pet.Options == Decorations.Store, "Running decorations switch version and keep selections");
                     var fail = new CompanionStartup(testHive, store, (file, command) => throw new IOException("Launch failed"));
                     ExpectFailure(() => fail.Enable(Palette.All[2], options));
                     Check(pet.Active == p && pet.Options == Decorations.Store, "Failed launch restored the previous settings");

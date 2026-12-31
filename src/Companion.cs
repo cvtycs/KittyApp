@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 
 namespace BowCursor
@@ -12,15 +13,18 @@ namespace BowCursor
         readonly Func<Decorations> sections;
         readonly Action openHub, disable;
         readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
-        readonly Trim trim = new Trim();
-        readonly Window frameWindow = new Window();
+        readonly Stopwatch clock = Stopwatch.StartNew();
+        readonly FrameMotion motion = new FrameMotion();
+        readonly Window[] edges = { new Window(), new Window(), new Window(), new Window() };
         readonly TaskbarTrim bar = new TaskbarTrim();
-        Palette current;
+        Palette current, edgeColor;
         Decorations selection, app;
         IntPtr active, hidden;
         Rect previous = Rect.Empty, anchor = Rect.Empty;
         bool menu, closed;
-        int corner, ticks, away;
+        double edgeScale;
+        int corner;
+        long nextPreferences, nextBar, dismissMenu, retryAfter;
 
         internal Companion(Func<Palette> readPreference, Action openHub, Action disable, Func<Decorations> readDecorations)
         {
@@ -29,8 +33,7 @@ namespace BowCursor
             this.openHub = openHub;
             this.disable = disable;
             Configure(this, false);
-            Configure(frameWindow, true);
-            frameWindow.Content = trim;
+            foreach (var edge in edges) Configure(edge, true);
             Title = "KittyApp";
             timer.Interval = TimeSpan.FromMilliseconds(125);
             timer.Tick += (_, __) => Refresh();
@@ -39,7 +42,7 @@ namespace BowCursor
                 closed = true;
                 timer.Stop();
                 bar.Dispose();
-                frameWindow.Close();
+                foreach (var edge in edges) edge.Close();
             };
         }
 
@@ -59,6 +62,7 @@ namespace BowCursor
         void Act(Action action)
         {
             menu = false;
+            dismissMenu = 0;
             Content = null;
             try { action(); }
             catch (Exception ex) { MessageBox.Show(ex.Message, "KittyApp", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -67,7 +71,20 @@ namespace BowCursor
 
         void Refresh()
         {
+            if (clock.ElapsedMilliseconds < retryAfter) return;
             try { Follow(); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception ||
+                ex is System.Runtime.InteropServices.COMException || ex is IOException)
+            {
+                // A restarting Explorer or a display transition should not turn
+                // off an enabled theme for the rest of the session.
+                if (closed) return;
+                HideOverlays();
+                bar.Update(null);
+                active = IntPtr.Zero;
+                app = Decorations.None;
+                retryAfter = clock.ElapsedMilliseconds + 1000;
+            }
             catch (Exception)
             {
                 // Never leave an invisible input surface over the foreground app.
@@ -75,52 +92,101 @@ namespace BowCursor
             }
         }
 
+        // Windows reports native move/size loops even when the pointer pauses.
+        // Snap animations and custom window chrome can also change the bounds
+        // without such a loop. Wait for those changes to settle before showing.
+        internal sealed class FrameMotion
+        {
+            Rect last = Rect.Empty;
+            long resume;
+
+            public void Reset() { last = Rect.Empty; resume = 0; }
+
+            public bool Ready(bool moving, Rect frame, long now)
+            {
+                if (moving || (!last.IsEmpty && last != frame)) resume = now + 75;
+                last = moving ? Rect.Empty : frame;
+                return !moving && now >= resume;
+            }
+        }
+
+        void HideOverlays()
+        {
+            if (IsVisible) Hide();
+            foreach (var edge in edges)
+                if (edge.IsVisible) edge.Hide();
+            if (menu) Content = null;
+            menu = false;
+            dismissMenu = 0;
+        }
+
+        void ShowEdges(Rect frame, double scale)
+        {
+            bool redraw = edgeColor != current || edgeScale != scale || previous.Size != frame.Size;
+            if (!redraw && previous == frame && edges[0].IsVisible) return;
+            var positions = Edges(frame, scale);
+            if (redraw)
+            {
+                var art = EdgeBrushes(current, frame, positions, scale);
+                for (int i = 0; i < edges.Length; i++) edges[i].Content = new Border { Background = art[i] };
+                edgeColor = current;
+                edgeScale = scale;
+            }
+            for (int i = 0; i < edges.Length; i++) MoveOverlay(edges[i], positions[i]);
+            previous = frame;
+        }
+
         void Follow()
         {
-            int tick = ticks++ % 8;
+            long now = clock.ElapsedMilliseconds;
             bool contrast = SystemParameters.HighContrast;
-            if (tick == 0)
+            if (now >= nextPreferences)
             {
+                nextPreferences = now + 1000;
                 var p = preference();
                 selection = sections();
                 if (p == null || selection == Decorations.None) { Close(); return; }
                 if (p != current)
                 {
-                    current = trim.Palette = p;
-                    trim.InvalidateVisual();
+                    current = p;
                     Content = null;
                 }
             }
-            if (tick % 4 == 0)
-                bar.Update(!contrast && (selection & Decorations.Taskbar) != 0 ? current : null);
             var hwnd = contrast || selection == Decorations.Taskbar ? IntPtr.Zero : GetForegroundWindow();
             if (active != hwnd)
             {
                 active = hwnd;
                 app = Identify(hwnd);
                 hidden = IntPtr.Zero;
+                motion.Reset();
+                if (menu) Content = null;
                 menu = false;
-                if (Content != null) Content = null;
             }
-            if (contrast || (selection & app) == 0 || hidden == hwnd ||
-                !ReadFrame(hwnd, out Rect bounds, out Rect work, out double scale))
+            bool track = !contrast && (selection & app) != 0 && hidden != hwnd;
+            var interval = TimeSpan.FromMilliseconds(track ? 32 : 125);
+            if (timer.Interval != interval) timer.Interval = interval;
+
+            bool moving = (track || (now >= nextBar && (selection & Decorations.Taskbar) != 0)) && Moving();
+            if (!moving && now >= nextBar)
             {
-                if (IsVisible) Hide();
-                if (frameWindow.IsVisible) frameWindow.Hide();
-                menu = false;
-                if (Content != null) Content = null;
+                nextBar = now + 500;
+                bar.Update(!contrast && (selection & Decorations.Taskbar) != 0 ? current : null);
+            }
+            Rect bounds = Rect.Empty, work = Rect.Empty;
+            double scale = 1;
+            if (!track || (!moving && !ReadFrame(hwnd, out bounds, out work, out scale)) ||
+                !motion.Ready(moving, bounds, now))
+            {
+                HideOverlays();
                 return;
             }
             if (menu && !IsMouseOver)
             {
-                if (++away > 12) { menu = false; Content = null; }
+                if (dismissMenu == 0) dismissMenu = now + 1500;
+                else if (now >= dismissMenu) { menu = false; Content = null; }
             }
-            else away = 0;
-            if (!frameWindow.IsVisible || previous != bounds)
-            {
-                MoveOverlay(frameWindow, bounds);
-                previous = bounds;
-            }
+            else dismissMenu = 0;
+            ShowEdges(bounds, scale);
             if (Content == null) Content = Panel(current, menu);
             var position = Place(bounds, work, scale, corner, menu);
             if (!IsVisible || anchor != position)

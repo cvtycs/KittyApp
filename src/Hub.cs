@@ -57,7 +57,7 @@ namespace BowCursor
         {
             inHub = hub;
             Title = "KittyApp — " + SectionTitle + (hub ? "" : " · " + selected.Owner.Title);
-            HubTitle.Text = section == Section.Themes ? "Темы оформления" : "Наборы " + SectionTitle.ToLowerInvariant();
+            HubTitle.Text = section == Section.Themes ? "Темы оформления" : WithIcons ? "Наборы иконок" : "Наборы курсоров";
             foreach (var tab in new[] { CursorTab, IconTab, ThemeTab })
             {
                 bool on = tab == (section == Section.Themes ? ThemeTab : WithIcons ? IconTab : CursorTab);
@@ -84,6 +84,9 @@ namespace BowCursor
         {
             if (Overlay.IsVisible || busy) return;
             section = sender == CursorTab ? Section.Cursors : sender == IconTab ? Section.Icons : Section.Themes;
+            var applied = section == Section.Themes ? themeColor ?? companion.Active :
+                section == Section.Icons ? icons.Active : desktop?.Active;
+            if (applied != null) selected = applied;
             savedOnly = false;
             Search.Clear();
             PackScroll.ScrollToTop();

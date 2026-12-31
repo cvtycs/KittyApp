@@ -54,10 +54,17 @@ static partial class Checks
                 var store = new UpdateStore(Path.Combine(folder, "App"));
                 store.MarkCurrent();
                 var pet = new CompanionStartup(test, store, (_, __) => { });
-                string pref = Path.Combine(folder, "preferences.txt");
+                string pref = Path.Combine(folder, "view.txt");
+                string selection = Path.Combine(folder, "theme-selection.txt");
+                int cleanCount = 0;
+                void ClearTestData()
+                {
+                    cleanCount++;
+                    Cleanup.Clear(folder, () => Cleanup.Restore(pet, manager, new IconManager(test, folder)));
+                }
                 MainWindow Create()
                 {
-                    var window = new MainWindow(manager, new IconManager(test, folder), pet, pref) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+                    var window = new MainWindow(manager, new IconManager(test, folder), pet, pref, ClearTestData) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
                     window.Show();
                     window.Width = 1000; window.Height = 728;
                     ProcessUi();
@@ -105,10 +112,42 @@ static partial class Checks
                 for (int i = 0; i < 4; i++) Press((Button)w.Parts.Children[i]);
                 Press((Button)w.Swatches.Children[4]);
                 Press(w.ApplyButton); WaitForWork(w);
+                ((CheckBox)w.Locations.Children[0]).IsChecked = false;
+                string skipped = (string)((CheckBox)w.Locations.Children[0]).Tag;
                 Press(w.ConfirmApply); WaitForWork(w);
                 Check(manager.ReadState().Active == Palette.All[4] && new IconManager(test, folder).Active == Palette.All[4], "Combined theme");
+                Check(File.ReadAllLines(pref)[0] == Palette.All[4].Key && File.Exists(selection) &&
+                    !File.ReadAllText(selection).Contains(skipped), "Save selection before closing without shortcut names");
+                void ReopenTheme()
+                {
+                    w.Close();
+                    w = Create();
+                    Press(w.ThemeTab);
+                    Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                }
+                ReopenTheme();
+                Check(w.GalleryCount.Text == "6 из 8" && w.PaletteName.Text == Palette.All[4].Name &&
+                    manager.ReadState().SavedForLogin && w.RestoreButton.IsEnabled, "Reopen combined theme");
+                Press(w.ApplyButton); WaitForWork(w);
+                Check(w.Locations.Children.OfType<CheckBox>().Single(c => (string)c.Tag == skipped).IsChecked == false,
+                    "Remember excluded items on reopen");
+                Press(w.DialogClose);
+                Press((Button)w.Parts.Children[5]);
+                Press((Button)w.Parts.Children[6]);
+                Press(w.ApplyButton); WaitForWork(w);
+                Press(w.ConfirmApply); WaitForWork(w);
+                ReopenTheme();
+                Check(w.GalleryCount.Text == "8 из 8", "All eight options must survive a restart");
+                // Fall back to the real scheme and journal on upgrades from 0.5.
+                var currentSelection = File.ReadAllBytes(selection);
+                File.Delete(selection);
+                ReopenTheme();
+                Check(w.GalleryCount.Text == "6 из 8", "Legacy profile recovers cursor, desktop and decorations");
+                File.WriteAllBytes(selection, currentSelection);
+                ReopenTheme();
                 Press(w.RestoreButton); WaitForWork(w);
                 Check(!w.RestoreButton.IsEnabled && pet.Active == null && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Theme restore");
+                Check(!File.Exists(selection) && w.GalleryCount.Text == "4 из 8", "Clear applied choices on restore");
                 Press(w.CursorTab);
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
                 Press((Button)w.Swatches.Children[0]);
@@ -128,6 +167,7 @@ static partial class Checks
                 Press(w.OnlySaved);
                 Check(w.Packs.Children.Count == 1, "Favorite filter");
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
+                ProcessUi();
                 Check(w.Gallery.IsVisible && w.ColorPicker.IsVisible && w.Swatches.Children.Count == 6, "Open color picker");
                 foreach (Button swatch in w.Swatches.Children)
                 {
@@ -188,7 +228,25 @@ static partial class Checks
                 Check(w.Packs.Children.Count == 1, "Legacy favorites merge");
                 Press((Button)((Grid)w.Packs.Children[0]).Children[1]);
                 Check(w.Packs.Children.Count == 0 && File.ReadAllText(favorites) == "", "Remove merged favorite");
+                Press(w.OnlySaved);
+                Press(w.SettingsButton);
+                Press(w.CleanupButton);
+                Check(w.CleanupPanel.IsVisible && cleanCount == 0, "Require confirmation for cleanup");
+                Render("Cleanup");
+                Press(w.CancelCleanup);
+                Check(File.Exists(pref) && cleanCount == 0, "Cancel without changes");
+                Press(w.SettingsButton);
+                Press(w.CleanupButton);
+                Press(w.ConfirmCleanup); WaitForWork(w);
+                Check(cleanCount == 1 && w.Hub.IsVisible && w.PackCount.Text == "1" &&
+                    w.PaletteName.Text == Palette.All[0].Name, "Reset the open UI");
                 w.Close();
+                Check(!File.Exists(pref) && !File.Exists(selection) && !File.Exists(favorites), "No settings recreated on close");
+                w = Create();
+                Press(w.OnlySaved);
+                Check(w.EmptyHub.IsVisible, "No favorites after reset");
+                w.Close();
+                Console.WriteLine("OK    UI: theme selections, individual exclusions, cleanup, cancel, close after reset.");
                 Console.WriteLine("OK    UI: help, preview, color, size, background, apply, close and reopen, restore.");
             }
         }

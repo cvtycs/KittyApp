@@ -29,18 +29,43 @@ namespace BowCursor
         {
             [DataMember] public string PaletteKey;
             [DataMember] public bool CreatedFolder;
-            [DataMember] public Dictionary<string, Record> Entries = new Dictionary<string, Record>();
+            [DataMember] public Dictionary<string, Record> Entries = new Dictionary<string, Record>(StringComparer.OrdinalIgnoreCase);
         }
 
         string Backup => Path.Combine(storage, "original.bak");
         public bool CanRestore => File.Exists(Backup);
-        public Palette Active
+        public Palette Active => Status().Palette;
+        public Group AppliedGroups => Status().Groups;
+
+        // UI redraws need only two small fields. Always re-read and verify the
+        // full backup for a change or restore, never use cached data to write.
+        readonly object statusLock = new object();
+        (DateTime Time, long Size, Palette Palette, Group Groups) status;
+        (Palette Palette, Group Groups) Status()
         {
-            get
+            lock (statusLock)
             {
-                if (!CanRestore) return null;
-                try { var key = ReadJournal().PaletteKey; return Palette.All.FirstOrDefault(p => p.Key == key); }
-                catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException) { return null; }
+                try
+                {
+                    var file = new FileInfo(Backup);
+                    if (!file.Exists) { status = default; return default; }
+                    if (status.Time != file.LastWriteTimeUtc || status.Size != file.Length)
+                    {
+                        var journal = ReadJournal();
+                        Group groups = 0;
+                        foreach (var id in journal.Entries.Keys)
+                        {
+                            if (id.StartsWith("Desktop|", StringComparison.Ordinal)) groups |= Group.Desktop;
+                            else if (id.StartsWith("Folder|", StringComparison.Ordinal)) groups |= Group.Folders;
+                            else if (id.StartsWith("Link|", StringComparison.Ordinal) || id.StartsWith("Extra|", StringComparison.Ordinal))
+                                groups |= Group.Shortcuts;
+                        }
+                        status = (file.LastWriteTimeUtc, file.Length, Palette.All.FirstOrDefault(p => p.Key == journal.PaletteKey), groups);
+                    }
+                    return (status.Palette, status.Groups);
+                }
+                catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
+                { status = default; return default; }
             }
         }
 
@@ -61,9 +86,9 @@ namespace BowCursor
             }
         }
 
-        Journal ReadJournal()
+        Journal ReadJournal(byte[] bytes = null)
         {
-            var bytes = File.ReadAllBytes(Backup);
+            if (bytes == null) bytes = File.ReadAllBytes(Backup);
             if (bytes.Length >= 71 && Encoding.ASCII.GetString(bytes, 0, 71) == Releases.Digest(bytes.Skip(71).ToArray()))
             {
                 try
@@ -71,10 +96,14 @@ namespace BowCursor
                     using (var stream = new MemoryStream(bytes, 71, bytes.Length - 71))
                     {
                         var journal = (Journal)new DataContractJsonSerializer(typeof(Journal)).ReadObject(stream);
-                        if (journal?.Entries != null && journal.Entries.Count > 0) return journal;
+                        if (journal?.Entries != null && journal.Entries.Count > 0)
+                        {
+                            journal.Entries = new Dictionary<string, Record>(journal.Entries, StringComparer.OrdinalIgnoreCase);
+                            return journal;
+                        }
                     }
                 }
-                catch (SerializationException) { }
+                catch (Exception ex) when (ex is SerializationException || ex is ArgumentException) { }
             }
             throw new InvalidDataException("Копия прежних иконок повреждена. Изменения отменены.");
         }
@@ -155,6 +184,9 @@ namespace BowCursor
         // Edit a temporary copy. A COM failure cannot truncate an existing shortcut.
         byte[] EditLink(Target t, byte[] bytes, string icon, byte[] original)
         {
+            if (bytes == null && t.Source != null) bytes = File.ReadAllBytes(t.Source);
+            if (ShellShortcut.IsAdvertised(bytes))
+                throw new NotSupportedException("Ярлык установщика Windows оставлен без изменений.");
             string temp = Path.Combine(storage, Guid.NewGuid().ToString("N") + ".lnk");
             try
             {
@@ -164,17 +196,23 @@ namespace BowCursor
                     using (var old = new ShellShortcut(temp)) icon = old.IconLocation;
                 }
                 if (bytes != null) File.WriteAllBytes(temp, bytes);
-                else if (t.Source != null) File.Copy(t.Source, temp);
+                string target, arguments;
                 using (var link = new ShellShortcut(temp))
                 {
-                    if (bytes == null && t.Source == null)
+                    if (bytes == null)
                     {
                         link.TargetPath = t.Executable ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
                         link.Arguments = t.Arguments;
                     }
+                    target = link.TargetPath;
+                    arguments = link.Arguments;
                     link.IconLocation = icon;
                     link.Save();
                 }
+                // Validate the persisted copy, not just the in-memory COM object.
+                using (var saved = new ShellShortcut(temp))
+                    if (!string.Equals(target, saved.TargetPath, StringComparison.OrdinalIgnoreCase) || arguments != saved.Arguments)
+                        throw new NotSupportedException("Windows меняет назначение ярлыка вместе с иконкой.");
                 return File.ReadAllBytes(temp);
             }
             finally

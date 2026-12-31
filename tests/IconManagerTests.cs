@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -58,6 +59,7 @@ static partial class Checks
                 File.Delete(newcomer);
                 manager.Apply(palette, pack);
                 Check(manager.Active == palette && manager.CanRestore, "Icon state after install");
+                Check(manager.AppliedGroups == IconManager.Group.All && manager.UsesOurFiles(), "Recover applied groups from journal");
                 Check(links.All(s => File.Exists(s)) && !File.ReadAllBytes(links[0]).SequenceEqual(originals[0]), "Shortcut changed");
                 using (var link = new ShellShortcut(links[0]))
                     Check(link.Arguments == "example.txt" && link.IconLocation.EndsWith("vscode.ico,0") &&
@@ -68,6 +70,7 @@ static partial class Checks
                 File.WriteAllBytes(edited, previousCustom);
                 var previous = File.ReadAllBytes(Path.Combine(folder, "Icons", "original.bak"));
                 File.WriteAllText(Path.Combine(folder, "Icons", "original.bak"), "bad");
+                Check(manager.Active == null && manager.AppliedGroups == 0, "Invalidate cached icon status on corruption");
                 ExpectFailure(() => manager.Restore());
                 File.WriteAllBytes(Path.Combine(folder, "Icons", "original.bak"), previous);
                 manager = new IconManager(test, folder);
@@ -92,6 +95,39 @@ static partial class Checks
                     Check((string)key.GetValue("", null, RegistryValueOptions.DoNotExpandEnvironmentNames) == "%WINDIR%\\pc.ico,0"
                         && key.GetValueKind("") == RegistryValueKind.ExpandString, "Restored original icon type and value");
                 using (var key = test.OpenSubKey(classes)) Check(key.SubKeyCount == 1, "Removed only added keys");
+                Check(!manager.UsesOurFiles() && manager.AppliedGroups == 0, "No references after restore");
+
+                // Simulate the Windows Installer flag without invoking an installer.
+                string msiLink = Link("Desktop", "Installer entry");
+                var advertised = File.ReadAllBytes(msiLink);
+                advertised[21] |= 0x10;
+                File.WriteAllBytes(msiLink, advertised);
+                // A locked or advertised shortcut should not cancel unrelated selections.
+                var selected = new HashSet<string>(manager.DescribeTargets(IconManager.Group.Shortcuts)
+                    .Where(label => label.Contains("Visual Studio Code") || label.Contains("Microsoft Edge") || label.Contains("Installer entry")));
+                using (File.Open(links[2], FileMode.Open, FileAccess.Read, FileShare.None))
+                    Check(manager.ApplySelected(palette, selected) == 1, "Skip an unavailable shortcut during preparation");
+                Check(selected.Count == 3 && File.ReadAllBytes(msiLink).SequenceEqual(advertised), "Leave installer shortcuts intact");
+                string ico = Path.Combine(folder, "Icons", palette.Key, "vscode.ico");
+                Check(File.Exists(ico) && Directory.GetFiles(Path.GetDirectoryName(ico), "*.ico").Length == 1,
+                    "Only render and persist the selected icon");
+                manager = new IconManager(test, folder);
+                Check(manager.Active == palette && manager.AppliedGroups == IconManager.Group.Shortcuts && manager.UsesOurFiles(),
+                    "Persist a selective application across restarts");
+                string moved = Path.Combine(simulation, "Desktop", "Renamed.lnk");
+                File.Move(links[0], moved);
+                File.SetAttributes(moved, attrs | FileAttributes.ReadOnly);
+                try
+                {
+                    ExpectFailure(() => manager.Restore());
+                    Check(manager.CanRestore && manager.UsesOurFiles() && File.Exists(ico),
+                        "A moved, read-only shortcut must retain its icon and recovery copy");
+                }
+                finally { File.SetAttributes(moved, attrs); }
+                File.Move(moved, links[0]);
+                manager.Restore();
+                Check(!manager.UsesOurFiles() && !File.Exists(ico) && File.ReadAllBytes(links[0]).SequenceEqual(originals[0]),
+                    "Restore the original shortcut after moving it back");
                 Console.WriteLine("OK    Icons: isolated registry, shortcuts, folder, recolor, corruption, exact restore.");
             }
         }

@@ -85,14 +85,14 @@ namespace BowCursor
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return false; }
         }
 
-        static bool Eligible(string path)
+        static bool Eligible(string path, bool includeReadOnly = false)
         {
             if (!Local(path)) return false;
             var file = new FileInfo(path);
-            return file.Exists && file.Length <= 512 * 1024 && !file.IsReadOnly;
+            return file.Exists && file.Length <= 512 * 1024 && (includeReadOnly || !file.IsReadOnly);
         }
 
-        static IEnumerable<string> Links(string directory, int depth)
+        static IEnumerable<string> Links(string directory, int depth, bool includeReadOnly = false)
         {
             if (!Local(directory)) yield break;
             string[] files, subdirs;
@@ -106,17 +106,17 @@ namespace BowCursor
             {
                 var name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
                 if (name == "kittyapp" || name == "bowcursor" || name.Contains("uninstall") || name.Contains("удалить")) continue;
-                if (Path.GetExtension(file).Equals(".lnk", StringComparison.OrdinalIgnoreCase) && Eligible(file)) yield return file;
+                if (Path.GetExtension(file).Equals(".lnk", StringComparison.OrdinalIgnoreCase) && Eligible(file, includeReadOnly)) yield return file;
             }
             foreach (string sub in subdirs)
             {
                 var name = Path.GetFileName(sub).ToLowerInvariant();
                 if (name == "startup" || name == "автозагрузка" || name == "kittyapp") continue;
-                foreach (string file in Links(sub, depth - 1)) yield return file;
+                foreach (string file in Links(sub, depth - 1, includeReadOnly)) yield return file;
             }
         }
 
-        List<Target> Inventory(Journal journal = null)
+        List<Target> Inventory(Journal journal = null, bool checkReferences = false)
         {
             var targets = new List<Target>();
             void Desktop(string clsid, string label, string role, string name = "")
@@ -137,9 +137,9 @@ namespace BowCursor
             void Known(string path, string role, string label)
             {
                 // Only change existing customized folders. Never create metadata in arbitrary directories.
-                if (!Local(path) || (File.GetAttributes(path) & (FileAttributes.ReadOnly | FileAttributes.System)) == 0) return;
+                if (!Local(path) || (!checkReferences && (File.GetAttributes(path) & (FileAttributes.ReadOnly | FileAttributes.System)) == 0)) return;
                 var file = Path.Combine(path, "desktop.ini");
-                if (Eligible(file) && !targets.Any(t => t.Path.Equals(file, StringComparison.OrdinalIgnoreCase)))
+                if (Eligible(file, checkReferences) && !targets.Any(t => t.Path.Equals(file, StringComparison.OrdinalIgnoreCase)))
                     targets.Add(new Target { Type = Kind.Folder, Path = file, Role = role, Label = "Папки · " + label });
             }
             Known(desktop, "desktop", "Рабочий стол");
@@ -152,7 +152,7 @@ namespace BowCursor
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             void Personal(string location, string dir, bool recursive)
             {
-                foreach (var path in Links(dir, recursive ? 6 : 0))
+                foreach (var path in Links(dir, recursive ? 6 : 0, checkReferences))
                 {
                     if (!seen.Add(path)) continue;
                     var name = Path.GetFileNameWithoutExtension(path);
@@ -167,13 +167,14 @@ namespace BowCursor
                 @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), false);
 
             if (!Local(Programs) || (Directory.Exists(Extra) && !Local(Extra))) return targets;
-            foreach (string path in Links(Extra, 0))
+            foreach (string path in Links(Extra, 0, checkReferences))
             {
                 string name = Path.GetFileNameWithoutExtension(path);
                 var link = new Target { Type = Kind.Extra, Path = path, Role = AppRole(name), Label = "Пуск / KittyApp · " + name };
                 existing.Add(link.Role);
-                if (journal?.Entries.ContainsKey(link.Id) == true) targets.Add(link);
+                if (checkReferences || journal?.Entries.ContainsKey(link.Id) == true) targets.Add(link);
             }
+            if (checkReferences) return targets;
             // No changes in ProgramData or the public desktop. Supply missing per-user
             // Start menu links so that shared shortcuts can keep their original appearance.
             void Add(string name, string role, string source = null, string args = "", string executable = null)
@@ -226,7 +227,7 @@ namespace BowCursor
         public string[] DescribeTargets(Group groups = Group.All)
         {
             var targets = Inventory(CanRestore ? ReadJournal() : null);
-            preview = new HashSet<string>(targets.Select(t => t.Id));
+            preview = new HashSet<string>(targets.Select(t => t.Id), StringComparer.OrdinalIgnoreCase);
             return targets.Where(t => groups.HasFlag(t.Type == Kind.Folder ? Group.Folders : t.Type == Kind.Desktop
                 ? Group.Desktop : Group.Shortcuts)).Select(t => t.Label).Distinct().OrderBy(s => s).ToArray();
         }
