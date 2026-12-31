@@ -595,6 +595,7 @@ namespace BowCursor
             {
                 if (await Perform("Возвращаю…", () =>
                 {
+                    if (icons.HasFolderDefault) icons.SetFolderDefault(null);
                     if (icons.CanRestore) icons.Restore();
                     else icons.RefreshIcons();
                     if (WithCursors) companion.Disable();

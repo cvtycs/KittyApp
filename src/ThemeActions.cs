@@ -16,7 +16,7 @@ namespace BowCursor
         static readonly (string role, string name, string detail, Decorations option)[] choices = {
             ("cursor", "Курсоры", "Все 17 указателей", 0),
             ("pc", "Рабочий стол", "Системные значки", 0),
-            ("folder", "Папки", "Быстрый доступ", 0),
+            ("folder", "Папки", "Обычные и личные", 0),
             ("chrome", "Ярлыки", "Выбор приложений", 0),
             ("explorer", "Проводник", "Рамка и Китти", Decorations.Explorer),
             ("settings", "Параметры", "Рамка и Китти", Decorations.Settings),
@@ -164,7 +164,7 @@ namespace BowCursor
             }
             if (samplePalette != selected)
             {
-                TrimSample.Source = TaskbarTrim.Preview(selected, 934, 60, 300, true);
+                TrimSample.Source = TaskbarTrim.Preview(selected, 934, 60, replaceIcons: true);
                 samplePalette = selected;
             }
             DisplayIconStatus();
@@ -172,7 +172,7 @@ namespace BowCursor
 
         void DisplayIconStatus()
         {
-            var active = icons.Active ?? companion.IconColor;
+            var active = icons.Active ?? companion.IconColor ?? icons.FolderDefault;
             string current = active?.Label ?? (icons.CanRestore ? "Доступно восстановление" : "Ваши иконки");
             if (WithCursors)
             {
@@ -184,12 +184,15 @@ namespace BowCursor
             }
             CurrentTheme.Text = current;
             CurrentTheme.ToolTip = current;
-            RestoreButton.IsEnabled = icons.CanRestore || companion.IconColor != null || (WithCursors && (desktop?.CanRestore == true || companion.Active != null));
+            RestoreButton.IsEnabled = icons.CanRestore || icons.HasFolderDefault || companion.IconColor != null ||
+                (WithCursors && (desktop?.CanRestore == true || companion.Active != null));
             RestoreButton.ToolTip = WithCursors ? "Восстановить иконки, курсоры и убрать декор" : "Восстановить только иконки";
             ApplyButton.IsEnabled = !WithCursors || (picked.Any(x => x) && (!picked[0] || desktop != null));
             ApplyLabel.Text = WithCursors ? "Применить тему" : "Применить иконки";
             ApplyButton.ToolTip = "Посмотреть список изменений перед установкой";
         }
+
+        bool hadFolderDefault;
 
         async Task ConfirmIcons()
         {
@@ -203,6 +206,15 @@ namespace BowCursor
                 var targets = Array.Empty<string>();
                 bool taskbar = WithCursors && picked[7];
                 if (groups != 0 || taskbar) await RunSta(() => targets = icons.DescribeTargets(groups, taskbar));
+                bool folders = groups.HasFlag(IconManager.Group.Folders);
+                FolderDefaultBox.Visibility = folders ? Visibility.Visible : Visibility.Collapsed;
+                FolderDefaultSample.Source = folders ? IconArt.Preview("folder", selected, 40) : null;
+                hadFolderDefault = folders && icons.HasFolderDefault;
+                FolderDefaultCheck.IsChecked = hadFolderDefault;
+                FolderDefaultNote.Text = hadFolderDefault
+                    ? "Снимите галочку для возврата прежнего значка на всём ПК. Windows запросит подтверждение."
+                    : "Для всех пользователей и новых папок. Windows запросит подтверждение. Миниатюры сохранятся.";
+                TargetScroll.MaxHeight = folders ? 135 : 176;
                 Locations.Children.Clear();
                 foreach (string text in targets)
                 {
@@ -270,17 +282,31 @@ namespace BowCursor
             var surfaces = CheckedSurfaces;
             var available = AvailableSurfaces;
             var windows = (theme ? WindowOptions : Decorations.None) | surfaces;
-            if (!pointers && windows == 0 && include.Count == 0)
+            bool applyDefault = Groups.HasFlag(IconManager.Group.Folders) && FolderDefaultCheck.IsChecked == true;
+            bool changeDefault = applyDefault ? icons.FolderDefault != palette : hadFolderDefault;
+            if (!pointers && windows == 0 && include.Count == 0 && !changeDefault)
             {
-                ConfirmSummary.Text = "Выберите хотя бы один объект или вернитесь к набору.";
+                ConfirmSummary.Text = applyDefault
+                    ? "У обычных папок уже выбран этот цвет. Измените цвет или снимите галочку для восстановления."
+                    : "Выберите хотя бы один объект или вернитесь к набору.";
                 return;
             }
             Dismiss(sender, e);
             bool success = await Perform("Применяю…", () =>
             {
+                if (changeDefault) icons.SetFolderDefault(applyDefault ? palette : null);
                 void ApplyIcons() { if (include.Count > 0) count = icons.ApplySelected(palette, include); }
-                if (pointers) manager.Apply(palette, size, CursorFiles.Pack(palette), ApplyIcons);
-                else ApplyIcons();
+                try
+                {
+                    if (pointers) manager.Apply(palette, size, CursorFiles.Pack(palette), ApplyIcons);
+                    else ApplyIcons();
+                }
+                catch (Exception ex) when (changeDefault)
+                {
+                    throw new InvalidOperationException(ex.Message + (applyDefault
+                        ? "\nЗначок папок для всего ПК уже изменён. Его можно отменить кнопкой «Вернуть прежние»."
+                        : "\nПрежний значок папок для всего ПК уже восстановлен."), ex);
+                }
                 try
                 {
                     if (!theme) companion.SetIcons(palette, surfaces);
@@ -290,7 +316,7 @@ namespace BowCursor
                 catch (Exception ex)
                 {
                     throw new InvalidOperationException("Не удалось изменить декор. " + ex.Message +
-                        (pointers || count > 0 ? "\nОстальные изменения применены. Их можно вернуть кнопкой «Вернуть прежние»." : ""), ex);
+                        (pointers || count > 0 || changeDefault ? "\nОстальные изменения применены. Их можно вернуть кнопкой «Вернуть прежние»." : ""), ex);
                 }
             }, null);
             if (!success) return;
@@ -308,7 +334,8 @@ namespace BowCursor
             }
             SavePreferences();
             if (SaveSelection() && !Overlay.IsVisible)
-                Notify("Применено · " + palette.Name + (count > 0 ? " · значков — " + count : "") +
+                Notify(changeDefault ? "Значок папок изменён. Если виден старый, выйдите из Windows и войдите снова." :
+                    "Применено · " + palette.Name + (count > 0 ? " · значков — " + count : "") +
                     (include.Count > count ? " · пропущено — " + (include.Count - count) : ""));
         }
 

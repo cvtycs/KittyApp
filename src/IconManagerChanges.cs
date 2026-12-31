@@ -172,6 +172,7 @@ namespace BowCursor
                 journal.PaletteKey = p.Key;
                 LocalFiles.AtomicWrite(Backup, Encode(journal), previous != null);
                 var applied = new Stack<Edit>();
+                IEnumerable<Edit> notify = applied;
                 bool extraExisted = Directory.Exists(Extra);
                 try
                 {
@@ -184,6 +185,9 @@ namespace BowCursor
                         applied.Push(edit);
                         Write(edit.Target, edit.After, edit.Before.Value != null);
                     }
+                    // A pin can retain the same path while its .ico or the shell's
+                    // cached image changes. Notify once, without adding rollback work.
+                    notify = applied.Union(edits.Where(e => e.Target.Taskbar));
                 }
                 catch (Exception failure)
                 {
@@ -208,7 +212,7 @@ namespace BowCursor
                 {
                     lock (statusLock) status = default;
                     // Report what actually remains, including after a rollback.
-                    RefreshIcons(applied.Select(e => (e.Target, e.Before.Value != null)), extraExisted);
+                    RefreshIcons(notify.Select(e => (e.Target, e.Before.Value != null)), extraExisted);
                 }
                 return edits.Select(e => e.Target.Label).Distinct().Count();
             }

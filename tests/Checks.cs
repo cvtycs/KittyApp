@@ -93,6 +93,7 @@ static partial class Checks
             CompanionStartupTests();
             CompanionTests();
             TaskbarTrimTests();
+            MachineFolderTests();
             Persistence();
             SeparateProcesses();
             if (args.Contains("--export")) Export();

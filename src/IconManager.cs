@@ -166,7 +166,7 @@ namespace BowCursor
         }
 
         // Edit a temporary copy. A COM failure cannot truncate an existing shortcut.
-        byte[] EditLink(Target t, byte[] bytes, string icon, byte[] original)
+        byte[] EditLink(Target t, byte[] bytes, string icon, Record original)
         {
             if (bytes == null && t.Source != null) bytes = File.ReadAllBytes(t.Source);
             if (ShellShortcut.IsAdvertised(bytes))
@@ -174,9 +174,9 @@ namespace BowCursor
             string temp = Path.Combine(storage, Guid.NewGuid().ToString("N") + ".lnk");
             try
             {
-                if (original != null)
+                if (original?.Value != null)
                 {
-                    File.WriteAllBytes(temp, original);
+                    File.WriteAllBytes(temp, Convert.FromBase64String(original.Value));
                     using (var old = new ShellShortcut(temp)) icon = old.IconLocation;
                 }
                 if (bytes != null) File.WriteAllBytes(temp, bytes);
@@ -188,6 +188,8 @@ namespace BowCursor
                         link.TargetPath = t.Executable ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
                         link.Arguments = t.Arguments;
                     }
+                    else if (t.Taskbar && original == null && string.Equals(link.IconLocation, icon, StringComparison.OrdinalIgnoreCase))
+                        return bytes; // Reapply refreshes the shell without rewriting the pin.
                     target = link.TargetPath;
                     arguments = link.Arguments;
                     link.IconLocation = icon;
@@ -195,8 +197,12 @@ namespace BowCursor
                 }
                 // Validate the persisted copy, not just the in-memory COM object.
                 using (var saved = new ShellShortcut(temp))
+                {
                     if (!string.Equals(target, saved.TargetPath, StringComparison.OrdinalIgnoreCase) || arguments != saved.Arguments)
                         throw new NotSupportedException("Windows меняет назначение ярлыка вместе с иконкой.");
+                    if (original == null && !string.Equals(icon, saved.IconLocation, StringComparison.OrdinalIgnoreCase))
+                        throw new NotSupportedException("Windows не сохранила выбранную иконку ярлыка.");
+                }
                 return File.ReadAllBytes(temp);
             }
             finally
@@ -211,8 +217,7 @@ namespace BowCursor
                 return new Record { Value = icon, Type = (int)RegistryValueKind.String };
             byte[] data = current.Value == null ? null : Convert.FromBase64String(current.Value);
             if (t.Type == Kind.Folder) return EditFolder(data, icon, original);
-            byte[] prior = original?.Value == null ? null : Convert.FromBase64String(original.Value);
-            var bytes = EditLink(t, data, icon, prior);
+            var bytes = EditLink(t, data, icon, original);
             return new Record { Value = Convert.ToBase64String(bytes), Type = 1 };
         }
     }

@@ -156,7 +156,7 @@
                     <Border Grid.Row="2" Background="#F8F0F6" CornerRadius="13" Margin="32,0" BorderBrush="#EBDCE6" BorderThickness="1">
                         <Grid>
                             <Image x:Name="TrimSample" Stretch="Fill"/>
-                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,24,0" FontSize="13" Text="13:00"/>
+                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,24,24,0" FontSize="13" Text="13:00"/>
                         </Grid>
                     </Border>
                 </Grid>
@@ -253,7 +253,7 @@
                             <TextBlock Style="{StaticResource Subtitle}">Курсоры</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Выберите цвет и наведите мышь на карточку для примерки. В настройках можно выбрать размер всех 17 указателей.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Иконки</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">Отметьте папки и ярлыки в списке. Чтобы на панели задач были только обычные значки в стиле Китти, оставьте дополнительный декор выключенным. Приложения без доступного ярлыка могут сохранить свой значок.</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">Выберите папки и ярлыки в списке. «Обычные папки для всего ПК» задаёт общий значок для всех пользователей. Папки с собственным значком и миниатюры сохранят свой вид. Если Проводник показывает старый значок, выйдите из Windows и войдите снова.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Темы</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Выберите нужные части темы. KittyApp запомнит ваш выбор после применения. Рамка и Китти перемещаются вместе с окном. Декор можно отключить в настройках.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Как вернуть всё обратно?</TextBlock>
@@ -286,7 +286,7 @@
                         </StackPanel>
                         <StackPanel x:Name="CleanupPanel" Visibility="Collapsed">
                             <TextBlock Style="{StaticResource Subtitle}">Вернётся прежнее оформление Windows</TextBlock>
-                            <TextBlock Style="{StaticResource Paragraph}">KittyApp восстановит ваши курсоры и иконки, отключит оформление окон, «Пуска» и панели задач.</TextBlock>
+                            <TextBlock Style="{StaticResource Paragraph}">KittyApp вернёт курсоры и значки, отключит декор. Если вы меняли значок папок для всего ПК, Windows запросит подтверждение для его возврата.</TextBlock>
                             <TextBlock Style="{StaticResource Subtitle}">Что удалится</TextBlock>
                             <TextBlock Style="{StaticResource Paragraph}">Избранное, выбор цветов и значков, настройки просмотра, файлы тем, их резервные копии и старые версии приложения. Отменить очистку нельзя.</TextBlock>
                             <Border CornerRadius="12" Background="#FFF3F7" Padding="16,12" Margin="0,16,0,0">
@@ -321,6 +321,21 @@
                         </StackPanel>
                         <StackPanel x:Name="ConfirmPanel" Visibility="Collapsed">
                             <TextBlock Style="{StaticResource Paragraph}" x:Name="ConfirmSummary" Margin="0,10,0,12"/>
+                            <Border x:Name="FolderDefaultBox" BorderBrush="#EBDCE6" BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="44"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <CheckBox x:Name="FolderDefaultCheck" FontWeight="SemiBold" FontSize="14" VerticalContentAlignment="Center"
+                                                  Content="Обычные папки для всего ПК"/>
+                                        <TextBlock x:Name="FolderDefaultNote" Style="{StaticResource Paragraph}" Margin="0,5,0,0" FontSize="12"
+                                                   Text="Для всех пользователей, включая новые папки. Потребуется подтверждение Windows."/>
+                                    </StackPanel>
+                                    <Image x:Name="FolderDefaultSample" Grid.Column="1" Width="40" Height="40"/>
+                                </Grid>
+                            </Border>
                             <Border x:Name="SurfaceBox" Background="#FFF4F8" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
                                 <StackPanel>
                                     <TextBlock FontWeight="SemiBold" FontSize="14" Text="Дополнительный декор поверх кнопок"/>
@@ -340,7 +355,7 @@
                                     </ScrollViewer>
                                 </StackPanel>
                             </Border>
-                            <TextBlock x:Name="IconNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,12,0,0">«Пуск / KittyApp» добавляет новые ярлыки. У программ без доступного ярлыка может остаться свой значок.</TextBlock>
+                            <TextBlock x:Name="IconNote" Style="{StaticResource Paragraph}" FontSize="13" Margin="0,12,0,0">«Пуск / KittyApp» добавляет ярлыки. При открытии «Пуска» Windows может скрывать декор поверх кнопок.</TextBlock>
                             <Button x:Name="ConfirmApply" Style="{StaticResource Action}" Margin="0,18,0,0" Click="ApplyConfirmed" Content="Применить"/>
                         </StackPanel>
                         <StackPanel x:Name="UpdatesPanel" Visibility="Collapsed">

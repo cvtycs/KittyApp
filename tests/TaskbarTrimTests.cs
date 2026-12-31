@@ -21,7 +21,7 @@ static partial class Checks
                 "Keep lace during a monitor-sized shell transition for " + host);
         }
         Check(!TaskbarTrim.MenuHost("explorer") && !TaskbarTrim.MenuHost("Game") &&
-            !TaskbarTrim.MenuHost("MySearchHost"), "Only actual shell menus lift the trim");
+            !TaskbarTrim.MenuHost("MySearchHost"), "Only actual shell menus qualify as menu hosts");
         var topBar = new Rect(-1920, -1080, 1920, 72);
         foreach (double scale in new[] { 1, 1.25, 4d / 3, 1.5, 2 })
         {
@@ -70,7 +70,7 @@ static partial class Checks
         foreach (long time in new long[] { 200, 320, 420 })
             Check(cadence.Due(time, true, false) == TaskbarTrim.Check.Layout,
                 "React to each Start open/close before the regular refresh");
-        Check(cadence.Due(450, false, true) == TaskbarTrim.Check.Layout, "Consume a fresh lace-only UIA result immediately");
+        Check(cadence.Due(450, false, true) == TaskbarTrim.Check.Layout, "Consume a fresh button snapshot immediately");
         int layouts = 0, orderChecks = 0;
         for (long time = 550; time <= 6450; time += 100)
         {
@@ -82,12 +82,7 @@ static partial class Checks
         Check(!TaskbarTrim.Visible(bar, monitor, monitor, work), "Auto-hide does not reserve taskbar space");
         Check(TaskbarTrim.Visible(new Rect(-1920, 0, 72, 1080), monitor,
             new Rect(-1848, 0, 1848, 1080), Rect.Empty), "Left-docked taskbar");
-        var occupied = new[] { new Rect(-1300, 1008, 840, 72), new Rect(-288, 1008, 288, 72) };
-        var free = TaskbarTrim.Gap(bar, 1.5, occupied);
-        Check(!free.IsEmpty && free.Left >= 92 && bar.Left + free.Right * 1.5 < occupied[0].Left, "Taskbar gap at 150%");
-        Check(TaskbarTrim.Gap(bar, 1.5, new[] { bar, occupied[0] }).IsEmpty, "No mascot on crowded bar");
-        Check(TaskbarTrim.Gap(bar, 1.5, Array.Empty<Rect>()).IsEmpty, "No mascot without shell bounds");
-
+        var free = Rect.Empty;
         const string app = "Taskbar.TaskListButtonAutomationPeer";
         var buttons = new[] {
             new TaskbarTrim.ButtonInfo(new Rect(-1200, 1008, 66, 72), app, "Appid: Microsoft.Windows.Explorer"),
@@ -99,18 +94,16 @@ static partial class Checks
             new TaskbarTrim.ButtonInfo(new Rect(300, 1008, 66, 72), app)
         };
         var slots = TaskbarTrim.Slots(bar, 1.5, buttons);
-        Check(!TaskbarTrim.Ready(new[] { buttons[1], buttons[4] }, slots, false, true) &&
-            TaskbarTrim.Ready(buttons, slots, false, true), "Do not move Kitty into a missing app row during Start animations");
         Check(slots.Length == 2 && slots[0].Role == "explorer" && slots[1].Role == null,
             "App buttons only, excluding tray, labels, clipping and other monitors");
         Check(slots[0].Icon == new Rect(488, 10, 28, 28) && slots[1].Icon == new Rect(688, 10, 28, 28),
             "Icon centers and running indicators at 150%");
         var transition = new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, "Appid: MSEdge.UserData.Profile1");
         var partial = new[] { buttons[0], transition };
-        Check(transition.Role == "edge" && !TaskbarTrim.Ready(partial, TaskbarTrim.Slots(bar, 1.5, partial), true) &&
-            !TaskbarTrim.Ready(Array.Empty<TaskbarTrim.ButtonInfo>(), slots, true) &&
-            !TaskbarTrim.Ready(new[] { new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app) }, slots, true) &&
-            TaskbarTrim.Ready(buttons, slots, true), "Do not replace a good snapshot with an incomplete UIA result");
+        Check(transition.Role == "edge" && !TaskbarTrim.Ready(partial, TaskbarTrim.Slots(bar, 1.5, partial)) &&
+            !TaskbarTrim.Ready(Array.Empty<TaskbarTrim.ButtonInfo>(), slots) &&
+            !TaskbarTrim.Ready(new[] { new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app) }, slots) &&
+            TaskbarTrim.Ready(buttons, slots), "Do not replace a good snapshot with an incomplete UIA result");
         const string storage = @"X:\Test\KittyApp\Icons";
         var native = new HashSet<string>();
         foreach (string role in new[] { "explorer", "vscode", "chrome", "steam", "telegram", "discord" })
@@ -121,8 +114,21 @@ static partial class Checks
             native.Add(role);
             string id = role == "vscode" ? "Appid: Microsoft.VisualStudioCode" : role;
             Check(new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, id).Role == role &&
-                new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, id, native).Role == null, "Keep native " + role);
+                new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, id, native).Native, "Keep native " + role);
         }
+        var profiles = new[] {
+            new TaskbarTrim.ButtonInfo(buttons[0].Bounds, app, "Appid: Chrome", native),
+            new TaskbarTrim.ButtonInfo(buttons[3].Bounds, app, "Appid: Chrome.UserData.Profile1", native)
+        };
+        var browsers = TaskbarTrim.Slots(bar, 1.5, profiles);
+        Check(browsers[0].Role == null && browsers[1].Role == "chrome",
+            "A themed Chrome pin must not suppress the other profile");
+        profiles[1] = new TaskbarTrim.ButtonInfo(buttons[3].Bounds, app, "Appid: Chrome", native);
+        var both = TaskbarTrim.Slots(bar, 1.5, profiles);
+        Check(both[0].Role == "chrome" && both[1].Role == "chrome", "Do not blindly exclude multiple windows");
+        Check(TaskbarTrim.Incomplete(both, browsers) && TaskbarTrim.Incomplete(both, new[] { both[0] }) &&
+            !TaskbarTrim.Incomplete(both, both) && !TaskbarTrim.Incomplete(both, slots),
+            "Retry an incomplete row once without delaying an app change");
         var trim = TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, false, slots);
         Check(trim.IsFrozen && trim.Width == 1280 && trim.Height == 48, "Trim without app button ribbons");
         var apps = new[] {
@@ -156,33 +162,47 @@ static partial class Checks
             for (int x = 580; x < 724; x++)
                 Check(Alpha(x, y) == 0, "No overlays or bows on native pins or unknown programs");
         Check(Alpha(502, 45) == 0 && Alpha(569, 24) == 0 && Alpha(30, 2) == 0, "Icons-only leaves tray, indicators and lace clear");
-        // The menu can cover every pixel of the tray without changing its reported z-order.
-        // In that case the reserved strip carries the decoration, never a second row of icons.
-        int kittyX = (int)(free.Left + free.Width / 2);
+        // The menu can cover the tray before a foreground event arrives. The
+        // desktop edge must already be complete, even without the button list.
+        var edgeSpace = TaskbarTrim.EdgeSpace(1280, 48);
+        Check(!edgeSpace.IsEmpty && edgeSpace.Left >= 0 && edgeSpace.Right <= 1280,
+            "The permanent mascot fits the screen independently of the button gap");
+        int kittyX = (int)(edgeSpace.Left + edgeSpace.Width / 2);
         foreach (bool top in new[] { false, true })
         {
             int trayY = top ? 0 : extra, stripY = top ? 48 : 0;
             int seam = top ? 48 : extra, direction = top ? 1 : -1;
             RenderTrim(TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, top, slots, true, extra: extra), 48 + extra);
-            for (int y = stripY; y < stripY + extra; y++)
-                for (int x = 0; x < 1280; x++)
-                    Check(Alpha(x, y) == 0, "The reserve must stay transparent when the menu is closed");
-            Check(Alpha(kittyX, trayY + 24) >= 250 && Alpha(502, trayY + 24) >= 250,
-                "Normal mascot and button icon keep their tray positions");
-
-            RenderTrim(TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, top, slots, true, extra: extra, peek: true), 48 + extra);
-            Check(Alpha(kittyX, seam + direction * 15) >= 250 && Alpha(502, seam + direction * 15) == 0,
-                "Only the mascot moves outside the tray, into the free gap");
+            Check(Alpha(kittyX, seam + direction * 15) >= 250, "Kitty is already visible outside the tray");
             bool lace = false;
             for (int y = 0; y < 6; y++)
                 for (int x = 20; x < 56; x++)
                     lace |= Alpha(x, seam + (top ? y : -1 - y)) > 100;
             Check(lace, "Lace remains visible on the work-area side of the covered tray");
-            Check(Alpha(502, trayY + 24) >= 250, "The app icon stays aligned when Start opens");
+            Check(Alpha(502, trayY + 24) >= 250, "The app icon stays aligned inside the tray");
+            Check(Alpha(30, trayY + 24) > 0, "Keep the faint tray tint");
             for (int y = trayY; y < trayY + 48; y++)
                 for (int x = 0; x < 1280; x++)
                     if (x < 488 || x >= 516)
-                        Check(Alpha(x, y) == 0, "No duplicate mascot, tint or lace in the covered tray");
+                        Check(Alpha(x, y) <= 40, "Only tint outside icon slots, no second mascot or lace");
+
+            var reference = (byte[])pixels.Clone();
+            void SameEdge(DrawingImage artwork)
+            {
+                RenderTrim(artwork, 48 + extra);
+                for (int i = stripY * 1280 * 4; i < (stripY + extra) * 1280 * 4; i++)
+                    Check(pixels[i] == reference[i], "The entire edge must remain pixel-identical across shell transitions");
+            }
+            SameEdge(TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, top, extra: extra));
+            Check(Alpha(502, trayY + 24) <= 40, "Removing icons only changes the tray");
+            SameEdge(TaskbarTrim.Draw(Palette.All[0], 1280, 48, Rect.Empty, top, slots, true, extra: extra));
+            SameEdge(TaskbarTrim.Draw(Palette.All[0], 1280, 48, Rect.Empty, top, extra: extra));
+
+            RenderTrim(TaskbarTrim.Draw(Palette.All[0], 1280, 48, free, top, slots, true, lace: false, extra: extra), 48 + extra);
+            Check(Alpha(502, trayY + 24) >= 250, "Icons-only keeps the icon in its native slot");
+            for (int y = stripY; y < stripY + extra; y++)
+                for (int x = 0; x < 1280; x++)
+                    Check(Alpha(x, y) == 0, "The reserve stays transparent when lace is disabled");
         }
         var drag = new TaskbarTrim.DragState();
         drag.Sample(new Point(310, 1050), true, 0);

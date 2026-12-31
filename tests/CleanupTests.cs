@@ -74,7 +74,10 @@ static partial class Checks
                     Check(refreshed == 0 && data.All(File.Exists) && icons.UsesOurFiles() && cursors.ReadState().CanRestore &&
                         companion.Active == palette, "Missing icon journal must stop cleanup before removing anything");
                     File.WriteAllBytes(iconBackup, journal);
+                    icons.SetFolderDefault(palette);
+                    Check(icons.HasFolderDefault && icons.FolderDefault == palette, "Prepare a machine folder theme in the isolated hive");
                     Clear();
+                    Check(!icons.HasFolderDefault && icons.FolderDefault == null, "Cleanup restores ordinary folder icons");
                     Check(refreshed == 1 && !data.Any(File.Exists) && !File.Exists(cursor) && !Directory.Exists(Path.Combine(folder, "Icons"))
                         && !cursors.ReadState().CanRestore && !icons.CanRestore && companion.Active == null,
                         "Reset must remove saved data and decorations");

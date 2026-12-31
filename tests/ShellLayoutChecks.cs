@@ -59,7 +59,7 @@ static partial class Checks
             string[] pins = { "store", "settings", "calculator", "clock", "explorer", "folder" };
             for (int i = 0; i < pins.Length; i++)
                 dc.DrawImage(ShellTiles.Picture(p,pins[i],48), new Rect(25+i*108,21,48,48));
-            dc.DrawImage(TaskbarTrim.Preview(p,660,52,256,true), new Rect(0,112,660,52));
+            dc.DrawImage(TaskbarTrim.Preview(p,660,52,replaceIcons: true), new Rect(0,112,660,52));
         }
         Png(preview,"artifacts/ShellPreview.png",660,164);
         Console.WriteLine("OK    Shell icon identity, Start layout, clipping and multi-monitor DPI.");

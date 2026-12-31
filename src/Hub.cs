@@ -85,7 +85,7 @@ namespace BowCursor
             if (Overlay.IsVisible || busy) return;
             section = sender == CursorTab ? Section.Cursors : sender == IconTab ? Section.Icons : Section.Themes;
             var applied = section == Section.Themes ? themeColor ?? companion.Active :
-                section == Section.Icons ? icons.Active ?? companion.IconColor : desktop?.Active;
+                section == Section.Icons ? icons.Active ?? companion.IconColor ?? icons.FolderDefault : desktop?.Active;
             if (applied != null) selected = applied;
             savedOnly = false;
             Search.Clear();

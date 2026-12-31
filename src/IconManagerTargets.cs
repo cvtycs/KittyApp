@@ -84,6 +84,20 @@ namespace BowCursor
             return "app";
         }
 
+        // Only a single AppsFolder identity qualifies. Explorer can also
+        // open files, folders and URLs, which must not be treated as apps.
+        static string AppsFolderRole(string arguments)
+        {
+            const string prefix = @"shell:AppsFolder\";
+            string value = arguments.Trim();
+            if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"')
+                value = value.Substring(1, value.Length - 2);
+            if (!value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+            string id = value.Substring(prefix.Length);
+            if (id.Any(c => !char.IsLetterOrDigit(c) && c != '.' && c != '_' && c != '-' && c != '!')) return null;
+            return ShellIconMap.Role(id);
+        }
+
         // A renamed pin can still point directly at a known program. Read
         // its raw target without launching it or resolving missing targets.
         static string ShortcutRole(string path, string name)
@@ -98,8 +112,8 @@ namespace BowCursor
                     if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     {
                         string match = ShellIconMap.Role(target);
-                        if (match != null && match != "hub" && (match != "explorer" || link.Arguments.Length == 0))
-                            return match;
+                        if (match == "explorer" && link.Arguments.Length > 0) match = AppsFolderRole(link.Arguments);
+                        if (match != null && match != "hub") return match;
                     }
                 }
             }
@@ -173,22 +187,36 @@ namespace BowCursor
             AddFolders(targets, desktop, journal, checkReferences);
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            void Personal(string location, string dir, bool recursive, bool taskbar = false)
+            void Personal(string location, string dir, int depth = 0, bool taskbar = false, bool implicitPins = false)
             {
-                foreach (var path in Links(dir, recursive ? 6 : 0, checkReferences))
+                var files = Links(dir, depth, checkReferences);
+                if (implicitPins) files = files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
+                foreach (var path in files)
                 {
+                    // Windows stores these links one folder per application.
+                    // Loose files are checked for cleanup only, never themed.
+                    if (implicitPins && !checkReferences &&
+                        string.Equals(Path.GetDirectoryName(path), dir, StringComparison.OrdinalIgnoreCase)) continue;
                     if (!seen.Add(path)) continue;
                     var name = Path.GetFileNameWithoutExtension(path);
+                    var label = location + " · " + name;
+                    if (implicitPins)
+                    {
+                        string prefix = label + " (дополнительный ярлык";
+                        label = prefix + ")";
+                        for (int n = 2; targets.Any(t => t.Label == label); n++) label = prefix + " " + n + ")";
+                    }
                     targets.Add(new Target { Type = Kind.Link, Path = path, Taskbar = taskbar,
-                        Role = taskbar ? ShortcutRole(path, name) : AppRole(name), Label = location + " · " + name });
+                        Role = taskbar ? ShortcutRole(path, name) : AppRole(name), Label = label });
                 }
             }
-            Personal("Рабочий стол", desktop, false);
-            Personal("Пуск", Programs, true);
+            Personal("Рабочий стол", desktop);
+            Personal("Пуск", Programs, 6);
             var existing = new HashSet<string>(targets.Where(t => t.Type == Kind.Link).Select(t => t.Role));
-            Personal("Панель задач", testRoot != null ? Path.Combine(testRoot, "Taskbar") :
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), false, true);
+            var pins = testRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                @"Microsoft\Internet Explorer\Quick Launch\User Pinned");
+            Personal("Панель задач", Path.Combine(pins, testRoot != null ? "Taskbar" : "TaskBar"), taskbar: true);
+            Personal("Панель задач", Path.Combine(pins, "ImplicitAppShortcuts"), 1, taskbar: true, implicitPins: true);
 
             if (!Local(Programs) || (Directory.Exists(Extra) && !Local(Extra))) return targets;
             foreach (string path in Links(Extra, 0, checkReferences))

@@ -157,7 +157,23 @@ static partial class Checks
                 Press(w.ApplyButton); WaitForWork(w);
                 Check(w.ConfirmPanel.IsVisible && w.Locations.Children.Count > 0 && w.StartTiles.IsVisible &&
                     w.BarTiles.IsVisible && w.StartTiles.IsChecked == false && w.BarTiles.IsChecked == false &&
-                    !w.CompanionNote.IsVisible, "Native icons by default, no extra layers or startup");
+                    !w.CompanionNote.IsVisible && w.FolderDefaultCheck.IsVisible && w.FolderDefaultCheck.IsChecked == false,
+                    "Native icons by default, no extra layers, elevation or startup");
+                Press(w.AllTargets);
+                Check(w.FolderDefaultCheck.IsChecked == false, "Select all shortcuts cannot opt into machine-wide changes");
+                foreach (CheckBox item in w.Locations.Children) item.IsChecked = false;
+                w.FolderDefaultCheck.IsChecked = true;
+                Press(w.ConfirmApply); WaitForWork(w);
+                Check(w.RestoreButton.IsEnabled && MachineFolders.Current(test) != null &&
+                    !new IconManager(test, folder).CanRestore, "Apply only the system folder default using a test hive");
+                Press(w.ApplyButton); WaitForWork(w);
+                Check(w.FolderDefaultCheck.IsChecked == true, "Read the actual folder setting on reopen");
+                foreach (CheckBox item in w.Locations.Children) item.IsChecked = false;
+                w.FolderDefaultCheck.IsChecked = false;
+                Press(w.ConfirmApply); WaitForWork(w);
+                Check(!w.RestoreButton.IsEnabled && MachineFolders.Current(test) == null, "Revert just the generic folder icon");
+                Press(w.ApplyButton); WaitForWork(w);
+                Press(w.AllTargets);
                 ((CheckBox)w.Locations.Children[0]).IsChecked = false;
                 Press(w.ConfirmApply); WaitForWork(w);
                 Check(pet.Options == Decorations.None && pet.Active == null, "Icon-only install without companion");
@@ -174,7 +190,8 @@ static partial class Checks
                 for (int i = 0; i < 4; i++) Press((Button)w.Parts.Children[i]);
                 Press(w.ApplyButton); WaitForWork(w);
                 Check(w.TargetBox.IsVisible && w.CompanionNote.IsVisible && w.BarTiles.IsVisible &&
-                    !w.StartTiles.IsVisible && w.BarTiles.IsChecked == false, "Taskbar without app shortcuts group");
+                    !w.StartTiles.IsVisible && w.BarTiles.IsChecked == false && !w.FolderDefaultCheck.IsVisible,
+                    "Taskbar without app shortcuts or generic folder changes");
                 Check(w.Locations.Children.Count == 3 && w.Locations.Children.OfType<CheckBox>().All(
                     c => ((string)c.Tag).StartsWith("Панель задач · ")), "Only actual taskbar pins offered");
                 foreach (CheckBox item in w.Locations.Children) item.IsChecked = false;

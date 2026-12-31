@@ -14,14 +14,14 @@ static partial class Checks
         string path = @"Software\KittyApp-Test-Icons-" + id;
         string folder = Path.GetFullPath("artifacts/test-icons-" + id);
         string simulation = Path.Combine(folder, "TestWindows");
-        string Link(string location, string name)
+        string Link(string location, string name, string program = null, string arguments = "example.txt")
         {
             string target = Path.Combine(simulation, location, name + ".lnk");
             Directory.CreateDirectory(Path.GetDirectoryName(target));
             using (var link = new ShellShortcut(target))
             {
-                link.TargetPath = Path.Combine(Environment.SystemDirectory, "notepad.exe");
-                link.Arguments = "example.txt";
+                link.TargetPath = program ?? Path.Combine(Environment.SystemDirectory, "notepad.exe");
+                link.Arguments = arguments;
                 link.Description = "Проверка";
                 link.Save();
                 return target;
@@ -140,15 +140,71 @@ static partial class Checks
                 KnownFolderIcons(test, folder, simulation, palette, pack);
                 var renamedPin = Link("Taskbar", "My custom pin");
                 var originalPin = File.ReadAllBytes(renamedPin);
+                string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+                const string args = "\"shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App\"";
+                var storePin = Link("Taskbar", "My packaged app", explorer, args);
+                var originalStorePin = File.ReadAllBytes(storePin);
+                var folderPin = Link("Taskbar", "My folder", explorer, @"C:\Sample\Chrome");
                 var pinLabels = manager.DescribeTargets(0, includeTaskbar: true);
-                Check(pinLabels.Length == 2 && pinLabels.All(label => label.StartsWith("Панель задач · ")),
+                Check(pinLabels.Length == 4 && pinLabels.All(label => label.StartsWith("Панель задач · ")),
                     "Taskbar-only selection omits other shortcuts");
+                var events = new List<(ShellChange change, string file)>();
+                manager.TestNotification = (change, file) => events.Add((change, file));
                 manager.Apply(palette, pack, new HashSet<string>(pinLabels));
                 using (var pin = new ShellShortcut(renamedPin))
                     Check(pin.IconLocation.EndsWith("notepad.ico,0") && pin.Arguments == "example.txt",
                         "A renamed pin keeps its target and gets the correct app artwork");
+                string calculator = Path.Combine(folder, "Icons", palette.Key, "calculator.ico");
+                using (var pin = new ShellShortcut(storePin))
+                    Check(pin.IconLocation == calculator + ",0" && pin.Arguments == args &&
+                        string.Equals(pin.TargetPath, explorer, StringComparison.OrdinalIgnoreCase),
+                        "A renamed AppsFolder pin preserves its quoted identity and gets the packaged app artwork");
+                using (var pin = new ShellShortcut(folderPin))
+                    Check(pin.IconLocation.EndsWith("app.ico,0"), "Explorer folder arguments are not app identities");
+                Check(events.Count(e => e == (ShellChange.UpdateItem, storePin)) == 1, "Notify a changed pin only once");
+                events.Clear();
+                var themed = File.ReadAllBytes(storePin);
+                File.Delete(calculator);
+                manager.Apply(palette, pack, new HashSet<string> { "Панель задач · My packaged app" });
+                Check(File.Exists(calculator) && File.ReadAllBytes(storePin).SequenceEqual(themed) &&
+                    events.Where(e => e.change == ShellChange.UpdateItem).Select(e => e.file).SequenceEqual(new[] { storePin }) &&
+                    events.Contains((ShellChange.UpdateDirectory, Path.GetDirectoryName(storePin))),
+                    "Reapply refreshes the selected pin and its directory without rewriting the shortcut");
                 manager.Restore();
                 Check(originalPin.SequenceEqual(File.ReadAllBytes(renamedPin)), "Renamed pin restored byte for byte");
+                Check(originalStorePin.SequenceEqual(File.ReadAllBytes(storePin)), "Reapplied AppsFolder pin restored byte for byte");
+
+                const string implicitPins = "ImplicitAppShortcuts";
+                var ordinary = Link("Taskbar", "Microsoft Edge");
+                var first = Link(Path.Combine(implicitPins, "001"), "Microsoft Edge");
+                var second = Link(Path.Combine(implicitPins, "002"), "Microsoft Edge");
+                var steam = Link(Path.Combine(implicitPins, "003"), "Steam");
+                Link(implicitPins, "Loose file");
+                Link(Path.Combine(implicitPins, "003", "Nested"), "Nested file");
+                var edgeFiles = new[] { ordinary, first, second };
+                var edgeBytes = edgeFiles.Select(File.ReadAllBytes).ToArray();
+                var allPins = manager.DescribeTargets(0, includeTaskbar: true);
+                var edgeLabels = allPins.Where(label => label.StartsWith("Панель задач · Microsoft Edge")).ToArray();
+                Check(edgeLabels.Length == 3 && edgeLabels.Contains("Панель задач · Microsoft Edge") &&
+                    !allPins.Any(label => label.Contains("Loose file") || label.Contains("Nested file")),
+                    "Offer distinct regular and implicit taskbar links at exactly one level");
+                string firstLabel = edgeLabels.Single(label => label.EndsWith("(дополнительный ярлык)"));
+                manager.Apply(palette, pack, new HashSet<string> { firstLabel });
+                using (var pin = new ShellShortcut(first))
+                    Check(pin.IconLocation.EndsWith("edge.ico,0") && edgeBytes[0].SequenceEqual(File.ReadAllBytes(ordinary)) &&
+                        edgeBytes[2].SequenceEqual(File.ReadAllBytes(second)), "Only the selected implicit link changes");
+                var flags = File.GetAttributes(first);
+                File.SetAttributes(first, flags | FileAttributes.ReadOnly);
+                try { Check(manager.UsesOurFiles(), "Cleanup must see read-only implicit icon references"); }
+                finally { File.SetAttributes(first, flags); }
+                manager.Restore();
+                Check(edgeBytes[1].SequenceEqual(File.ReadAllBytes(first)) && !manager.UsesOurFiles(),
+                    "Restore the original implicit shortcut byte for byte");
+                manager.Apply(palette, pack, new HashSet<string> { allPins.Single(label => label.StartsWith("Панель задач · Steam")) });
+                using (var pin = new ShellShortcut(steam)) Check(pin.IconLocation.EndsWith("steam.ico,0"), "Implicit Steam role");
+                File.Delete(steam);
+                manager.Restore();
+                Check(!File.Exists(steam), "Do not recreate an implicit shortcut removed by Windows");
                 Console.WriteLine("OK    Icons: isolated registry, shortcuts, folder, recolor, corruption, exact restore.");
             }
         }

@@ -11,6 +11,7 @@ namespace BowCursor
         {
             base.OnStartup(e);
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (MachineFolders.Handle(e.Args, out int result)) { Shutdown(result); return; }
             var store = UpdateStore.User();
             if (e.Args.Length > 0 && e.Args[0] == CompanionStartup.Argument)
             {

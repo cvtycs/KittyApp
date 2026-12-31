@@ -27,6 +27,7 @@ namespace BowCursor
             bool restoreIcons = icons.CanRestore;
             if (!restoreIcons && icons.UsesOurFiles())
                 throw new IOException("Иконки KittyApp ещё используются, а копия прежних иконок не найдена. Файлы сохранены.");
+            if (icons.HasFolderDefault) icons.SetFolderDefault(null);
             if (restoreIcons) icons.Restore();
             if (state.CanRestore) cursors.Restore();
             if (cursors.ReadState().UsesOurFiles) throw CursorError();

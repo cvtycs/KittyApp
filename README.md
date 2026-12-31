@@ -22,11 +22,17 @@ Choose from **Strawberry, Cherry, Peach, Mint, Sky, and Lilac**. Match everythin
 
 ## Meet your desktop companion
 
-Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. Kitty and her frame follow along when you move or resize the window. When there’s room between your taskbar buttons, Kitty can pop up there too.
+Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. Kitty and her frame follow along when you move or resize the window. On a horizontal taskbar, Kitty and her lace trim stay along the edge as you open and close Start.
 
 Prefer a simple taskbar? [Pick your pinned shortcuts and folders](docs/screenshots/surfaces.png) and leave the extra decorations off. Your icons keep their own shapes, with no pink tiles behind them. You can also dress up Desktop, Downloads, Documents, Pictures, Music, and Videos in File Explorer. Look for your other favorite folders in Quick access and select the ones you want.
 
-The companion can add matching artwork to more apps in Start and on the taskbar while it’s running. Both options are off by default. Some Windows buttons and apps keep their own icons. Your pins stay in place.
+The companion can dress up more apps in Start and on the taskbar while it’s running. Both options are off by default. Some apps keep their own icons, and Windows may show them while Start is open. Your pins stay in place.
+
+## Give everyday folders a matching look
+
+In **Icons**, or under **Folders** in a theme, turn on [the option for ordinary folders across the PC](docs/screenshots/surfaces.png). Windows will ask you to confirm because the choice applies to everyone who uses the computer. New folders get the same design. Folders with their own pictures and thumbnail previews can still look different.
+
+To bring back just the original folder design, clear that checkbox and apply again. If File Explorer still shows the previous icon, sign out of Windows and sign back in.
 
 ## Change your mind anytime
 
