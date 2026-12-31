@@ -92,19 +92,22 @@ namespace BowCursor
             return ownerProcess == childProcess && Identify(parent) == Decorations.Explorer ? parent : hwnd;
         }
 
-        static bool ReadFrame(IntPtr hwnd, out Rect frame, out Rect work, out double scale)
+        internal enum FrameStatus { Hidden, Pending, Ready }
+
+        static FrameStatus ReadFrame(IntPtr hwnd, out Rect frame, out Rect work, out double scale)
         {
             var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
             frame = work = Rect.Empty;
             scale = 1;
-            if (IsIconic(hwnd) || !IsWindowVisible(hwnd) ||
-                !GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info) ||
-                DwmGetWindowAttribute(hwnd, 9, out Bounds bounds, Marshal.SizeOf(typeof(Bounds))) != 0) return false;
+            if (IsIconic(hwnd) || !IsWindowVisible(hwnd)) return FrameStatus.Hidden;
+            if (!GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info) ||
+                DwmGetWindowAttribute(hwnd, 9, out Bounds bounds, Marshal.SizeOf(typeof(Bounds))) != 0 ||
+                bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top) return FrameStatus.Pending;
             try { scale = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
             catch (EntryPointNotFoundException) { } // Windows 10 before 1607
             work = info.Work.Rect;
             frame = Rect.Intersect(bounds.Rect, work);
-            return frame.Width >= 220 * scale && frame.Height >= 170 * scale;
+            return frame.Width >= 220 * scale && frame.Height >= 170 * scale ? FrameStatus.Ready : FrameStatus.Hidden;
         }
 
         // All rectangles use physical screen coordinates, including negative

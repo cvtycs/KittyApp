@@ -11,11 +11,14 @@ namespace BowCursor
         UpdateStore store;
         bool checking;
         string updateMessage;
-        bool restartReady;
+        bool restartReady, restarting;
+        Func<bool> launchUpdate;
+        UpdateNotice notice;
 
-        internal async void StartUpdates(UpdateStore userStore)
+        internal async void StartUpdates(UpdateStore userStore, Func<bool> launch = null)
         {
             store = userStore;
+            launchUpdate = launch ?? (() => store.StartNewer(false));
             if (UpdateStore.Elevated) return;
             // Avoid hashing the entire EXE on every focus change.
             Activated += (_, __) => { if (UpdatesPanel.IsVisible) RefreshUpdates(); };
@@ -94,7 +97,7 @@ namespace BowCursor
             {
                 var version = await Releases.Check(store, manual);
                 updateMessage = "У вас последняя версия. Проверено " + DateTime.Now.ToString("dd.MM.yyyy в HH:mm") + ".";
-                if (version != null && IsLoaded) new UpdateNotice(version).Show();
+                if (version != null && IsLoaded) ShowUpdate(version);
             }
             catch (InvalidDataException e) { updateMessage = e.Message; }
             catch (Exception)
@@ -108,17 +111,43 @@ namespace BowCursor
             }
         }
 
+        internal UpdateNotice ShowUpdate(Version version)
+        {
+            notice?.Close();
+            var popup = new UpdateNotice(version, RestartForUpdate) { Owner = this, Opacity = Opacity };
+            notice = popup;
+            popup.Closed += (_, __) => notice = null;
+            popup.Show();
+            return popup;
+        }
+
+        internal bool RestartForUpdate()
+        {
+            if (busy || checking || restarting || launchUpdate == null || !IsLoaded || !IsVisible) return false;
+            restarting = true;
+            try
+            {
+                if (!launchUpdate())
+                {
+                    RefreshUpdates();
+                    return false;
+                }
+                // Closing the owner also closes the notification. The next
+                // process waits for this hub to leave before showing its own.
+                Close();
+                return true;
+            }
+            catch (Exception error)
+            {
+                CheckStatus.Text = error.Message;
+                return false;
+            }
+            finally { restarting = false; }
+        }
+
         async void CheckClick(object sender, RoutedEventArgs e)
         {
-            if (restartReady)
-            {
-                try
-                {
-                    if (store.StartNewer(false)) Close();
-                    else RefreshUpdates();
-                }
-                catch (Exception error) { CheckStatus.Text = error.Message; }
-            }
+            if (restartReady) RestartForUpdate();
             else await CheckRelease(true);
         }
 

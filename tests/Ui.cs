@@ -34,6 +34,62 @@ static partial class Checks
         Check(!w.InfoPanel.IsVisible, w.InfoText.Text);
     }
 
+    static void UpdateUi(Func<Action, MainWindow> create, string folder)
+    {
+        // No real process, scheduler or network, even when running as administrator.
+        var store = new UpdateStore(Path.Combine(folder, "UpdateUi")) { Enabled = false };
+        var current = UpdateStore.Current;
+        var next = new Version(current.Major, current.Minor, current.Build + 1);
+        int launches = 0;
+        using (var finish = new System.Threading.ManualResetEventSlim())
+        {
+            var hub = create(() => finish.Wait());
+            hub.StartUpdates(store, () =>
+            {
+                // Simulate another restart request while the first one is launching.
+                if (++launches == 1) hub.RestartForUpdate();
+                return true;
+            });
+            try
+            {
+                Press(hub.SettingsButton);
+                Press(hub.CleanupButton);
+                Press(hub.ConfirmCleanup);
+                Check(!hub.Frame.IsEnabled && !hub.RestartForUpdate() && launches == 0 && hub.IsVisible,
+                    "A busy hub must finish its work before starting an update");
+            }
+            finally { finish.Set(); }
+            WaitForWork(hub);
+            var notice = hub.ShowUpdate(next);
+            notice.Opacity = 0;
+            bool hubClosed = false, noticeClosed = false;
+            hub.Closed += (_, __) => hubClosed = true;
+            notice.Closed += (_, __) => noticeClosed = true;
+            Press(notice.OpenButton);
+            Check(!hub.RestartForUpdate(), "A queued second click cannot restart a closed hub");
+            ProcessUi();
+            Check(launches == 1 && hubClosed && noticeClosed,
+                "The update notice must launch once and close both the notice and the old hub");
+        }
+
+        var retry = create(null);
+        int attempts = 0;
+        const string failure = "Simulated update launch failure";
+        retry.StartUpdates(store, () =>
+        {
+            if (++attempts == 1) throw new IOException(failure);
+            return attempts == 3;
+        });
+        Press(retry.UpdatesButton);
+        Check(!retry.RestartForUpdate() && retry.IsVisible && retry.CheckStatus.Text.Contains(failure),
+            "A launch error must keep the original hub open and explain how the restart failed");
+        Check(!retry.RestartForUpdate() && retry.IsVisible && attempts == 2,
+            "A missing update must leave the hub usable for another attempt");
+        Check(retry.RestartForUpdate() && !retry.IsVisible && attempts == 3,
+            "A successful retry must close the original hub");
+        Console.WriteLine("OK    UI: update notice, single launch, busy hub, failed restart and retry.");
+    }
+
     static void Ui()
     {
         System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
@@ -71,9 +127,9 @@ static partial class Checks
                     cleanCount++;
                     Cleanup.Clear(folder, () => Cleanup.Restore(pet, manager, new IconManager(test, folder)));
                 }
-                MainWindow Create()
+                MainWindow Create(Action cleanup = null)
                 {
-                    var window = new MainWindow(manager, new IconManager(test, folder), pet, pref, ClearTestData) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+                    var window = new MainWindow(manager, new IconManager(test, folder), pet, pref, cleanup ?? ClearTestData) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
                     window.Show();
                     window.Width = 1000; window.Height = 728;
                     ProcessUi();
@@ -290,6 +346,7 @@ static partial class Checks
                 Press(w.OnlySaved);
                 Check(w.EmptyHub.IsVisible, "No favorites after reset");
                 w.Close();
+                UpdateUi(Create, folder);
                 Console.WriteLine("OK    UI: theme selections, individual exclusions, cleanup, cancel, close after reset.");
                 Console.WriteLine("OK    UI: help, preview, color, size, background, apply, close and reopen, restore.");
             }

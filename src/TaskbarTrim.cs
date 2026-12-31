@@ -44,6 +44,7 @@ namespace BowCursor
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out Bounds bounds, int cb);
 
         [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
 
         // Start can put both the tray and its own transparent surface above us.
@@ -63,7 +64,7 @@ namespace BowCursor
 
         // Identify the shell once per foreground transition, including when
         // its window is still animating and not yet the size of the monitor.
-        static bool IsShell(IntPtr hwnd)
+        static bool? IsShell(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero) return false;
             var name = new StringBuilder(128);
@@ -76,7 +77,7 @@ namespace BowCursor
             GetWindowThreadProcessId(hwnd, out int id);
             try { using (var app = Process.GetProcessById(id)) return ShellSurface(app.ProcessName); }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
-                ex is System.ComponentModel.Win32Exception) { return false; }
+                ex is System.ComponentModel.Win32Exception) { return null; }
         }
 
         static Rect Front(IntPtr hwnd)
@@ -264,6 +265,23 @@ namespace BowCursor
             return next.Length > 0 && buttons.Any(b => b.Identified);
         }
 
+        // Start can lift the tray a second time at the end of its opening
+        // animation. Reassert our position once after it settles, even if the
+        // shell window isn't among the nearest neighbours. No permanent loop.
+        internal struct OrderCheck
+        {
+            long next, settle;
+            public bool Due(long now, bool transition, out bool force)
+            {
+                if (transition) settle = now + 320;
+                force = transition || (settle != 0 && now >= settle);
+                if (!force && now < next) return false;
+                if (force && !transition) settle = 0;
+                next = now + (settle != 0 ? 80 : 350);
+                return true;
+            }
+        }
+
         public static DrawingImage Preview(Palette p, double width = 660, double height = 48, double freeWidth = 0,
             bool replaceIcons = false, bool lace = true)
         {
@@ -357,7 +375,8 @@ namespace BowCursor
             readonly NativePins pins = new NativePins();
             Task<ButtonInfo[]> probe;
             (Rect Icon, string Role)[] slots = Array.Empty<(Rect, string)>();
-            long nextProbe, freshUntil, earliestProbe, probeExpires, retryOrder;
+            long nextProbe, freshUntil, earliestProbe, probeExpires, settlingUntil;
+            OrderCheck order;
             IntPtr lastForeground, handle;
             Rect probedBar;
             Rect space = Rect.Empty, position = Rect.Empty;
@@ -384,13 +403,14 @@ namespace BowCursor
             public void MaintainOrder(IntPtr tray, IntPtr shell, bool transition)
             {
                 if (suspended || !Window.IsVisible) return;
-                long now = clock.ElapsedMilliseconds;
-                if (!transition && (now < retryOrder || !Covered(handle, tray, shell, GetWindow))) return;
+                if (!order.Due(clock.ElapsedMilliseconds, transition, out bool force) ||
+                    (!force && !Covered(handle, tray, shell, GetWindow))) return;
                 const int noMove = 2, noSize = 1, noActivate = 16, noOwnerOrder = 0x200;
-                SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, noMove | noSize | noActivate | noOwnerOrder);
-                // Bound retries even when Windows places a system surface
-                // in a band that normal desktop applications cannot cover.
-                retryOrder = now + (transition ? 80 : 350);
+                // HWND_TOP raises an already-topmost window within its group.
+                // Only request TOPMOST when Windows actually removed the flag.
+                const int extended = -20, topmost = 8;
+                IntPtr after = (GetWindowLong(handle, extended) & topmost) != 0 ? IntPtr.Zero : new IntPtr(-1);
+                SetWindowPos(handle, after, 0, 0, 0, 0, noMove | noSize | noActivate | noOwnerOrder);
             }
 
             public bool OverApp(Point pointer)
@@ -404,15 +424,28 @@ namespace BowCursor
 
             // A probe that was already running must never repaint old icons
             // over reordered buttons, even if the tray itself didn't move.
-            public void Invalidate()
+            void Invalidate()
             {
                 probedBar = Rect.Empty;
                 freshUntil = nextProbe = -1;
+                settlingUntil = 0;
                 hadApps = false;
             }
 
+            public void BeginDrag()
+            {
+                Invalidate();
+                if (suspended || !Window.IsVisible) return;
+                // Only button coordinates are invalid while rearranging pins.
+                // Keep the trim and the non-interactive surface in place.
+                if (!lace) { Window.Hide(); return; }
+                if (slots.Length == 0) return;
+                slots = Array.Empty<(Rect, string)>();
+                image.Source = Draw(color, position.Width / dpi, position.Height / dpi, space, edge == 2);
+            }
+
             public void Update(IntPtr tray, Rect bar, Rect work, double scale, Palette palette,
-                bool replaceIcons, bool drawLace, IntPtr foreground)
+                bool replaceIcons, bool drawLace, IntPtr foreground, bool transition)
             {
                 suspended = false;
                 bool vertical = bar.Height > bar.Width;
@@ -422,6 +455,14 @@ namespace BowCursor
                 var available = space;
                 var marks = slots;
                 long now = clock.ElapsedMilliseconds;
+                if (transition && now <= freshUntil)
+                {
+                    // Ignore the transient automation tree while the shell
+                    // changes focus. Re-query immediately after the animation.
+                    settlingUntil = now + 360;
+                    nextProbe = settlingUntil;
+                    probedBar = Rect.Empty;
+                }
                 if (ProbeReady)
                 {
                     if (bar == probedBar && !probe.IsFaulted && now <= probeExpires)
@@ -441,13 +482,13 @@ namespace BowCursor
                     }
                     probe = null;
                 }
-                if (now > freshUntil)
+                if (now > freshUntil && now >= settlingUntil)
                 {
                     available = Rect.Empty;
                     marks = Array.Empty<(Rect, string)>();
                     hadApps = false;
                 }
-                if (!vertical && probe == null && (moved || now >= nextProbe ||
+                if (!vertical && probe == null && now >= settlingUntil && (moved || now >= nextProbe ||
                     (foreground != lastForeground && now >= earliestProbe)))
                 {
                     lastForeground = foreground;
@@ -504,7 +545,7 @@ namespace BowCursor
         readonly Dictionary<IntPtr, Layer> layers = new Dictionary<IntPtr, Layer>();
         readonly DragState drag = new DragState();
         readonly Cadence cadence = new Cadence();
-        bool closed, replace, decorated;
+        bool closed, replace, decorated, pendingHost;
         Palette current;
         long resume;
         IntPtr active, shell;
@@ -552,11 +593,7 @@ namespace BowCursor
             if (drag.Moving)
             {
                 if (!wasMoving)
-                    foreach (var layer in layers.Values)
-                    {
-                        layer.Invalidate();
-                        if (layer.Window.IsVisible) layer.Window.Hide();
-                    }
+                    foreach (var layer in layers.Values) layer.BeginDrag();
                 return;
             }
             if (wasMoving) resume = clock.ElapsedMilliseconds + 120;
@@ -607,11 +644,16 @@ namespace BowCursor
             if (!replace) drag.Sample(default, false, 0);
             resume = 0;
             bool transition = false;
-            if (active != foreground)
+            if (active != foreground || pendingHost)
             {
                 bool wasShell = shell != IntPtr.Zero;
                 active = foreground;
-                shell = IsShell(foreground) ? foreground : IntPtr.Zero;
+                // A just-created Start/Search host may not have a readable
+                // process yet. Retry at the next layout instead of caching
+                // the wrong fullscreen classification until the menu closes.
+                var host = IsShell(foreground);
+                pendingHost = !host.HasValue;
+                shell = host == true ? foreground : IntPtr.Zero;
                 transition = wasShell || shell != IntPtr.Zero;
             }
             if (color == null && layers.Count == 0) return;
@@ -643,7 +685,7 @@ namespace BowCursor
                         try { scale = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
                         catch (EntryPointNotFoundException) { }
                         if (!layers.TryGetValue(hwnd, out var layer)) layers[hwnd] = layer = new Layer();
-                        layer.Update(hwnd, visibleBar, info.Work.Rect, scale, color, replace, lace, foreground);
+                        layer.Update(hwnd, visibleBar, info.Work.Rect, scale, color, replace, lace, foreground, transition);
                         layer.MaintainOrder(hwnd, shell, transition);
                         seen.Add(hwnd);
                     }

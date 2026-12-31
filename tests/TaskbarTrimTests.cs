@@ -35,6 +35,15 @@ static partial class Checks
         Check(TaskbarTrim.Covered(trimHandle, trayHandle, startHandle, Previous), "Start host above the lace");
         Check(TaskbarTrim.Covered(trimHandle, trayHandle, IntPtr.Zero, (_, __) => trayHandle), "Raised tray after a click");
         Check(!TaskbarTrim.Covered(trimHandle, trayHandle, IntPtr.Zero, Previous), "Leave other foreground apps alone");
+        var order = new TaskbarTrim.OrderCheck();
+        Check(order.Due(0, true, out bool force) && force &&
+            !order.Due(40, false, out _) && order.Due(100, false, out force) && !force &&
+            order.Due(300, false, out force) && !force && order.Due(340, false, out force) && force &&
+            !order.Due(380, false, out _) && order.Due(700, false, out force) && !force,
+            "Raise once at focus change and once after Start animates, then only if covered");
+        Check(order.Due(720, true, out force) && force && order.Due(760, true, out force) && force &&
+            order.Due(1040, false, out force) && !force && order.Due(1080, false, out force) && force,
+            "The newest Start transition replaces the previous deadline");
         var cadence = new TaskbarTrim.Cadence();
         Check(cadence.Due(0, true, false) == TaskbarTrim.Check.Layout &&
             cadence.Due(32, false, false) == TaskbarTrim.Check.Idle &&

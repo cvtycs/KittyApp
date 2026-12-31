@@ -16,6 +16,7 @@ namespace BowCursor
         readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background);
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly FrameMotion motion = new FrameMotion();
+        FrameGuard guard;
         readonly Window[] edges = { new Window(), new Window(), new Window(), new Window() };
         readonly TaskbarTrim bar = new TaskbarTrim();
         readonly ShellTiles tiles = new ShellTiles();
@@ -23,10 +24,10 @@ namespace BowCursor
         readonly Rect[] targets = new Rect[5], placed = new Rect[5];
         Palette current, iconColor;
         Decorations selection, app;
-        IntPtr foreground, active, hidden;
+        IntPtr active, hidden;
         bool menu, closed;
         int corner;
-        long nextPreferences, dismissMenu, retryAfter;
+        long nextPreferences, dismissMenu, retryAfter, retryFrame, retryBar, retryTiles;
 
         internal Companion(Func<Palette> readPreference, Action openHub, Action disable, Func<Decorations> readDecorations, Func<Palette> readIcons = null)
         {
@@ -75,12 +76,14 @@ namespace BowCursor
             if (!closed) Refresh();
         }
 
+        static bool Transient(Exception ex) => ex is System.ComponentModel.Win32Exception ||
+            ex is System.Runtime.InteropServices.COMException || ex is IOException;
+
         void Refresh(bool positionOnly = false)
         {
             if (clock.ElapsedMilliseconds < retryAfter) return;
             try { Follow(positionOnly); }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception ||
-                ex is System.Runtime.InteropServices.COMException || ex is IOException)
+            catch (Exception ex) when (Transient(ex))
             {
                 // A restarting Explorer or a display transition should not turn
                 // off an enabled theme for the rest of the session.
@@ -89,7 +92,8 @@ namespace BowCursor
                 tiles.Reset();
                 bar.Update(null);
                 TrackWindow(IntPtr.Zero);
-                foreground = active = IntPtr.Zero;
+                guard = default;
+                active = IntPtr.Zero;
                 app = Decorations.None;
                 retryAfter = clock.ElapsedMilliseconds + 1000;
             }
@@ -97,6 +101,42 @@ namespace BowCursor
             {
                 // Never leave an invisible input surface over the foreground app.
                 if (!closed) Close();
+            }
+        }
+
+        // A foreground handoff may report NULL for a tick. DWM can also
+        // briefly stop reporting bounds while Explorer changes its layout.
+        internal struct FrameGuard
+        {
+            IntPtr foreground, drawn;
+            long nextLookup, focusUntil, boundsUntil;
+
+            static bool InGrace(ref long until, long now)
+            {
+                if (until == 0) until = now + 140;
+                return now < until;
+            }
+
+            public bool Resolve(IntPtr front, Decorations app, bool keepVisible, long now)
+            {
+                if (front == IntPtr.Zero && keepVisible && InGrace(ref focusUntil, now)) return false;
+                focusUntil = 0;
+                // A new shell window may not yet have a process or hosted child.
+                // Retry a negative lookup, but never probe again during a drag.
+                bool same = foreground == front;
+                if (same && (front == IntPtr.Zero || app != Decorations.None || now < nextLookup)) return false;
+                nextLookup = now + (same ? 1500 : 100);
+                foreground = front;
+                return true;
+            }
+
+            public bool KeepBounds(IntPtr hwnd, FrameStatus status, long now)
+            {
+                if (status == FrameStatus.Pending && hwnd == drawn && drawn != IntPtr.Zero &&
+                    InGrace(ref boundsUntil, now)) return true;
+                boundsUntil = 0;
+                drawn = status == FrameStatus.Ready ? hwnd : IntPtr.Zero;
+                return false;
             }
         }
 
@@ -187,17 +227,21 @@ namespace BowCursor
                 }
             }
             const Decorations barOptions = Decorations.Taskbar | Decorations.TaskIcons;
-            var front = contrast || (selection & ~barOptions) == 0 ? IntPtr.Zero : GetForegroundWindow();
-            var hwnd = front == foreground ? active : DecoratedOwner(front);
-            foreground = front;
-            if (active != hwnd)
+            bool enabled = !contrast && (selection & ~barOptions) != 0;
+            var front = enabled ? GetForegroundWindow() : IntPtr.Zero;
+            if (guard.Resolve(front, app, front == IntPtr.Zero && enabled && IsVisible, now))
             {
-                active = hwnd;
-                app = Identify(hwnd);
-                hidden = IntPtr.Zero;
-                if (menu) Content = null;
-                menu = false;
+                var owner = DecoratedOwner(front);
+                if (active != owner || app == Decorations.None) app = Identify(owner);
+                if (active != owner)
+                {
+                    active = owner;
+                    hidden = IntPtr.Zero;
+                    if (menu) Content = null;
+                    menu = false;
+                }
             }
+            var hwnd = active;
             bool track = !contrast && app != Decorations.StartIcons && (selection & app) != 0 && hidden != hwnd;
             bool start = app == Decorations.StartIcons && (selection & Decorations.StartIcons) != 0;
 
@@ -207,16 +251,42 @@ namespace BowCursor
             var interval = TimeSpan.FromMilliseconds(track && locationHook == IntPtr.Zero ? 16 : start ? 60 : 100);
             if (timer.Interval != interval) timer.Interval = interval;
 
-            if (!positionOnly)
+            // A disappearing tray or a stale Start control must not reset
+            // the other surfaces or the active Explorer frame.
+            if (!positionOnly && now >= retryBar)
             {
                 bool icons = (selection & Decorations.TaskIcons) != 0;
                 bool lace = (selection & Decorations.Taskbar) != 0;
-                bar.Tick(contrast || !(icons || lace) ? null : icons ? iconColor : current, icons, lace);
+                try { bar.Tick(contrast || !(icons || lace) ? null : icons ? iconColor : current, icons, lace); }
+                catch (Exception ex) when (Transient(ex)) { retryBar = now + 120; }
             }
-            if (start && !contrast && iconColor != null)
-                tiles.Update(hwnd, iconColor, now);
-            else tiles.Reset();
-            if (!track || !ReadFrame(hwnd, out Rect bounds, out Rect work, out double scale))
+            if (!start || contrast || iconColor == null) tiles.Reset();
+            else if (now >= retryTiles)
+            {
+                try { tiles.Update(hwnd, iconColor, now); }
+                catch (Exception ex) when (Transient(ex))
+                {
+                    tiles.Reset();
+                    retryTiles = now + 120;
+                }
+            }
+            if (now < retryFrame) return;
+            try { UpdateFrame(track, now); }
+            catch (Exception ex) when (Transient(ex))
+            {
+                // A failed move should not tear down the taskbar and Start.
+                HideOverlays();
+                retryFrame = now + 100;
+            }
+        }
+
+        void UpdateFrame(bool track, long now)
+        {
+            Rect bounds = Rect.Empty, work = Rect.Empty;
+            double scale = 1;
+            var status = track ? ReadFrame(active, out bounds, out work, out scale) : FrameStatus.Hidden;
+            if (guard.KeepBounds(active, status, now)) return;
+            if (status != FrameStatus.Ready)
             {
                 HideOverlays();
                 return;

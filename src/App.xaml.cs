@@ -27,16 +27,21 @@ namespace BowCursor
                 if (store.StartNewer(daily)) { Shutdown(); return; }
             }
             catch (Exception) { /* The original copy is still usable offline. */ }
-            if (!Installation.Prepare(store, daily)) { Shutdown(); return; }
             if (!daily)
             {
-                var window = new MainWindow();
-                MainWindow = window;
-                ShutdownMode = ShutdownMode.OnMainWindowClose;
-                window.Show();
-                window.StartUpdates(store);
+                if (!HubInstance.Launch(store, () =>
+                {
+                    if (!Installation.Prepare(store, false)) return false;
+                    var window = new MainWindow();
+                    MainWindow = window;
+                    ShutdownMode = ShutdownMode.OnMainWindowClose;
+                    window.Show();
+                    window.StartUpdates(store);
+                    return true;
+                })) Shutdown();
                 return;
             }
+            if (!Installation.Prepare(store, true)) { Shutdown(); return; }
             try
             {
                 var version = await Releases.Check(store, false);

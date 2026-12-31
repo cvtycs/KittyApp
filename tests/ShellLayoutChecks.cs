@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
 using BowCursor;
@@ -37,6 +38,19 @@ static partial class Checks
             Check(ShellTiles.IconBounds(new Rect(-125, 150, 96 * scale, 94 * scale), host, scale, false).IsEmpty,
                 "Exclude clipped tiles");
         }
+        var left = new ShellTiles.Tile("store", new Rect(10, 10, 32, 32));
+        var right = new ShellTiles.Tile("chrome", new Rect(90, 10, 32, 32));
+        var layout = new ShellTiles.Layout(new[] { left, right }, new HashSet<(Rect, int)> { (left.Box, 1), (right.Box, 2) });
+        var missing = new ShellTiles.Layout(Array.Empty<ShellTiles.Tile>(), new HashSet<(Rect, int)>());
+        var partial = new ShellTiles.Layout(new[] { left }, new HashSet<(Rect, int)> { (left.Box, 1) });
+        Check(layout.HoldFor(missing, 240) && layout.HoldFor(partial, 480) &&
+            !layout.HoldFor(missing, 600) && !layout.HoldFor(partial, 720), "Bound transient Start UIA gaps");
+        var moved = new ShellTiles.Tile("store", new Rect(10, 5, 32, 32));
+        Check(!layout.HoldFor(new ShellTiles.Layout(new[] { moved }, new HashSet<(Rect, int)>()), 60) &&
+            !layout.HoldFor(new ShellTiles.Layout(new[] { new ShellTiles.Tile("edge", left.Box) },
+                new HashSet<(Rect, int)>()), 60), "Never keep icons after scrolling or a changed app");
+        Check(!layout.HoldFor(new ShellTiles.Layout(Array.Empty<ShellTiles.Tile>(),
+            new HashSet<(Rect, int)> { (left.Box, 3) }), 60), "Clear icons on a different unthemed Start page");
         var preview = new DrawingVisual();
         using (var dc = preview.RenderOpen())
         {

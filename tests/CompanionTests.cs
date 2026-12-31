@@ -6,6 +6,38 @@ using BowCursor;
 
 static partial class Checks
 {
+    static void CheckFrameContinuity(IntPtr host)
+    {
+        var state = new Companion.FrameGuard();
+        var other = new IntPtr(4321);
+        const Decorations explorer = Decorations.Explorer;
+        Check(state.Resolve(host, Decorations.None, false, 0) &&
+            !state.Resolve(host, Decorations.None, false, 50) &&
+            state.Resolve(host, Decorations.None, false, 100) &&
+            !state.Resolve(host, Decorations.None, false, 200) &&
+            !state.Resolve(host, explorer, true, 5000),
+            "Retry an initializing window without rechecking a recognized Explorer on every move");
+        Check(!state.Resolve(IntPtr.Zero, explorer, true, 5010) && !state.Resolve(host, explorer, true, 5060) &&
+            !state.Resolve(IntPtr.Zero, explorer, true, 5200) && state.Resolve(other, explorer, true, 5201),
+            "Ignore an empty focus sample but switch immediately to a real foreground window");
+        Check(!state.Resolve(IntPtr.Zero, explorer, true, 5300) &&
+            state.Resolve(IntPtr.Zero, explorer, true, 5500), "A missing foreground cannot leave a permanent badge");
+        Check(state.Resolve(host, Decorations.None, false, 5600) &&
+            state.Resolve(IntPtr.Zero, explorer, false, 5601), "Disabling decorations skips focus grace");
+
+        const Companion.FrameStatus ready = Companion.FrameStatus.Ready, pending = Companion.FrameStatus.Pending;
+        Check(!state.KeepBounds(host, pending, 0), "Never invent initial frame bounds");
+        state.KeepBounds(host, ready, 10);
+        Check(state.KeepBounds(host, pending, 20) && state.KeepBounds(host, pending, 120) &&
+            !state.KeepBounds(host, pending, 220) && !state.KeepBounds(host, pending, 221),
+            "Keep a frame across a short DWM failure, without extending the deadline on retries");
+        state.KeepBounds(host, ready, 230);
+        Check(!state.KeepBounds(other, pending, 240), "Never show a stale frame over a different window");
+        state.KeepBounds(host, ready, 250);
+        Check(!state.KeepBounds(host, Companion.FrameStatus.Hidden, 260) &&
+            !state.KeepBounds(host, pending, 261), "Closing or minimizing clears the frame immediately");
+    }
+
     static void CompanionTests()
     {
         var work = new Rect(-2560, 40, 2560, 1400);
@@ -37,6 +69,7 @@ static partial class Checks
         }
 
         var host = new IntPtr(1234);
+        CheckFrameContinuity(host);
         Check(Companion.IsFrameEvent(host, host, 0, 0) &&
             !Companion.IsFrameEvent(host, new IntPtr(5678), 0, 0) &&
             !Companion.IsFrameEvent(host, host, -4, 0) &&

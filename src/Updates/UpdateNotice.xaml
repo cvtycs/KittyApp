@@ -11,9 +11,9 @@
             </Border>
             <StackPanel Margin="64,1,0,0">
                 <TextBlock FontSize="16" FontWeight="Bold" x:Name="Heading"/>
-                <TextBlock FontSize="13" Foreground="#725A6D" Margin="0,4,0,13" Text="Обновление готово к запуску"/>
+                <TextBlock x:Name="Status" FontSize="13" Foreground="#725A6D" Margin="0,4,0,13" Text="Обновление готово к запуску"/>
                 <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource Action}" Click="OpenApp" Height="35" Padding="12,0" FontSize="13"
+                    <Button x:Name="OpenButton" Style="{StaticResource Action}" Click="OpenApp" Height="35" Padding="12,0" FontSize="13"
                             Content="Открыть приложение"/>
                     <Button Style="{StaticResource Flat}" Foreground="#CD215D" Click="ReadNotes" Height="35" Padding="12,0" FontSize="13"
                             Content="Что нового  ↗"/>

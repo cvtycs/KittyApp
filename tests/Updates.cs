@@ -1,16 +1,43 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using BowCursor;
 
 static partial class Checks
 {
+    static void HubStartupRace(UpdateStore emptyProfile)
+    {
+        // Simulate slow first launch before a HWND is available. The second
+        // launcher must not pass through even when it has no window to focus.
+        using (var entered = new ManualResetEventSlim())
+        using (var finish = new ManualResetEventSlim())
+        {
+            var first = Task.Run(() => HubInstance.Launch(emptyProfile, () =>
+            {
+                entered.Set();
+                return finish.Wait(10000);
+            }));
+            try
+            {
+                Check(entered.Wait(5000), "First hub did not acquire the launch gate");
+                Check(!HubInstance.Launch(emptyProfile, () => true), "Two launchers passed through the gate");
+            }
+            finally { finish.Set(); }
+            Check(first.GetAwaiter().GetResult() && HubInstance.Launch(emptyProfile, () => true),
+                "The gate must be reusable after exit");
+        }
+        Console.WriteLine("OK    Hub: simultaneous launches, hidden startup and relaunch after exit.");
+    }
+
     static void Updates(bool live)
     {
         string path = Path.GetFullPath("artifacts/updates-" + Guid.NewGuid().ToString("N"));
         try
         {
             var store = new UpdateStore(path);
+            HubStartupRace(store);
             Check(store.Enabled && store.Due, "Automatic updates should default to daily");
             store.Enabled = false;
             Check(!new UpdateStore(path).Enabled, "Manual-only preference not saved");
@@ -33,12 +60,23 @@ static partial class Checks
                 Releases.ValidDestination(new Uri("https://release-assets.githubusercontent.com/someasset")), "Redirect restrictions");
             store.Install(v, asset, binary);
             Check(new UpdateStore(path).Installed() == v, "Stored release not usable on restart");
+            Check(HubInstance.HubTitle("KittyApp — Темы · Hello Kitty") &&
+                !HubInstance.HubTitle("KittyApp") && !HubInstance.HubTitle("Обновление KittyApp") &&
+                !HubInstance.HubTitle("Установка KittyApp"), "Only the interactive hub participates in replacement");
+            string download = Path.Combine(path, "KittyApp (1).exe");
+            File.Copy(store.AppPath(v), download);
+            Check(HubInstance.HubVersion(store, store.AppPath(v)) == v &&
+                HubInstance.HubVersion(store, download) == v &&
+                HubInstance.HubVersion(store, typeof(Checks).Assembly.Location) == null,
+                "Identify the installed hub and its renamed download, never a different assembly");
             var broken = (byte[])binary.Clone();
             broken[200] ^= 1;
             ExpectFailure(() => store.Install(v, asset, broken));
             ExpectFailure(() => store.Install(new Version(9, 8, 7), asset, binary));
             Check(store.Installed() == v, "Invalid version replaced working installation");
             File.WriteAllBytes(store.AppPath(v), broken);
+            Check(HubInstance.HubVersion(store, download) == null,
+                "An external copy with a different digest cannot be asked to close");
             Check(store.Installed() == null, "Tampered file accepted");
             store.MarkChecked();
             Check(!new UpdateStore(path).Due && Releases.Check(store, false).GetAwaiter().GetResult() == null, "Duplicate daily check");

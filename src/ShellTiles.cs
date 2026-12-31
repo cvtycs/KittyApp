@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using Condition = System.Windows.Automation.Condition;
 
@@ -24,6 +25,7 @@ namespace BowCursor
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out NativeRect bounds);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, int flags);
 
         internal readonly struct Tile
         {
@@ -32,12 +34,32 @@ namespace BowCursor
             public Tile(string role, Rect box) { Role = role; Box = box; }
         }
 
+        // Start can briefly return only a subset of its UIA tree. A new
+        // control or a moved item, even an unthemed one, means the view changed.
+        internal sealed class Layout
+        {
+            public readonly Tile[] Tiles;
+            readonly HashSet<(Rect, int)> controls;
+
+            public Layout(Tile[] tiles, HashSet<(Rect, int)> controls)
+            {
+                Tiles = tiles;
+                this.controls = controls;
+            }
+
+            public bool HoldFor(Layout sample, long age) =>
+                age < 600 && sample.Tiles.Length < Tiles.Length &&
+                sample.controls.IsSubsetOf(controls) && sample.Tiles.All(t => Tiles.Contains(t));
+        }
+
         static readonly Tile[] Empty = Array.Empty<Tile>();
         readonly List<Window> surfaces = new List<Window>();
         Tile[] shown = Empty;
-        Task<Tile[]> query;
+        Task<Layout> query;
+        Layout stable;
         IntPtr owner;
         Rect last = Rect.Empty;
+        double lastDpi;
         Palette current;
         long next, requestedAt, lastSuccess;
         int generation, requested;
@@ -75,15 +97,15 @@ namespace BowCursor
             return host.Contains(box) ? box : Rect.Empty;
         }
 
-        static Tile[] Read(IntPtr hwnd, Rect frame, double dpi)
+        static Layout Read(IntPtr hwnd, Rect frame, double dpi)
         {
             try
             {
-                if (hwnd != GetForegroundWindow()) return Empty;
+                if (hwnd != GetForegroundWindow()) return null;
                 var root = AutomationElement.FromHandle(hwnd);
-                if (root == null) return Empty;
+                if (root == null) return null;
                 var area = Rect.Intersect(frame, root.Current.BoundingRectangle);
-                if (area.IsEmpty) return Empty;
+                if (area.IsEmpty) return null;
                 var kinds = new[] { ControlType.Image, ControlType.ListItem, ControlType.Button, ControlType.Group, ControlType.DataItem };
                 var filter = new AndCondition(
                     new PropertyCondition(AutomationElement.IsOffscreenProperty, false),
@@ -92,12 +114,16 @@ namespace BowCursor
                 foreach (var prop in new[] { AutomationElement.NameProperty, AutomationElement.BoundingRectangleProperty,
                     AutomationElement.AutomationIdProperty, AutomationElement.ControlTypeProperty }) request.Add(prop);
                 var result = new List<Tile>();
+                var controls = new HashSet<(Rect, int)>();
                 using (request.Activate())
                 {
                     var items = root.FindAll(TreeScope.Descendants, filter).Cast<AutomationElement>()
                         .Take(256).Select(e => e.Cached).OrderByDescending(i => i.ControlType == ControlType.Image);
                     foreach (var item in items)
                     {
+                        if ((!string.IsNullOrEmpty(item.AutomationId) || !string.IsNullOrEmpty(item.Name)) &&
+                            area.IntersectsWith(item.BoundingRectangle))
+                            controls.Add((item.BoundingRectangle, (item.AutomationId, item.Name).GetHashCode()));
                         bool image = item.ControlType == ControlType.Image;
                         var bounds = IconBounds(item.BoundingRectangle, area, dpi, image,
                             item.ControlType == ControlType.ListItem);
@@ -108,7 +134,7 @@ namespace BowCursor
                         if (result.Count == 24) break;
                     }
                 }
-                return result.OrderBy(i => i.Box.Y).ThenBy(i => i.Box.X).ToArray();
+                return new Layout(result.OrderBy(i => i.Box.Y).ThenBy(i => i.Box.X).ToArray(), controls);
             }
             catch (Exception) { return null; } // Shell closed, restarted, or UIA unavailable.
         }
@@ -137,8 +163,16 @@ namespace BowCursor
                 var surface = surfaces[i];
                 if (i >= shown.Length || shown[i].Role != tile.Role || current != p || shown[i].Box.Size != tile.Box.Size)
                     surface.Content = new Image { Source = Picture(p, tile.Role, (int)Math.Round(tile.Box.Width / dpi)), Stretch = Stretch.Fill };
-                if (!surface.IsVisible || i >= shown.Length || shown[i].Box != tile.Box)
+                bool opening = !surface.IsVisible;
+                if (opening || i >= shown.Length || shown[i].Box != tile.Box)
                     Companion.MoveOverlay(surface, tile.Box);
+                if (opening)
+                {
+                    // Reused windows may still be behind the newly opened menu.
+                    const int noSize = 1, noMove = 2, noActivate = 16, noOwnerOrder = 0x200;
+                    SetWindowPos(new WindowInteropHelper(surface).Handle, IntPtr.Zero, 0, 0, 0, 0,
+                        noSize | noMove | noActivate | noOwnerOrder);
+                }
             }
             for (int i = tiles.Length; i < surfaces.Count; i++)
                 if (surfaces[i].IsVisible) surfaces[i].Hide();
@@ -150,16 +184,17 @@ namespace BowCursor
         {
             if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r) || hwnd != GetForegroundWindow()) { Reset(); return; }
             var frame = r.Value;
-            if (owner != hwnd || frame != last)
+            double dpi = 1;
+            try { dpi = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
+            catch (EntryPointNotFoundException) { }
+            if (owner != hwnd || frame != last || lastDpi != dpi)
             {
                 Reset();
                 owner = hwnd;
                 last = frame;
-                next = now + 135;
+                lastDpi = dpi;
+                next = now;
             }
-            double dpi = 1;
-            try { dpi = Math.Max(1, GetDpiForWindow(hwnd) / 96d); }
-            catch (EntryPointNotFoundException) { }
             if (query != null && query.IsCompleted)
             {
                 // An unavailable provider is not an empty layout. Keep the
@@ -168,17 +203,28 @@ namespace BowCursor
                 if (generation == requested && !query.IsFaulted && !query.IsCanceled &&
                     now - requestedAt <= 800 && query.Result != null)
                 {
-                    Show(query.Result, p, dpi);
-                    lastSuccess = now;
+                    var sample = query.Result;
+                    if (stable != null && stable.HoldFor(sample, now - lastSuccess))
+                        next = Math.Min(next, now + 60);
+                    else
+                    {
+                        stable = sample;
+                        Show(sample.Tiles, p, dpi);
+                        lastSuccess = now;
+                    }
                 }
                 query = null;
             }
-            if (shown.Length != 0 && now - lastSuccess > 1000) Show(Empty, p, dpi);
+            if (shown.Length != 0 && now - lastSuccess > 1000)
+            {
+                stable = null;
+                Show(Empty, p, dpi);
+            }
             if (query != null || now < next) return;
             requested = generation;
             requestedAt = now;
             query = Task.Run(() => Read(hwnd, frame, dpi));
-            next = now + 240;
+            next = now + (stable == null ? 120 : 240);
         }
 
         public void Reset()
@@ -186,6 +232,7 @@ namespace BowCursor
             if (owner == IntPtr.Zero) return;
             owner = IntPtr.Zero;
             generation++;
+            stable = null;
             foreach (var window in surfaces) if (window.IsVisible) window.Hide();
             shown = Empty;
         }
