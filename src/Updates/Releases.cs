@@ -45,6 +45,10 @@ namespace BowCursor
 
         public static string Display(Version v) => v.Build == 0 ? v.ToString(2) : v.ToString(3);
 
+        // Versions 0.5.x require a three-part download tag, except for the
+        // original v0.5 release. The name shown to users omits a zero patch.
+        internal static string Tag(Version v) => v == new Version(0, 5, 0) ? "v0.5" : "v" + v.ToString(3);
+
         internal static Asset Parse(byte[] data, out Version version)
         {
             Asset asset;

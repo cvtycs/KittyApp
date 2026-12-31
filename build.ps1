@@ -1,11 +1,12 @@
 [CmdletBinding()]
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.5.8')
+param([ValidatePattern('^\d+\.\d+(?:\.\d+)?$')][string] $Version)
 
 $ErrorActionPreference = 'Stop'
 $project = Get-Item -LiteralPath $PSScriptRoot
 if ($project.LinkType -eq 'Junction') { $project = Get-Item -LiteralPath $project.Target }
 Push-Location -LiteralPath $project.FullName
 try {
+    if (!$Version) { $Version = ([xml](Get-Content -LiteralPath .\src\KittyApp.csproj -Raw)).Project.PropertyGroup.Version }
     dotnet build .\tests\Tests.csproj -c Release -p:NuGetAudit=false "-p:Version=$Version"
     if ($LASTEXITCODE -ne 0) { throw "Test project did not build." }
 
@@ -19,6 +20,9 @@ try {
     Copy-Item -LiteralPath .\src\bin\Release\net48\KittyApp.exe -Destination .\KittyApp.exe
     New-Item -ItemType Directory -Force .\docs\screenshots | Out-Null
     Copy-Item -LiteralPath .\artifacts\KittyApp.png -Destination .\docs\screenshots\catalog.png
+    Copy-Item -LiteralPath .\artifacts\Appearance.png -Destination .\docs\screenshots\appearance.png
+    Copy-Item -LiteralPath .\artifacts\Background.png -Destination .\docs\screenshots\background.png
+    Copy-Item -LiteralPath .\artifacts\Effects.png -Destination .\docs\screenshots\effects.png
     Copy-Item -LiteralPath .\artifacts\Lilac.png -Destination .\docs\screenshots\colors.png
     Copy-Item -LiteralPath .\artifacts\Settings.png -Destination .\docs\screenshots\settings.png
     Copy-Item -LiteralPath .\artifacts\Cleanup.png -Destination .\docs\screenshots\cleanup.png

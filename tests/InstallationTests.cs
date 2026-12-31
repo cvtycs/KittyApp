@@ -32,7 +32,11 @@ static partial class Checks
                     Check(app.IsRegistered(out bool current) && current, "Installation registration");
                     Check(File.Exists(link) && File.Exists(menu), "Missing shortcuts");
                     using (var key = testHive.OpenSubKey(Installation.Key))
+                    {
+                        Check((string)key.GetValue("DisplayVersion") == Releases.Display(UpdateStore.Current),
+                            "Installed apps should show the same version as the hub");
                         Check((string)key.GetValue("UninstallString") == "\"" + exe + "\" --uninstall", "Uninstall path quoting");
+                    }
                     ExpectFailure(() => app.Remove(() => throw new Exception("Uninstall raced another session")));
                 }
                 var old = new Version(1, 0, 42);

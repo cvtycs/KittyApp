@@ -49,7 +49,7 @@ namespace BowCursor
         void ReadNotes(object sender, RoutedEventArgs e) { OpenRelease(version); Close(); }
         internal static void OpenRelease(Version release)
         {
-            string path = release == null ? "/releases/latest" : "/releases/tag/v" + Releases.Display(release);
+            string path = release == null ? "/releases/latest" : "/releases/tag/" + Releases.Tag(release);
             try { Process.Start(new ProcessStartInfo(Releases.Repo + path) { UseShellExecute = true }); }
             catch (System.ComponentModel.Win32Exception) { MessageBox.Show(Releases.Repo + path, "KittyApp"); }
         }

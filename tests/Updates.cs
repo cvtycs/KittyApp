@@ -53,6 +53,14 @@ static partial class Checks
             Check(version == v, "Release version");
             Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("v" + v, "v0.5")), out var first);
             Check(first == new Version(0, 5, 0) && Releases.Display(first) == "0.5", "First KittyApp release");
+            Check(Releases.Tag(first) == "v0.5", "Retain the original release link");
+            foreach (string tag in new[] { "v0.5.8", "v0.6.0", "v0.6.1" })
+            {
+                var release = Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("v" + v, tag)), out var parsed);
+                Check(Releases.Tag(parsed) == release.tag &&
+                    Releases.Display(parsed) == (tag == "v0.6.0" ? "0.6" : tag.Substring(1)),
+                    "Release links must use the download tag while the UI shows the short version");
+            }
             ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("KittyApp.exe", "unknown.exe")), out _));
             ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("cvtycs/KittyApp", "other/repo")), out _));
             ExpectFailure(() => Releases.Parse(Encoding.UTF8.GetBytes(json.Replace("v"+v, "v"+v+"-beta")), out _));

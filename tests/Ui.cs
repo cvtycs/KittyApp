@@ -333,6 +333,8 @@ static partial class Checks
                 Render("Help");
                 Press(w.DialogClose);
                 Press(w.UpdatesButton);
+                Check(w.VersionText.Text == "KittyApp " + Releases.Display(UpdateStore.Current) &&
+                    w.CheckNow.IsVisible, "The release hub has the real update panel and public version");
                 Render("Updates");
                 Press(w.DialogClose);
                 var notice = new UpdateNotice(UpdateStore.Current) { Opacity = 0 };

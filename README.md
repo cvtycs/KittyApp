@@ -14,15 +14,17 @@
 
 KittyApp opens in the catalog. Pick a collection, try a cursor, or choose exactly which parts of your desktop to change. **Hello Kitty** is the first collection, with **17 cursors, 41 icons, and six colors**. You can apply each set separately and restore your original settings later.
 
-## Window appearance in the preview build
+## Make KittyApp your own
 
-Run [`./preview.ps1`](preview.ps1) in PowerShell from the project directory, then open `artifacts\preview\KittyAppPreview.exe`. The preview uses its own profile in `%LOCALAPPDATA%\KittyAppPreview`. Installation, updates, and applying changes to Windows are disabled.
+In [KittyApp 0.6](https://github.com/cvtycs/KittyApp/releases/tag/v0.6.0), click the palette in the title bar or press <kbd>Ctrl</kbd> + <kbd>,</kbd> to open **Оформление**. Your choices appear immediately and save automatically. They change the app window and leave your Windows theme alone.
 
-Click the palette in the title bar or press **Ctrl+,**. Changes appear immediately and save automatically.
+![Appearance panel with eight color themes, custom accent colors, and glass controls](docs/screenshots/appearance.png)
 
-- **Стиль** offers eight themes, a custom accent color, and controls for panel transparency and blur.
-- **Фон** starts without a background image. Select a PNG, JPG, or BMP up to 16 MB and 32 megapixels, drag it into the window, or press **Ctrl+V** in the appearance panel. **Убрать** deletes only the copy in the preview profile.
-- **Эффекты** lets you choose transitions, pendants, stars, or snow and turn animations off.
+- **Стиль · Style** lets you pick one of eight themes, set your own accent color, and switch between solid and glass panels.
+- [**Фон · Background**](docs/screenshots/background.png) lets you drop in a picture or paste one with **Ctrl+V**. Adjust its brightness and blur. Removing it keeps the original file and your desktop wallpaper intact.
+- [**Эффекты · Effects**](docs/screenshots/effects.png) lets you switch between stars and snow, toggle silver pendants, and choose a transition. You can also turn animations off.
+
+Want more room for the gallery? Choose **Свернуть меню** in the bottom left to collapse the sidebar.
 
 ## Get started
 
@@ -30,7 +32,7 @@ Click the palette in the title bar or press **Ctrl+,**. Changes appear immediate
 2. Open **Каталог**, press **Ctrl+F**, and try searching for `lilac` or `сирень`. Open the matching collection to see that color selected. Click the heart to save the collection to **Избранное**.
 3. Pick one of the three options below the collection. You can browse colors and previews without changing Windows. For example, **Применить курсоры** applies the cursor set.
 
-The screenshots show [KittyApp 0.5.8](https://github.com/cvtycs/KittyApp/releases/tag/v0.5.8). The interface is in Russian, so the guide uses the same labels as the app.
+The interface is in Russian, so the guide uses the same labels as the app.
 
 | Open | What you can do |
 | --- | --- |
@@ -79,23 +81,10 @@ Strawberry, Cherry, Peach, Mint, Sky, and Lilac, from top to bottom.
 | Refresh an icon that still looks old | [Настройки → Обновить значки](docs/screenshots/settings.png), then reopen Start or File Explorer. Some changes appear after you sign out and back in. |
 | Restore the desktop and reset KittyApp | [Настройки → Очистить данные](docs/screenshots/cleanup.png). This removes favorites, preferences, and local theme files. KittyApp stays installed. |
 
-Keep `%LOCALAPPDATA%\BowCursor` while a theme is active. KittyApp stores the files Windows uses and your original settings there. To remove KittyApp, uninstall it from Windows Settings so it can restore your desktop first.
+To remove KittyApp, uninstall it from Windows Settings so it can restore your desktop first.
 
 ## Updates
 
-Open **Обновления → Проверить сейчас** to check GitHub for a new version. Automatic updates are on by default. Windows Task Scheduler checks daily at 13:00 local time, even when the catalog is closed. You can turn this off under **Обновления**.
-
-<details>
-<summary>Build and test on Windows</summary>
-
-Use a .NET SDK with WPF support and the .NET Framework 4.8 Developer Pack. Open PowerShell in the repository root and run the build script.
-
-```powershell
-.\build.ps1
-```
-
-The script runs the tests, refreshes the screenshots, and creates `KittyApp.exe`, `Hello-Kitty.zip`, and `Hello-Kitty-Icons.zip` in the repository root.
-
-</details>
+Open **Обновления → Проверить сейчас** to check for a new version. When the update is ready, choose **Перезапустить KittyApp**. Automatic checks run daily at 13:00 local time, even when the catalog is closed. You can turn them off under **Обновления**.
 
 *KittyApp is an independent fan project and is not affiliated with Sanrio.*
