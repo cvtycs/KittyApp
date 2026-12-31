@@ -1,49 +1,91 @@
-# KittyApp
+<h1 align="center">
+  <img src="docs/kittyapp.png" width="84" alt=""><br>
+  KittyApp
+</h1>
 
-KittyApp is a hub for Windows cursors, icons, and desktop themes. Open a collection to customize the whole desktop, or go straight to its cursors or icons. Search by name or color with **Ctrl+F** and use the heart to save a collection to Favorites.
+<p align="center">
+  Customize Windows with cursor sets, icons, and desktop themes.<br>
+  <a href="https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe"><strong>Download KittyApp for Windows</strong></a> ·
+  <a href="https://github.com/cvtycs/KittyApp/releases">Release notes</a> ·
+  <a href="README.ru.md">На русском</a>
+</p>
 
-**[Download KittyApp](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe)** · [Get the cursors](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty.zip) · [Get the icons](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty-Icons.zip)
+![KittyApp catalog with the Hello Kitty collection and direct links to cursors, icons, and theme settings](docs/screenshots/catalog.png)
 
-![KittyApp catalog with Hello Kitty cursors, icons, and theme settings](docs/screenshots/catalog.png)
+KittyApp opens in the catalog. Pick a collection, try a cursor, or choose exactly which parts of your desktop to change. **Hello Kitty** is the first collection, with **17 cursors, 41 icons, and six colors**. You can apply each set separately and restore your original settings later.
 
-## Hello Kitty
+## Get started
 
-The first collection includes 17 cursors, 41 icons, and an optional desktop companion. Choose from **Strawberry, Cherry, Peach, Mint, Sky, and Lilac**. Match everything in one shade or pair a mint cursor with lilac folders and a strawberry pink taskbar.
+1. Run [KittyApp.exe](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe) from your regular Windows account. Choose **Установить и открыть** to install it for your account and add shortcuts to the desktop and Start menu.
+2. Open **Каталог**, press **Ctrl+F**, and try searching for `lilac` or `сирень`. Open the matching collection to see that color selected. Click the heart to save the collection to **Избранное**.
+3. Pick one of the three options below the collection. You can browse colors and previews without changing Windows. For example, **Применить курсоры** applies the cursor set.
 
-![Hello Kitty with a strawberry and the pink cursor collection on light and dark backgrounds](docs/previews/cursors.png)
+The screenshots show [KittyApp 0.5.8](https://github.com/cvtycs/KittyApp/releases/tag/v0.5.8). The interface is in Russian, so the guide uses the same labels as the app.
 
-![The six taskbar colors with lace, hearts, sparkles, and Hello Kitty](docs/previews/taskbar.png)
+| Open | What you can do |
+| --- | --- |
+| [Курсоры · Cursors](docs/screenshots/colors.png) | Hover over a design to try it. Switch between light and dark backgrounds, then choose 32, 48, or 64 px in **Настройки**. |
+| [Иконки · Icons](docs/screenshots/icons.png) | Click an icon to enlarge it. Select **Применить иконки** to review individual folders and shortcuts before confirming. |
+| [Настроить тему · Customize theme](docs/screenshots/customize.png) | Combine cursors, desktop icons, folders, shortcuts, window decorations, and the taskbar. KittyApp remembers your choices after you apply the theme. |
 
-## Make it yours
+<p align="center">
+  <a href="docs/screenshots/colors.png"><img src="docs/screenshots/colors.png" width="49%" alt="Lilac cursor set on a dark background"></a>
+  <a href="docs/screenshots/icons.png"><img src="docs/screenshots/icons.png" width="49%" alt="Icons for folders, Windows, and app shortcuts"></a>
+</p>
 
-- **Cursors** · Hover over any of the 17 designs to try it out. Pick a size that feels comfortable, from a petite pointer to a larger arrow.
-- **Icons** · Choose from 41 designs for your desktop, folders, and app shortcuts. Give Chrome, Edge, or VS Code a little Hello Kitty flair. You can pick individual shortcuts before applying the look.
-- **Themes** · Choose exactly what to decorate. KittyApp remembers the colors and items you picked when you applied your theme. You can add a lace trim to the taskbar and keep your usual icons, or give File Explorer a colorful frame and leave the rest of your windows alone.
+**Want the files?** Download the [cursor pack (.cur)](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty.zip) or [icon pack (.ico)](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty-Icons.zip). Both ZIPs include all six colors. To export just one color, choose **Сохранить ZIP** in its gallery.
 
-[Browse the full icon collection](docs/previews/icons.png)
+## Try a theme
 
-## Meet your desktop companion
+For a matching cursor and folder set, open **Настроить тему**, click **Снять выбор**, then select **Курсоры** and **Папки**. Choose a color, press **Применить тему**, and review the folders you want to change.
 
-Hello Kitty can sit beside File Explorer, Windows Settings, and Microsoft Store. Click her to open your Documents or Pictures folder, move her to another corner, or hide her for a while. Kitty and her frame follow along when you move or resize the window. On a horizontal taskbar, Kitty and her lace trim stay along the edge as you open and close Start.
+![Eight theme options and a live preview of the taskbar in the selected color](docs/screenshots/customize.png)
 
-Prefer a simple taskbar? [Pick your pinned shortcuts and folders](docs/screenshots/surfaces.png) and leave the extra decorations off. Your icons keep their own shapes, with no pink tiles behind them. You can also dress up Desktop, Downloads, Documents, Pictures, Music, and Videos in File Explorer. Look for your other favorite folders in Quick access and select the ones you want.
+- **Window companion.** Enable it for File Explorer, Windows Settings, or Microsoft Store. Click Hello Kitty to [open the companion menu](docs/screenshots/companion.png), move her to another corner, or hide her until you switch windows.
+- **Taskbar.** Add lace to a horizontal taskbar and choose which pinned shortcuts to customize. The [extra icon overlays](docs/screenshots/surfaces.png) for Start and the taskbar are off by default. Windows may show its own icons while Start is open.
+- **Ordinary folders.** The optional **Обычные папки для всего ПК** setting changes the default folder icon for every account. New folders use it too. Windows asks for confirmation. Folders with custom icons or thumbnails may still look different.
 
-The companion can dress up more apps in Start and on the taskbar while it’s running. Both options are off by default. Some apps keep their own icons, and Windows may show them while Start is open. Your pins stay in place.
+The companion runs at sign-in when you enable decorations. Applied cursor sets and regular icon changes work with the app closed.
 
-## Give everyday folders a matching look
+<details>
+<summary>Preview the six Hello Kitty colors</summary>
 
-In **Icons**, or under **Folders** in a theme, turn on [the option for ordinary folders across the PC](docs/screenshots/surfaces.png). Windows will ask you to confirm because the choice applies to everyone who uses the computer. New folders get the same design. Folders with their own pictures and thumbnail previews can still look different.
+Strawberry, Cherry, Peach, Mint, Sky, and Lilac, from top to bottom.
 
-To bring back just the original folder design, clear that checkbox and apply again. If File Explorer still shows the previous icon, sign out of Windows and sign back in.
+![Taskbar trim in all six colors](docs/previews/taskbar.png)
 
-## Change your mind anytime
+[Full cursor sheet](docs/previews/cursors.png) · [Full icon sheet](docs/previews/icons.png)
 
-Restore your original cursors or icons separately, turn off the decorations, or bring everything back in one go. For a fresh start, [open Settings](docs/screenshots/settings.png) and choose [Clear app data](docs/screenshots/cleanup.png). KittyApp will restore your desktop and clear your saved themes, favorites, and preferences. The app stays installed.
+</details>
 
-If an old picture lingers in Start or File Explorer, choose **Refresh icons** in Settings and reopen the menu. Some pictures change the next time you sign in.
+## Restore your desktop
 
-## See KittyApp in action
+**Вернуть прежние** restores the section you are viewing. Use it in **Курсоры** or **Иконки** to restore just that set. In **Каталог** or **Темы**, it restores both and turns off decorations.
 
-The app interface is currently in Russian. Take a look at the [theme picker](docs/screenshots/customize.png), [cursor gallery](docs/screenshots/colors.png), [icon gallery](docs/screenshots/icons.png), and [companion menu](docs/screenshots/companion.png).
+| If you want to… | Choose |
+| --- | --- |
+| Hide the companion and decorations only | **Настройки → Отключить помощника и убрать декор** |
+| Restore the default folder icon for all accounts | Clear **Обычные папки для всего ПК** and apply again |
+| Refresh an icon that still looks old | [Настройки → Обновить значки](docs/screenshots/settings.png), then reopen Start or File Explorer. Some changes appear after you sign out and back in. |
+| Restore the desktop and reset KittyApp | [Настройки → Очистить данные](docs/screenshots/cleanup.png). This removes favorites, preferences, and local theme files. KittyApp stays installed. |
 
-*KittyApp is an unofficial fan project and is not affiliated with Sanrio.*
+Keep `%LOCALAPPDATA%\BowCursor` while a theme is active. KittyApp stores the files Windows uses and your original settings there. To remove KittyApp, uninstall it from Windows Settings so it can restore your desktop first.
+
+## Updates
+
+Open **Обновления → Проверить сейчас** to check GitHub for a new version. Automatic updates are on by default. Windows Task Scheduler checks daily at 13:00 local time, even when the catalog is closed. You can turn this off under **Обновления**.
+
+<details>
+<summary>Build and test on Windows</summary>
+
+Use a .NET SDK with WPF support and the .NET Framework 4.8 Developer Pack. Open PowerShell in the repository root and run the build script.
+
+```powershell
+.\build.ps1
+```
+
+The script runs the tests, refreshes the screenshots, and creates `KittyApp.exe`, `Hello-Kitty.zip`, and `Hello-Kitty-Icons.zip` in the repository root.
+
+</details>
+
+*KittyApp is an independent fan project and is not affiliated with Sanrio.*
