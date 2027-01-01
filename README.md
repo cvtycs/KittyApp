@@ -28,6 +28,7 @@ These sets provide matching cursors and icons. Open either pack directly from th
 | Cursors and icons | Palette |
 | --- | --- |
 | [Mono](docs/previews/mono.png) | Ink |
+| [Pixel Quest](docs/previews/pixel.png) | Lime |
 
 ## Choose your language
 
