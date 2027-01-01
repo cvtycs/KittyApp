@@ -146,7 +146,7 @@ namespace BowCursor
                     break;
                 case "Person":
                     Shape("M7 56 Q8 33 32 33 Q56 33 57 56 Q57 60 53 60 H11 Q7 60 7 56Z", fill);
-                    art.Mark(D, 32, 24, 46);
+                    D.At(32, 24, .46, 0, () => art.IconMark(D, "user", false));
                     art.Charm(D, 32, 52, 15);
                     break;
                 default: throw new InvalidOperationException(role);

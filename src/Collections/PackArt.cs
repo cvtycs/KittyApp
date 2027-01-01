@@ -19,6 +19,8 @@ namespace BowCursor
 
         public abstract void Emblem(Ink d, bool detail);
         public abstract void Ornament(Ink d);
+        public virtual void IconMark(Ink d, string role, bool detail) => Emblem(d, detail);
+        public virtual bool DrawIcon(Ink d, string role, bool detail) => false;
 
         public void Mark(Ink d, double x, double y, double width, double tilt = 0, bool detail = false)
             => d.At(x, y, width / 100, tilt, () => Emblem(d, detail));

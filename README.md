@@ -18,6 +18,7 @@ Each collection includes **17 cursors and 41 icons**. Customize a few folders, t
 | --- | --- |
 | Hello Kitty | Strawberry, Cherry, Peach, Mint, Sky, Lilac |
 | [KittyApp](docs/previews/kittyapp.png) | Silver, Ruby |
+| [Dota 2](docs/previews/dota.png) | Dire, Radiant |
 
 ## Choose your language
 
@@ -101,4 +102,4 @@ To remove KittyApp, uninstall it from Windows Settings so it can restore your de
 
 Open **Updates → Check now** to check for a new version. When the update is ready, choose **Restart KittyApp**. Automatic checks run daily at 1 PM local time, even when the catalog is closed. You can turn them off under **Updates**.
 
-*KittyApp is an independent fan project and is not affiliated with Sanrio.*
+*KittyApp is an independent fan project and has no affiliation with Sanrio or Valve.*

@@ -96,6 +96,7 @@ namespace BowCursor
             readonly Brush line, candy, milk;
             readonly double pen;
             readonly int size;
+            string iconRole;
             bool classic => p.Art is HelloKittyArt;
             bool tiny => size <= 24;
             bool detail => size >= 40;
@@ -145,7 +146,8 @@ namespace BowCursor
             {
                 if (tiny && width < 54) Charm(x, y, width, tilt);
                 else if (classic) d.Kitty(x, y, width, tilt, size * width < 5400);
-                else p.Art.Mark(d, x, y, width * .84, p.Art.Angular ? 0 : tilt, size * width >= 3200);
+                else d.At(x, y, width * .0084, p.Art.Angular ? 0 : tilt,
+                    () => p.Art.IconMark(d, iconRole, size * width >= 3200));
             }
             void DrawHub()
             {

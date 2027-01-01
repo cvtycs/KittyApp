@@ -33,7 +33,11 @@ namespace BowCursor
 
             new Collection("kittyapp-v1", "KittyApp", new KittyAppArt(), "kittyex playerok котёнок котенок котик киттиапп маскот kitten cat chrome gothic готика",
                 new Palette("silver", new Phrase("Серебро", "Silver"), "#C1CEE4", "#61718F", "#F8FCFF", "#E2E9F5", "#F8FAFF", "#F32946"),
-                new Palette("ruby", new Phrase("Рубин", "Ruby"), "#FF3556", "#AB103A", "#FF9FA9", "#FFD3DD", "#FFF4F6", "#E2EBFF"))
+                new Palette("ruby", new Phrase("Рубин", "Ruby"), "#FF3556", "#AB103A", "#FF9FA9", "#FFD3DD", "#FFF4F6", "#E2EBFF")),
+
+            new Collection("dota-v1", "Dota 2", new DotaArt(), "dota2 дота дота2 древние руны ancients defense",
+                new Palette("dire", new Phrase("Силы Тьмы", "Dire"), "#FF5636", "#9B1C1B", "#FFB381", "#FFD2A0", "#FFF4D9", "#F8B24D"),
+                new Palette("radiant", new Phrase("Силы Света", "Radiant"), "#3CDBB0", "#126856", "#AEFFCF", "#BFFFE0", "#EFFFF4", "#F5C561"))
         };
 
         public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();

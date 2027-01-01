@@ -10,6 +10,8 @@ namespace BowCursor
         {
             public void Draw(string role)
             {
+                iconRole = role;
+                if (p.Art.DrawIcon(d, role, detail)) return;
                 switch (role)
                 {
                     case "hub": DrawHub(); break;
