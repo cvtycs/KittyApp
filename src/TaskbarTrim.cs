@@ -348,7 +348,8 @@ namespace BowCursor
                     dc.PushClip(new RectangleGeometry(new Rect(0, 0, width, extra)));
                     var ornament = EdgeSpace(width, height);
                     DrawRim(ink, width, extra, ornament, !top);
-                    DrawKitty(ink, ornament, top ? 15 : extra - 15, Math.Min(38, height * .84));
+                    p.Art.Trim(ink, ornament.Left + ornament.Width / 2, top ? 15 : extra - 15,
+                        Math.Min(38, height * .84), ornament.Width);
                     dc.Pop();
                     dc.Pop();
                 }
@@ -393,31 +394,10 @@ namespace BowCursor
                 dc.PushOpacity(clear ? .97 : .74);
                 dc.PushTransform(new TranslateTransform(x, 0));
                 dc.PushTransform(new ScaleTransform(step / 18, (clear ? 1 : .72) * Math.Min(1, height / 40)));
-                ink.Path("M-9 0 C-8 9 8 9 9 0", p.Soft, Ink.White, .85);
-                ink.Path("M-9 0 Q0 9 9 0Z", p.Main);
-                ink.Oval(0, 3.6, 1.15, 1.15, Ink.White);
+                p.Art.Rim(ink);
                 dc.Pop(); dc.Pop(); dc.Pop();
             }
             if (top) dc.Pop();
-        }
-
-        static void DrawKitty(Ink ink, Rect space, double y, double size)
-        {
-            var p = ink.P;
-            double center = space.Left + space.Width / 2;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                for (int n = 0; n < 4; n++)
-                {
-                    double offset = size * (.84 + .61 * n);
-                    if (offset > space.Width / 2 - 9) break;
-                    double x = center + side * offset;
-                    if (n % 2 == 0) ink.Heart(x, y + size * .04, size * (n == 0 ? .31 : .21), side * 16,
-                        n == 0 ? p.Main : p.Soft, Ink.White, 3.8);
-                    else ink.Sparkle(x, y - size * .12, size * (n == 1 ? .23 : .16), -side * 8, Ink.Gold, Ink.White);
-                }
-            }
-            ink.Kitty(center, y, size, -5, true, true);
         }
 
         sealed class Layer

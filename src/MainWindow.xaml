@@ -154,7 +154,7 @@
                         </local:GlassBorder>
                     </Grid>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PackScroll">
-                        <StackPanel x:Name="Packs" VerticalAlignment="Top"/>
+                        <UniformGrid x:Name="Packs" Columns="2" Margin="-6,0,-6,0" VerticalAlignment="Top"/>
                     </ScrollViewer>
                     <StackPanel Grid.Row="1" x:Name="EmptyHub" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Image Width="64" Height="64" Source="{Binding ElementName=Logo, Path=Source}" RenderOptions.BitmapScalingMode="HighQuality"/>

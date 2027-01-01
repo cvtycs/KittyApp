@@ -60,7 +60,7 @@ static partial class Checks
     {
         Press(w.SettingsButton);
         Press(w.SettingsTaskbar);
-        Check(w.TaskbarPanel.IsVisible && w.TaskbarStatus.Text == "Кружево выключено" && !w.RemoveTaskbar.IsVisible,
+        Check(w.TaskbarPanel.IsVisible && w.TaskbarStatus.Text == "Декор выключен" && !w.RemoveTaskbar.IsVisible,
             "The hub shows a missing registration even if the native icon files exist");
         RenderFrame(w, "Taskbar");
         Press(w.RepairTaskbar); WaitForWork(w);

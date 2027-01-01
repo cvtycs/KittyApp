@@ -9,12 +9,12 @@ namespace BowCursor
     // of the static strands, so a swing only animates one retained visual.
     internal sealed class WindowJewelry : FrameworkElement
     {
-        static readonly Brush Steel = Metal();
+        internal static readonly Brush Steel = Metal();
         static readonly DrawingGroup Necklace = Draw(NecklaceArt);
         static readonly DrawingGroup Edge = Draw(EdgeArt);
-        static readonly DrawingGroup Cross = Draw(CrossArt);
-        static readonly DrawingGroup Heart = Draw(HeartArt);
-        static readonly DrawingGroup Star = Draw(StarArt);
+        internal static readonly DrawingGroup Cross = Draw(CrossArt);
+        internal static readonly DrawingGroup Heart = Draw(HeartArt);
+        internal static readonly DrawingGroup Star = Draw(StarArt);
         readonly VisualCollection children;
         readonly DrawingVisual strands = new DrawingVisual();
         readonly Charm[] charms =
@@ -181,7 +181,7 @@ namespace BowCursor
             return brush;
         }
 
-        static void Strand(DrawingContext dc, string curve, string thread, int links)
+        internal static void Strand(DrawingContext dc, string curve, string thread, int links)
         {
             var path = PathGeometry.CreateFromGeometry(Geometry.Parse(curve));
             dc.DrawGeometry(null, new Pen(Ink.Color("#AE929DAF"), .95)

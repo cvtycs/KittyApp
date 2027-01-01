@@ -28,7 +28,8 @@ static partial class Checks
             ProcessUi();
             Check((w.Navigation.ActualWidth < 60) == (w.ActualWidth < 942), "Sidebar breakpoint on rapid resize");
             Check(w.Workspace.TranslatePoint(new Point(w.Workspace.ActualWidth, 0), w.Frame).X <= w.Frame.ActualWidth &&
-                w.PackScroll.ScrollableHeight < 2 && w.Wallpaper.IsVisible, "Resize keeps cards and wallpaper inside the frame");
+                w.PackScroll.ScrollableWidth < 2 && ((Grid)w.Packs.Children[0]).ActualHeight <= w.PackScroll.ViewportHeight &&
+                w.Wallpaper.IsVisible, "Resize keeps a full row of cards and the wallpaper inside the frame");
             Check(w.Sparks.Children[0] == particle, "Keep particle visuals while dragging");
         }
         RenderFrame(w, "ShortGlass");

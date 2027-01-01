@@ -127,50 +127,42 @@ static partial class Checks
 
     static void Export()
     {
-        using (var file = File.Create("Hello-Kitty.zip"))
-        using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
+        const string allPointers = "KittyApp-Cursors.zip", allIcons = "KittyApp-Icons.zip";
+        const string oldPointers = "Hello-Kitty.zip", oldIcons = "Hello-Kitty-Icons.zip";
+        ZipArchive Create(string path) => new ZipArchive(File.Create(path), ZipArchiveMode.Create);
+        using (var pointerZip = Create(allPointers))
+        using (var iconZip = Create(allIcons))
+        using (var legacyPointers = Create(oldPointers))
+        using (var legacyIcons = Create(oldIcons))
+            foreach (var color in Palette.All)
+                CheckPalette(color, pointerZip, iconZip, legacyPointers, legacyIcons);
+
+        void Verify(string path, Palette[] palettes, bool cursors)
         {
-            foreach (var p in Catalog.Collections[0].Variants)
+            using (var zip = ZipFile.OpenRead(path))
             {
-                var files = CursorFiles.Pack(p);
-                foreach (var pair in files)
-                {
-                    string temp = Path.Combine("artifacts", pair.Key.FileName);
-                    File.WriteAllBytes(temp, pair.Value);
-                    foreach (var size in CursorFiles.Sizes)
-                        using (var h = CursorFiles.Load(temp, size))
-                        {
-                            Check(GetIconInfo(h, out var info), "Missing icon info");
-                            DeleteObject(info.Color); DeleteObject(info.Mask);
-                            Check(info.X == pair.Key.HotX(size) && info.Y == pair.Key.HotY(size), "Hotspot mismatch");
-                        }
-                }
-                CursorFiles.WritePack(zip, p.Folder, files);
+                var files = cursors ? Role.All.Select(r => r.FileName) : IconArt.Roles.Select(key => key + ".ico");
+                var names = palettes.SelectMany(p => files.Select(f => p.Folder + f)).ToArray();
+                Check(names.Distinct(StringComparer.OrdinalIgnoreCase).Count() == names.Length &&
+                    names.Length == zip.Entries.Count && names.All(f => zip.GetEntry(f)?.Length > 0),
+                    "Missing or duplicate files in " + path);
+                if (!cursors) foreach (var entry in zip.Entries)
+                    using (var data = entry.Open())
+                    {
+                        var decoder = new System.Windows.Media.Imaging.IconBitmapDecoder(data,
+                            System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                        Check(decoder.Frames.Select(f => f.PixelWidth).OrderBy(x => x).SequenceEqual(IconArt.Sizes), "ICO sizes");
+                    }
+                Console.WriteLine($"OK    {path}: {zip.Entries.Count} files in {palettes.Length} palettes.");
             }
         }
-        using (var archive = ZipFile.OpenRead("Hello-Kitty.zip")) Check(archive.Entries.Count == 102, "ZIP count");
-        Console.WriteLine("OK    Export: 102 cursors, 816 images checked via Win32.");
-        using (var file = File.Create("Hello-Kitty-Icons.zip"))
-        using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
-        {
-            foreach (var p in Catalog.Collections[0].Variants)
-                foreach (var icon in IconArt.Pack(p))
-                {
-                    using (var entry = zip.CreateEntry(p.Folder + icon.Key + ".ico").Open())
-                        entry.Write(icon.Value, 0, icon.Value.Length);
-                }
-        }
-        using (var zip = ZipFile.OpenRead("Hello-Kitty-Icons.zip"))
-        {
-            Check(zip.Entries.Count == Palette.All.Length * IconArt.Roles.Length, "ICO count");
-            foreach (var entry in zip.Entries)
-                using (var data = entry.Open())
-                {
-                    var decoder = new System.Windows.Media.Imaging.IconBitmapDecoder(data,
-                        System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
-                    Check(decoder.Frames.Select(f => f.PixelWidth).OrderBy(x => x).SequenceEqual(IconArt.Sizes), "ICO sizes");
-                }
-            Console.WriteLine($"OK    Export: {zip.Entries.Count} multi-size icons.");
-        }
+
+        var original = Catalog.Collections.Single(c => c.Id == "kitty-v1").Variants;
+        Verify(oldPointers, original, true);
+        Verify(oldIcons, original, false);
+        Verify(allPointers, Palette.All, true);
+        Verify(allIcons, Palette.All, false);
+        File.WriteAllLines("artifacts/collections.txt", Catalog.Collections
+            .Where(c => c.Id != "kitty-v1").Select(c => c.Variants[0].Key));
     }
 }

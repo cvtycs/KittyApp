@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows;
@@ -214,19 +215,20 @@ static partial class Checks
         Check(drag.Moving, "Hide swapped icons until drag ends");
         drag.Sample(new Point(310, 1050), false, 200);
         Check(!drag.Pressed && !drag.Moving, "Resume after drop");
+        var original = Catalog.Collections.Single(c => c.Id == "kitty-v1").Variants;
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            for (int i = 0; i < Palette.All.Length; ++i)
+            for (int i = 0; i < original.Length; ++i)
             {
                 var row = new Rect(0, i * 48, 660, 48);
-                var art = TaskbarTrim.Preview(Palette.All[i], replaceIcons: true);
+                var art = TaskbarTrim.Preview(original[i], replaceIcons: true);
                 Check(art.IsFrozen && art.Width == row.Width && art.Height == row.Height, "Trim preview bounds");
                 dc.DrawRectangle(i % 2 == 0 ? Ink.Color("#FFF6FB") : Ink.Color("#242432"), null, row);
                 dc.DrawImage(art, row);
             }
         }
-        Png(visual, "artifacts/TaskbarTrim.png", 660, Palette.All.Length * 48);
+        Png(visual, "artifacts/TaskbarTrim.png", 660, original.Length * 48);
         Console.WriteLine("OK    Taskbar: six previews, native pins, incomplete snapshots, no plates, DPI, drag and tray.");
     }
 }

@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
+using BowCursor;
+
+static partial class Checks
+{
+    static void CollectionUi(MainWindow w, RegistryKey hive, string folder, SchemeManager manager, CompanionStartup pet)
+    {
+        var original = RegistrySnapshot.Capture(hive).Encode();
+        Grid Card(Collection pack) => w.Packs.Children.Cast<Grid>().Single(c => ((Button)c.Children[0]).Tag == pack);
+        foreach (var pack in Catalog.Collections.Where(c => c.Id != "kitty-v1"))
+        {
+            Press(w.HomeTab);
+            w.Search.Text = pack.Name.English + " " + pack.Variants.Last().ColorName.Russian;
+            Check(w.Packs.Children.Count == 1, "Bilingual search for " + pack.Title);
+            var color = pack.Variants.Last();
+            Press((Button)Card(pack).Children[1]);
+            Press(w.OnlySaved);
+            Check(Card(pack).IsVisible, "Favorite " + pack.Title);
+            Press((Button)Card(pack).Children[1]);
+            Press(w.HomeTab);
+            w.Search.Text = pack.Name.Russian + " " + color.ColorName.English;
+            Button Quick(int index) => (Button)((Panel)Card(pack).Children[2]).Children[index];
+            Press(Quick(0));
+            Check(w.PaletteName.Text == color.Name && w.Swatches.Children.Count == pack.Variants.Length &&
+                w.Gallery.Children.Count == 18 && w.Gallery.Children.Cast<Button>().Take(17).All(b => b.Cursor != null),
+                "Cursor previews " + pack.Id);
+            foreach (Button swatch in w.Swatches.Children)
+            {
+                var p = (Palette)swatch.Tag;
+                Press(swatch);
+                Check(w.Banner.ImageSource == p.Cover && p.Cover.IsFrozen, "Wrong cover " + p.Key);
+                RenderFrame(w, p.Key + "-cursors");
+            }
+            Press(w.CatalogButton);
+            Press(Quick(1));
+            Check(w.Gallery.Children.Count == IconArt.Roles.Length + 1 && w.HeroTitle.Text == pack.Title, "Icon gallery " + pack.Title);
+            RenderFrame(w, pack.Id + "-icons");
+            Press(w.CatalogButton);
+            Press(Quick(2));
+            Press((Button)w.ThemeTools.Children[0]);
+            Check(w.Parts.Children.Count == 8 && w.GalleryCount.Text == "8 из 8", "Full theme " + pack.Title);
+            RenderFrame(w, pack.Id + "-theme");
+            Press(w.ApplyButton); WaitForWork(w);
+            Press(w.ConfirmApply); WaitForWork(w);
+            Check(pet.Active == color && manager.ReadState().Active == color &&
+                new IconManager(hive, folder).Active == color, "Apply all parts " + color.Key);
+            Press(w.RestoreButton); WaitForWork(w);
+            Check(!w.RestoreButton.IsEnabled && pet.Active == null && original.SequenceEqual(RegistrySnapshot.Capture(hive).Encode()),
+                "Restore " + color.Key);
+            Console.WriteLine("OK    UI: search, save, preview, apply and restore " + pack.Title);
+        }
+    }
+
+    // Review the same vector sources Windows receives, at gallery and desktop scale.
+    static void ContactSheet(Palette p)
+    {
+        var visual = new DrawingVisual();
+        const int width = 936;
+        var dark = Ink.Color("#1A1D29");
+        var light = Ink.Color("#F1F4F9");
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(dark, null, new Rect(0, 0, width, 970));
+            dc.DrawImage(p.Cover, new Rect(0, 0, width, 200));
+            dc.DrawImage(Companion.Badge(p), new Rect(30, 71, 62, 58));
+            void Title(string text, double y, int size, Brush brush) =>
+                dc.DrawText(new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, new Typeface("Segoe UI Semibold"), size, brush, 1.0), new Point(110, y));
+            Title(p.Owner.Name.English, 60, 33, Brushes.White);
+            Title(p.ColorName.English, 109, 20, p.Main);
+            dc.DrawRectangle(light, null, new Rect(0, 360, width, 54));
+            dc.DrawRectangle(light, null, new Rect(0, 778, width, 64));
+            int i = 0;
+            foreach (var role in Role.Gallery)
+            {
+                var image = role.Draw(p);
+                dc.DrawImage(image, new Rect(18 + i % 9 * 104, 210 + i / 9 * 76, 64, 64));
+                dc.DrawImage(image, new Rect(20 + i * 54, 371, 32, 32));
+                i++;
+            }
+            i = 0;
+            foreach (var name in IconArt.Roles)
+            {
+                dc.DrawImage(IconArt.Preview(name, p, 70), new Rect(13 + i % 11 * 85, 426 + i / 11 * 88, 70, 70));
+                dc.DrawImage(IconArt.Preview(name, p, 32), new Rect(14 + i % 21 * 44, 778 + i / 21 * 32, 32, 32));
+                dc.DrawImage(IconArt.Preview(name, p, 16), new Rect(10 + i * 22, 852, 16, 16));
+                i++;
+            }
+            dc.DrawImage(TaskbarTrim.Preview(p, width, 80, true), new Rect(0, 890, width, 80));
+        }
+        Png(visual, "artifacts/" + p.Key + ".png", width, 970);
+    }
+
+    static void CheckCursorFile(string path, Role role, byte[] bytes)
+    {
+        File.WriteAllBytes(path, bytes);
+        foreach (var size in CursorFiles.Sizes)
+        using (var h = CursorFiles.Load(path, size))
+        {
+            Check(GetIconInfo(h, out var info), "Missing icon info");
+            DeleteObject(info.Color); DeleteObject(info.Mask);
+            Check(info.X == role.HotX(size) && info.Y == role.HotY(size), "Hotspot mismatch " + role.Key);
+            if (role.Tip.Y != 32)
+            {
+                var image = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(
+                    h.DangerousGetHandle(), Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                var pixel = new byte[4];
+                image.CopyPixels(new Int32Rect(info.X, info.Y, 1, 1), pixel, 4, 0);
+                Check(pixel[3] > 64, "Tip is transparent " + role.Key + " " + size);
+            }
+        }
+    }
+
+    static void CheckIconFile(string path, string name, byte[] bytes)
+    {
+        File.WriteAllBytes(path, bytes);
+        foreach (int side in IconArt.Sizes)
+        {
+            var h = LoadIconFile(IntPtr.Zero, path, 1, side, side, 0x10);
+            Check(h != IntPtr.Zero, $"LoadImage failed for {name} at {side}");
+            FreeIcon(h);
+        }
+    }
+
+    static void CheckPalette(Palette p, ZipArchive cursors = null, ZipArchive icons = null,
+        ZipArchive legacyCursors = null, ZipArchive legacyIcons = null)
+    {
+        ContactSheet(p);
+        var pointers = CursorFiles.Pack(p);
+        var images = IconArt.Pack(p);
+        var keys = new HashSet<string>();
+        var path = Path.Combine("artifacts", Guid.NewGuid().ToString("N"));
+        try
+        {
+            foreach (var pair in pointers)
+            {
+                Check(keys.Add(Releases.Digest(pair.Value)), "Identical pointer " + pair.Key.Key);
+                CheckCursorFile(path + ".cur", pair.Key, pair.Value);
+            }
+            foreach (var pair in images)
+            {
+                Check(keys.Add(Releases.Digest(pair.Value)), "Identical icon " + pair.Key);
+                CheckIconFile(path + ".ico", pair.Key, pair.Value);
+            }
+            if (cursors != null) CursorFiles.WritePack(cursors, p.Folder, pointers);
+            if (icons != null) IconArt.WritePack(icons, p.Folder, images);
+            if (p.Owner.Id == "kitty-v1" && legacyCursors != null)
+            {
+                CursorFiles.WritePack(legacyCursors, p.Folder, pointers);
+                IconArt.WritePack(legacyIcons, p.Folder, images);
+            }
+        }
+        finally
+        {
+            File.Delete(path + ".cur");
+            File.Delete(path + ".ico");
+        }
+        Console.WriteLine($"OK    {p.Label}: {pointers.Count} CUR x {CursorFiles.Sizes.Length}, {images.Count} ICO x {IconArt.Sizes.Length} via Win32.");
+    }
+}

@@ -9,18 +9,23 @@ namespace BowCursor
         public readonly string Id;
         internal readonly Phrase ColorName;
         public string Name => ColorName.Text;
-        public readonly Brush Main, Dark, Soft, Tint, Mist;
+        public readonly Brush Main, Dark, Soft, Tint, Mist, Accent;
         public static Palette[] All => Catalog.Palettes;
         public Collection Owner { get; internal set; }
+        public PackArt Art => Owner.Art;
         public string Key => Owner.Id + "-" + Id;
-        public string Folder => Owner.Title + " - " + Id + "/";
+        public string Folder => Owner.Name.English + " - " + Id + "/";
         public string Label => Owner.Title + " · " + Name;
+        readonly Lazy<ImageSource> cover;
+        public ImageSource Cover => cover.Value;
 
-        internal Palette(string id, Phrase name, string main, string dark, string soft, string tint, string mist)
+        internal Palette(string id, Phrase name, string main, string dark, string soft, string tint, string mist, string accent = "#FFCE45")
         {
             Id = id; ColorName = name;
             Main = Ink.Color(main); Dark = Ink.Color(dark); Soft = Ink.Color(soft);
             Tint = Ink.Color(tint); Mist = Ink.Color(mist);
+            Accent = Ink.Color(accent);
+            cover = new Lazy<ImageSource>(() => Art.Cover(this));
         }
     }
 
@@ -35,7 +40,7 @@ namespace BowCursor
 
         public Ink(DrawingContext dc, Palette palette, bool small = false)
         {
-            Dc = dc; P = palette; Line = small ? Color("#321B2B") : Plum;
+            Dc = dc; P = palette; Line = palette.Art.Outline(small);
         }
 
         public static Brush Color(string value)

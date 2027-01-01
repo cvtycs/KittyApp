@@ -21,6 +21,7 @@ namespace BowCursor
             page == Section.Icons ? Strings.Icons : page == Section.Themes ? Strings.Themes : Strings.Cursors.Text;
         bool inHub = true, savedOnly;
         readonly HashSet<string> favorites = new HashSet<string>(StringComparer.Ordinal);
+        readonly Dictionary<(Palette, Section, bool), ImageSource[]> samples = new Dictionary<(Palette, Section, bool), ImageSource[]>();
 
         string FavoritesPath => Path.Combine(Path.GetDirectoryName(preferences), "favorites.txt");
 
@@ -137,6 +138,20 @@ namespace BowCursor
             Packs.Children.Clear();
             foreach (var matches in results)
                 Packs.Children.Add(PackCard(matches.Contains(selected) ? selected : matches.First()));
+            FitPacks(Workspace.ActualWidth);
+        }
+
+        void FitPacks(double width)
+        {
+            int columns = Packs.Children.Count <= 1 || width < 610 ? 1 :
+                width >= 1060 && Packs.Children.Count > 2 ? 3 : 2;
+            Packs.Columns = columns;
+            double cell = width / columns;
+            SetMetric(Packs, "CoverHeight", Math.Round(columns == 1
+                ? Math.Max(112, Math.Min(182, cell * .20)) : Math.Min(150, cell * .30)));
+            SetMetric(Packs, "CoverStretch", columns == 1 ? Stretch.Uniform : Stretch.UniformToFill);
+            SetMetric(Packs, "PackTitleSize", cell > 470 ? 26.0 : cell > 350 ? 23.0 : 20.0);
+            SetMetric(Packs, "SampleHeight", Math.Round(Math.Max(76, Math.Min(100, cell * .217))));
         }
 
         static string ColorCount(int count)
@@ -152,7 +167,7 @@ namespace BowCursor
             var pack = color.Owner;
             bool overview = section == Section.Catalog;
             var target = overview ? Section.Themes : section;
-            var container = new Grid { Margin = new Thickness(0, 0, 0, 18) };
+            var container = new Grid { Margin = new Thickness(6, 0, 6, 17) };
             container.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             container.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var open = new Button
@@ -162,7 +177,7 @@ namespace BowCursor
                 Content = new
                 {
                     pack.Title,
-                    Cover = pack.Banner(color),
+                    Cover = color.Cover,
                     Colors = pack.Variants.Take(8).Select(p => p.Main),
                     Summary = ColorCount(pack.Variants.Length)
                 },
@@ -179,7 +194,8 @@ namespace BowCursor
                 Style = (Style)FindResource("Small"),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(12),
+                Margin = new Thickness(7),
+                Width = 30, Height = 30,
                 Background = BrushFor("Surface"),
                 Foreground = BrushFor(favorite ? "Accent" : "Ink"),
                 ToolTip = favorite ? Strings.RemoveFavorite : Strings.AddFavorite,
@@ -195,7 +211,7 @@ namespace BowCursor
             save.Click += (_, __) => SetFavorite(pack);
             container.Children.Add(save);
 
-            var links = new UniformGrid { Rows = 1, Margin = new Thickness(-6, 12, -6, 0) };
+            var links = new UniformGrid { Rows = 1, Margin = new Thickness(-3, 6, -3, 0) };
             Grid.SetRow(links, 1);
             container.Children.Add(links);
             foreach (var page in overview ? new[] { Section.Cursors, Section.Icons, Section.Themes } : new[] { target })
@@ -204,13 +220,14 @@ namespace BowCursor
                 {
                     Style = (Style)FindResource("Pack"),
                     ContentTemplate = (DataTemplate)FindResource("CategoryPreview"),
-                    Margin = new Thickness(6, 0, 6, 0),
+                    Margin = new Thickness(3, 0, 3, 0),
+                    ToolTip = page == Section.Themes ? Strings.CustomizeTheme : Caption(page),
                     Content = new
                     {
-                        Title = page == Section.Themes ? Strings.CustomizeTheme : Caption(page),
+                        Title = page == Section.Themes ? (overview ? Strings.Theme : Strings.CustomizeTheme) : Caption(page),
                         Count = page == Section.Cursors ? Role.Gallery.Length.ToString() :
                             page == Section.Icons ? IconArt.Roles.Length.ToString() : "",
-                        Samples = Samples(page, color, overview).Take(overview ? 4 : 9).ToArray()
+                        Samples = CardSamples(page, color, overview)
                     }
                 };
                 preview.SetResourceReference(HeightProperty, "SampleHeight");
@@ -219,8 +236,17 @@ namespace BowCursor
                 HoverMotion(preview);
                 links.Children.Add(preview);
             }
-            if (Search.Text.Length == 0) Reveal(links, 0, 8, 290, 50);
             return container;
+        }
+
+        // DrawingImages are frozen and independent of language and window size.
+        // Reuse them as the user types, changes tabs and saves favorites.
+        ImageSource[] CardSamples(Section page, Palette color, bool overview)
+        {
+            var key = (color, page, overview);
+            if (!samples.TryGetValue(key, out var images))
+                samples[key] = images = Samples(page, color, overview).Take(overview ? 3 : 8).ToArray();
+            return images;
         }
 
         static IEnumerable<ImageSource> Samples(Section page, Palette color, bool overview)

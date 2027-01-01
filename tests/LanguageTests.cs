@@ -43,7 +43,7 @@ static partial class Checks
                 Selector.GetIsSelected(w.EnglishLanguage), "Immediate language switch preserves pending options");
             Shot("settings");
             Press(w.SettingsTaskbar);
-            Check(w.TaskbarPanel.IsVisible && w.DialogTitle.Text == "Taskbar" && w.TaskbarStatus.Text == "Lace is off" &&
+            Check(w.TaskbarPanel.IsVisible && w.DialogTitle.Text == "Taskbar" && w.TaskbarStatus.Text == "Decorations are off" &&
                 (string)w.RepairTaskbar.Content == "Turn on and start at sign-in", "English taskbar recovery");
             Shot("taskbar");
             Press(w.TaskbarBack);

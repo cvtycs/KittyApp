@@ -33,13 +33,17 @@ try {
     Copy-Item -LiteralPath .\artifacts\Cleanup.png -Destination .\docs\screenshots\cleanup.png
     Copy-Item -LiteralPath .\artifacts\Surfaces.png -Destination .\docs\screenshots\surfaces.png
     Copy-Item -LiteralPath .\artifacts\IconArt.png -Destination .\docs\previews\icons.png
+    foreach ($key in Get-Content -LiteralPath .\artifacts\collections.txt) {
+        $name = $key.Split('-')[0]
+        Copy-Item -LiteralPath ".\artifacts\$key.png" -Destination ".\docs\previews\$name.png"
+    }
     Copy-Item -LiteralPath .\artifacts\TaskbarTrim.png -Destination .\docs\previews\taskbar.png
     Copy-Item -LiteralPath .\artifacts\Applied.png -Destination .\docs\screenshots\applied.png
     Copy-Item -LiteralPath .\artifacts\Themes.png -Destination .\docs\screenshots\themes.png
     Copy-Item -LiteralPath .\artifacts\IconGallery.png -Destination .\docs\screenshots\icons.png
     Copy-Item -LiteralPath .\artifacts\Customize.png -Destination .\docs\screenshots\customize.png
     Copy-Item -LiteralPath .\artifacts\Companion.png -Destination .\docs\screenshots\companion.png
-    Get-Item .\KittyApp.exe,.\Hello-Kitty*.zip,.\docs\screenshots\*.png | Select-Object Name,Length
+    Get-Item .\KittyApp.exe,.\KittyApp-*.zip,.\Hello-Kitty*.zip,.\docs\screenshots\*.png | Select-Object Name,Length
 }
 finally {
     Pop-Location

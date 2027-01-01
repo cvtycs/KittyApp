@@ -107,8 +107,7 @@ namespace BowCursor
         {
             double width = size.Width, height = size.Height;
             StatusBar.Height = height < 575 ? 60 : 69;
-            SetMetric(Packs, "CoverHeight", Math.Round(Math.Max(112, Math.Min(Math.Min(width * .208, height * .22), 198))));
-            SetMetric(Packs, "SampleHeight", Math.Round(Math.Max(94, Math.Min(126, height * .17))));
+            FitPacks(width);
             GalleryHeader.Height = Math.Max(132, Math.Min(width * .205, height * .245));
             GalleryTip.Visibility = width < 690 ? Visibility.Collapsed : Visibility.Visible;
             MonitorBadge.Visibility = width < 730 ? Visibility.Collapsed : Visibility.Visible;
@@ -171,7 +170,7 @@ namespace BowCursor
                     Data = (Geometry)FindResource("CheckIcon"),
                     Width = 14,
                     Height = 12,
-                    Stroke = Brushes.White,
+                    Stroke = ContrastInk((SolidColorBrush)color.Main),
                     StrokeThickness = 2.3,
                     StrokeStartLineCap = PenLineCap.Round,
                     StrokeEndLineCap = PenLineCap.Round,
@@ -204,11 +203,17 @@ namespace BowCursor
             }
         }
 
+        static Brush ContrastInk(SolidColorBrush brush)
+        {
+            var c = brush.Color;
+            return .299 * c.R + .587 * c.G + .114 * c.B > 165 ? Brushes.Black : Brushes.White;
+        }
+
         void UpdatePalette()
         {
             PaletteName.Text = selected.Name;
             HeroHeart.Stroke = selected.Main;
-            Banner.ImageSource = selected.Owner.Banner(selected);
+            Banner.ImageSource = selected.Cover;
             foreach (Button button in Swatches.Children)
             {
                 bool active = button.Tag == selected;
@@ -699,11 +704,7 @@ namespace BowCursor
                     using (var zip = new ZipArchive(data, ZipArchiveMode.Create, true))
                     {
                         if (WithCursors) CursorFiles.WritePack(zip, color.Folder, CursorFiles.Pack(color));
-                        if (WithIcons) foreach (var item in IconArt.Pack(color))
-                        {
-                            using (var destination = zip.CreateEntry("Icons/" + item.Key + ".ico").Open())
-                                destination.Write(item.Value, 0, item.Value.Length);
-                        }
+                        if (WithIcons) IconArt.WritePack(zip, "Icons/", IconArt.Pack(color));
                     }
                     LocalFiles.AtomicWrite(target, data.ToArray(), true);
                 }

@@ -50,7 +50,7 @@ namespace BowCursor
 
         public int HotX(int side) => Math.Min(side - 1, (int)(Tip.X * side / 64));
         public int HotY(int side) => Math.Min(side - 1, (int)(Tip.Y * side / 64));
-        public DrawingImage Draw(Palette palette) => Picture(palette, 64, 64, d => palette.Owner.Draw(this, d), true);
+        public DrawingImage Draw(Palette palette) => Picture(palette, 64, 64, d => palette.Art.Cursor(this, d), true);
 
         internal void PaintKitty(Ink d)
         {

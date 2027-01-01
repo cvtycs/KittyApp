@@ -1,6 +1,10 @@
 # Building KittyApp on Windows
 
-Use a .NET SDK with WPF support and the .NET Framework 4.8 Developer Pack. From the repository root in PowerShell, run `.\build.ps1`. The script runs the tests, refreshes the screenshots, and creates `KittyApp.exe`, `Hello-Kitty.zip`, and `Hello-Kitty-Icons.zip`.
+Use a .NET SDK with WPF support and the .NET Framework 4.8 Developer Pack. From the repository root in PowerShell, run `.\build.ps1`. The script runs the tests, refreshes the screenshots, and creates `KittyApp.exe`, `KittyApp-Cursors.zip` and `KittyApp-Icons.zip`. The original `Hello-Kitty.zip` and `Hello-Kitty-Icons.zip` are still exported separately.
+
+## Checking artwork
+
+After building, run `.\tests\bin\Release\net48\Tests.exe --sheet kittyapp-v1` for one preview per palette in `artifacts`. Pass `--collection kittyapp-v1` to also open each cursor and icon in Windows at every exported size. The full build checks all collections and exercises search, favorites, preview, apply and restore in a disposable profile.
 
 ## Isolated preview
 
@@ -10,9 +14,9 @@ The test runner prefers a secondary display. Set `$env:KITTYAPP_TEST_DISPLAY = '
 
 ## Release versions
 
-The project version in `src/KittyApp.csproj` sets the release line. A push to `main` starts the GitHub release workflow. The first release on the 0.6 line displays **0.6**. Each subsequent push increments the last published patch.
+The project version in `src/KittyApp.csproj` sets the release line. A push to `main` starts the GitHub release workflow. The first release on the 0.7 line displays **0.7**. Each subsequent push increments the last published patch.
 
-To check the version calculation locally, run `.\.github\next-release.ps1 -LatestTag v0.6.1`. The 0.6.2 project produces version `0.6.2` and tag `v0.6.2`. Keep the three-part tag in the GitHub download URL and `update.json`. Earlier clients require it to find and verify the EXE.
+To check the version calculation locally, run `.\.github\next-release.ps1 -LatestTag v0.7.0`. Keep the three-part tag in the GitHub download URL and `update.json`. Earlier clients require it to find and verify the EXE.
 
 ## Sign-in regression checks
 

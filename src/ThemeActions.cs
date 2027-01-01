@@ -21,7 +21,7 @@ namespace BowCursor
             ("explorer", Strings.Explorer, Strings.WindowDecor, Decorations.Explorer),
             ("settings", Strings.WindowsSettings, Strings.WindowDecor, Decorations.Settings),
             ("store", "Microsoft Store", Strings.WindowDecor, Decorations.Store),
-            ("hub", Strings.Taskbar, Strings.ShortcutsLace, Decorations.Taskbar)
+            ("hub", Strings.Taskbar, Strings.ShortcutsTrim, Decorations.Taskbar)
         };
         readonly bool[] picked = new bool[choices.Length];
         Decorations WindowOptions => choices.Where((c,i) => picked[i]).Aggregate(Decorations.None, (all, c) => all | c.option);
@@ -195,7 +195,7 @@ namespace BowCursor
                 current = pointer == null && active == null ? Strings.OriginalWindows :
                     active != null && active == pointer
                     ? active.Label + "  ·  " + desktop.Size + " px"
-                    : (pointer?.Name ?? Strings.YourCursors) + "  +  " + (active?.Name ?? Strings.YourIconsLower);
+                    : (pointer?.Label ?? Strings.YourCursors) + "  +  " + (active?.Label ?? Strings.YourIconsLower);
                 if (decor.Color != null) current += companion.Running ? Strings.DecorSuffix : Strings.DecorPausedSuffix;
             }
             CurrentTheme.Text = current;
@@ -367,7 +367,7 @@ namespace BowCursor
                     }
                 }, Strings.FolderSuccess)) return;
             }
-            else Notify(Strings.Applied + palette.Name + (count > 0 ? Strings.IconCount + count : "") +
+            else Notify(Strings.Applied + palette.Label + (count > 0 ? Strings.IconCount + count : "") +
                 (include.Count > count ? Strings.Skipped + (include.Count - count) : ""));
             if (windows != 0 && LoginWarning() is string warning) Info(Strings.Taskbar.Text, warning);
         }

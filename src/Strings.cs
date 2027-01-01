@@ -126,11 +126,11 @@ namespace BowCursor
         internal static string DecorPolicy => AppLanguage.Pick("Политика Windows ограничивает запуск приложений при входе.", "Windows policy restricts apps from starting at sign-in.");
         internal static string DecorCheck => AppLanguage.Pick("Не удалось проверить автозагрузку. Проверьте KittyApp в параметрах автозагрузки Windows.", "Could not check startup. Look for KittyApp in Windows Startup apps.");
         internal static string DecorStopped => AppLanguage.Pick("Помощник не запущен", "Companion is stopped");
-        internal static string DecorStoppedHint => AppLanguage.Pick("Выбор сохранён. Нажмите «Восстановить декор», чтобы вернуть кружево и Китти.", "Your selection is saved. Choose Restore decorations to bring back the lace and Kitty.");
-        internal static string DecorOff => AppLanguage.Pick("Кружево выключено", "Lace is off");
-        internal static string DecorOffHint => AppLanguage.Pick("Добавьте кружево и Китти на панель задач. Значки, курсоры и другие части темы сохранятся.", "Add lace and Kitty to your taskbar. Your icons, cursors and other theme choices will stay the same.");
+        internal static string DecorStoppedHint => AppLanguage.Pick("Выбор сохранён. Нажмите «Восстановить декор», чтобы вернуть узор на панель задач.", "Your selection is saved. Choose Restore decorations to bring back the pattern on the taskbar.");
+        internal static string DecorOff => AppLanguage.Pick("Декор выключен", "Decorations are off");
+        internal static string DecorOffHint => AppLanguage.Pick("Добавьте узор из выбранного набора на панель задач. Значки, курсоры и другие части темы сохранятся.", "Add the pattern from the selected pack to your taskbar. Your icons, cursors and other theme choices will stay the same.");
         internal static string DecorOn => AppLanguage.Pick("Декор на панели задач", "Taskbar decorations are on");
-        internal static string DecorOnHint => AppLanguage.Pick("Если вы не видите кружево, обновите декор. Закрывать приложения не нужно.", "If you can’t see the lace, refresh the decorations. You can keep your apps open.");
+        internal static string DecorOnHint => AppLanguage.Pick("Если вы не видите узор, обновите декор. Закрывать приложения не нужно.", "If you can’t see the pattern, refresh the decorations. You can keep your apps open.");
         internal static string DecorPending => AppLanguage.Pick("Помощник запущен", "Companion is running");
         internal static string DecorWaiting => AppLanguage.Pick("Жду появления панели задач. Когда Проводник будет готов, декор появится автоматически.", "Waiting for the taskbar. Decorations will appear when File Explorer is ready.");
         internal static string DecorFullscreen => AppLanguage.Pick("Полноэкранное приложение временно скрывает декор. Он вернётся при выходе из полноэкранного режима.", "Decorations will return when you leave full screen.");
@@ -160,6 +160,7 @@ namespace BowCursor
         internal static string Catalog => AppLanguage.Pick("Каталог", "Catalog");
         internal static string Icons => AppLanguage.Pick("Иконки", "Icons");
         internal static string Themes => AppLanguage.Pick("Темы", "Themes");
+        internal static string Theme => AppLanguage.Pick("Тема", "Theme");
         internal static readonly Phrase Cursors = new Phrase("Курсоры", "Cursors");
         internal static string SaveFavoritesFailed => AppLanguage.Pick("Не удалось записать избранное", "Could not save favorites");
         internal static string Favorites => AppLanguage.Pick("Избранное", "Favorites");
@@ -326,9 +327,9 @@ namespace BowCursor
         internal static readonly Phrase FolderTypes = new Phrase("Обычные и личные", "Standard & personal");
         internal static readonly Phrase Shortcuts = new Phrase("Ярлыки", "Shortcuts");
         internal static readonly Phrase PickApps = new Phrase("Выбор приложений", "Choose apps");
-        internal static readonly Phrase WindowDecor = new Phrase("Рамка и Китти", "Frame and Kitty");
+        internal static readonly Phrase WindowDecor = new Phrase("Рамка и помощник", "Frame and companion");
         internal static readonly Phrase Taskbar = new Phrase("Панель задач", "Taskbar");
-        internal static readonly Phrase ShortcutsLace = new Phrase("Ярлыки и кружево", "Shortcuts and lace");
+        internal static readonly Phrase ShortcutsTrim = new Phrase("Ярлыки и узор", "Shortcuts and trim");
         internal static string SaveSelectionFailed => AppLanguage.Pick("Не удалось запомнить выбор", "Could not save your selection");
         internal static string SelectionFailedHint => AppLanguage.Pick("Изменения в Windows уже внесены. Список для следующего запуска сохранить не удалось.\n", "The Windows changes are in place, but KittyApp could not save the list for next time.\n");
         internal static string ChooseParts => AppLanguage.Pick("Что изменить", "What to change");
@@ -544,7 +545,7 @@ namespace BowCursor
             ["Text.Taskbar"] = Taskbar.Text,
             ["Text.BackToSettings"] = AppLanguage.Pick("К настройкам", "Back to settings"),
             ["Text.WindowsStartup"] = AppLanguage.Pick("Автозагрузка Windows", "Open Windows Startup apps"),
-            ["Text.RemoveTaskbar"] = AppLanguage.Pick("Убрать кружево и Китти", "Remove lace and Kitty"),
+            ["Text.RemoveTaskbar"] = AppLanguage.Pick("Убрать декор с панели", "Remove taskbar decorations"),
             ["Text.PointerSize"] = AppLanguage.Pick("Размер указателей", "Pointer size"),
             ["Text.PointerSizeHint"] = AppLanguage.Pick("Базовый размер в пикселях при масштабе 100 %. Изменится после применения набора.", "Base size in pixels at 100% scaling. Takes effect when you apply the pack."),
             ["Text.ShowHotspot"] = AppLanguage.Pick("Показывать точку клика в предпросмотре", "Show the click point in previews"),

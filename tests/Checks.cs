@@ -107,6 +107,13 @@ static partial class Checks
                 return 0;
             }
             Directory.CreateDirectory("artifacts");
+            if (args.Length == 2 && (args[0] == "--sheet" || args[0] == "--collection"))
+            {
+                foreach (var color in Catalog.Collections.Single(c => c.Id == args[1]).Variants)
+                    if (args[0] == "--sheet") ContactSheet(color);
+                    else CheckPalette(color);
+                return 0;
+            }
             if (args.Length == 1 && args[0] == "--display") { CheckTestDisplay(); return 0; }
             if (args.Length == 1 && args[0] == "--login") { CompanionStartupTests(); DecorationLoginTests(); return 0; }
             if (args.Length == 1 && args[0] == "--ui") { Ui(); return 0; }

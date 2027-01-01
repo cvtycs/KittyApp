@@ -10,9 +10,14 @@
   <a href="README.ru.md">Russian</a>
 </p>
 
-![KittyApp catalog with the Hello Kitty collection and direct links to cursors, icons, and theme settings](docs/screenshots/en/catalog.png)
+![KittyApp collections with direct links to cursors, icons and themes](docs/screenshots/en/catalog.png)
 
-KittyApp opens in the catalog. Pick a collection, try a cursor, or choose exactly which parts of your desktop to change. **Hello Kitty** is the first collection, with **17 cursors, 41 icons, and six colors**. You can apply each set separately and restore your original settings later.
+Each collection includes **17 cursors and 41 icons**. Customize a few folders, try a cursor set, or put together a desktop theme. You can mix cursors and icons from different collections and restore them separately.
+
+| Collection | Colors |
+| --- | --- |
+| Hello Kitty | Strawberry, Cherry, Peach, Mint, Sky, Lilac |
+| [KittyApp](docs/previews/kittyapp.png) | Silver, Ruby |
 
 ## Choose your language
 
@@ -34,38 +39,38 @@ Want more room for the gallery? Choose **Collapse menu** at the bottom of the si
 
 1. Run [KittyApp.exe](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe) from your regular Windows account. Choose **Install and open** to install it for your account and add shortcuts to the desktop and Start menu.
 2. Open **Catalog**, press **Ctrl+F**, and try searching for `lilac` or `strawberry`. Open the matching collection to see that color selected. Click the heart to save the collection to **Favorites**.
-3. Pick one of the three options below the collection. You can browse colors and previews without changing Windows. For example, **Apply cursors** applies the cursor set.
+3. Pick a section under the cover. You can browse colors and previews without changing Windows. For example, **Apply cursors** applies the cursor set.
 
 | Open | What you can do |
 | --- | --- |
 | [Cursors](docs/screenshots/en/colors.png) | Hover over a design to try it. Switch between light and dark backgrounds, then choose 32, 48, or 64 px in **Settings**. |
 | [Icons](docs/screenshots/en/icons.png) | Click an icon to enlarge it. Select **Apply icons** to review individual folders and shortcuts before confirming. |
-| [Customize theme](docs/screenshots/en/customize.png) | Combine cursors, desktop icons, folders, shortcuts, window decorations, and the taskbar. KittyApp remembers your choices after you apply the theme. |
+| [Theme](docs/screenshots/en/customize.png) | Combine cursors, desktop icons, folders, shortcuts, window decorations, and the taskbar. KittyApp remembers your choices after you apply the theme. |
 
 <p align="center">
   <a href="docs/screenshots/en/colors.png"><img src="docs/screenshots/en/colors.png" width="49%" alt="Lilac cursor set on a dark background"></a>
   <a href="docs/screenshots/en/icons.png"><img src="docs/screenshots/en/icons.png" width="49%" alt="Icons for folders, Windows, and app shortcuts"></a>
 </p>
 
-**Want the files?** Download the [cursor pack (.cur)](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty.zip) or [icon pack (.ico)](https://github.com/cvtycs/KittyApp/releases/latest/download/Hello-Kitty-Icons.zip). Both ZIPs include all six colors. To export just one color, choose **Save ZIP** in its gallery.
+**Want the files?** Download [all cursors (.cur)](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp-Cursors.zip) or [all icons (.ico)](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp-Icons.zip). Each color has its own folder. To export just one color, choose **Save ZIP** in its gallery.
 
 ## Try a theme
 
-For a matching cursor and folder set, open **Customize theme**, click **Deselect all**, then select **Cursors** and **Folders**. Choose a color, press **Apply theme**, and review the folders you want to change.
+For a matching cursor and folder set, open **Theme**, click **Deselect all**, then select **Cursors** and **Folders**. Choose a color, press **Apply theme**, and review the folders you want to change.
 
 ![Eight theme options and a live preview of the taskbar in the selected color](docs/screenshots/en/customize.png)
 
-- **Window companion.** Enable it for File Explorer, Windows Settings, or Microsoft Store. Click Hello Kitty to [open the companion menu](docs/screenshots/en/companion.png), move her to another corner, or hide her until you switch windows.
-- **Taskbar.** Add lace to a horizontal taskbar and choose which pinned shortcuts to customize. The [extra icon overlays](docs/screenshots/en/surfaces.png) for Start and the taskbar are off by default. Windows may show its own icons while Start is open.
+- **Window companion.** Enable it for File Explorer, Windows Settings, or Microsoft Store. Click the badge to [open the companion menu](docs/screenshots/en/companion.png), move it to another corner, or hide it until you switch windows.
+- **Taskbar.** Add a matching pattern to a horizontal taskbar and choose which pinned shortcuts to customize. The [extra icon overlays](docs/screenshots/en/surfaces.png) for Start and the taskbar are off by default. Windows may show its own icons while Start is open.
 - **Ordinary folders.** The optional **Standard folders on this PC** setting changes the default folder icon for every account. New folders use it too. Windows asks for confirmation after KittyApp saves your personal theme. Canceling keeps your other changes. Folders with custom icons or thumbnails may still look different.
 
 The companion runs at sign-in when you enable decorations. Applied cursor sets and regular icon changes work with the app closed.
 
-### If the lace is missing after sign-in
+### If the taskbar pattern is missing after sign-in
 
-Open [**Settings → Taskbar**](docs/screenshots/en/taskbar.png). If lace is off, choose **Turn on and start at sign-in**. If the companion has stopped, choose **Restore decorations**. You can also refresh the lace without changing your icons or cursors.
+Open [**Settings → Taskbar**](docs/screenshots/en/taskbar.png). If decorations are off, choose **Turn on and start at sign-in**. If the companion has stopped, choose **Restore decorations**. You can also refresh the pattern without changing your icons or cursors.
 
-If Windows has disabled startup for KittyApp, use **Open Windows Startup apps** to turn it on, then return to KittyApp. Decorations pause in full screen and while a Windows contrast theme is active. If you hide the taskbar automatically, move the pointer over it to reveal the lace.
+If Windows has disabled startup for KittyApp, use **Open Windows Startup apps** to turn it on, then return to KittyApp. Decorations pause in full screen and while a Windows contrast theme is active. If you hide the taskbar automatically, move the pointer over it to reveal the pattern.
 
 <details>
 <summary>Preview the six Hello Kitty colors</summary>
@@ -85,7 +90,7 @@ Choose **Restore** in **Cursors** or **Icons** to bring back just that set. In *
 | If you want to… | Choose |
 | --- | --- |
 | Hide the companion and decorations only | **Settings → Turn off the companion and decorations** |
-| Remove just the taskbar decoration | **Settings → Taskbar → Remove lace and Kitty** |
+| Remove just the taskbar decoration | **Settings → Taskbar → Remove taskbar decorations** |
 | Restore the default folder icon for all accounts | Clear **Standard folders on this PC** and apply again |
 | Refresh an icon that still looks old | [Settings → Refresh icons](docs/screenshots/en/settings.png), then reopen Start or File Explorer. Some changes appear after you sign out and back in. |
 | Restore the desktop and reset KittyApp | [Settings → Clear data](docs/screenshots/en/cleanup.png). This removes favorites, preferences, and local theme files. KittyApp stays installed. |

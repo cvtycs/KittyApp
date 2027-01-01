@@ -19,11 +19,7 @@ namespace BowCursor
             {
                 d.Dc.DrawRoundedRectangle(null, new Pen(Fade(p.Main, p.Soft, 30), 2.5),
                     new Rect(1.25, 1.25, w - 2.5, h - 2.5), 7, 7);
-                d.Heart(8, 8, 12, -16, p.Main, White, 3.8);
-                d.Sparkle(23, 5, 6, 9, Gold, White);
-                d.Bow(w - 18, h - 9, 24, -8, false, 5);
-                d.Heart(7, h - 9, 9, 13, p.Main, White);
-                d.Heart(19, h - 6, 6, -8, p.Soft, White);
+                p.Art.Corners(d, w, h);
             }).Drawing;
             return Array.ConvertAll(edges, edge =>
             {
@@ -38,17 +34,7 @@ namespace BowCursor
             });
         }
 
-        internal static DrawingImage Badge(Palette p) => Picture(p, 62, 58, d =>
-        {
-            d.Oval(31, 31, 25, 24, Fade(p.Mist, p.Tint, 90), White, 4);
-            d.Oval(31, 31, 25, 24, null, p.Main, 2);
-            d.Kitty(31, 27, 55, -6, true);
-            d.Oval(19, 46, 5, 4, White, Plum, 1.7);
-            d.Oval(43, 46, 5, 4, White, Plum, 1.7);
-            d.Heart(31, 48, 10, 0, p.Main, White, 4);
-            d.Heart(10, 9, 11, -18, p.Main, White, 5);
-            d.Sparkle(54, 9, 9, -8, Gold, Plum);
-        });
+        internal static DrawingImage Badge(Palette p) => Picture(p, 62, 58, p.Art.Badge);
 
         ResourceDictionary menuStyles;
 

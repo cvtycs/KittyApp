@@ -62,7 +62,7 @@ jobs:
             $summary
             ""
             "Чтобы обновиться, откройте **Обновления → Проверить сейчас**. Для первой установки скачайте **KittyApp.exe** и нажмите **Установить и открыть**."
-            "В архивах **Hello-Kitty.zip** и **Hello-Kitty-Icons.zip** доступны курсоры и иконки для ручной установки."
+            "Все наборы для ручной установки есть в **KittyApp-Cursors.zip** и **KittyApp-Icons.zip**. Отдельные архивы Hello Kitty тоже доступны."
             ""
             "Сборка по коммиту $env:GITHUB_SHA."
           ) | Set-Content -Encoding utf8 notes.md
@@ -74,5 +74,5 @@ jobs:
           $tag = $env:RELEASE_TAG
           $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
           if ($LASTEXITCODE -ne 0 -or $latest -cne $env:PREVIOUS_TAG) { throw 'Latest release changed during build' }
-          gh release create $tag ./KittyApp.exe ./Hello-Kitty.zip ./Hello-Kitty-Icons.zip ./SHA256SUMS.txt ./update.json --target $env:GITHUB_SHA --title "KittyApp $env:RELEASE_VERSION" --notes-file notes.md --latest
+          gh release create $tag ./KittyApp.exe ./KittyApp-Cursors.zip ./KittyApp-Icons.zip ./Hello-Kitty.zip ./Hello-Kitty-Icons.zip ./SHA256SUMS.txt ./update.json --target $env:GITHUB_SHA --title "KittyApp $env:RELEASE_VERSION" --notes-file notes.md --latest
           if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed' }

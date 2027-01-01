@@ -165,7 +165,8 @@ static partial class Checks
                 Render("WideCatalog");
                 w.Width = 755; w.Height = 565;
                 Render("CompactCatalog");
-                Check(w.PackScroll.ScrollableHeight < 2 && w.PackScroll.TranslatePoint(new Point(), w.Hub).Y <= 80,
+                Check(((Grid)w.Packs.Children[0]).ActualHeight <= w.PackScroll.ViewportHeight &&
+                    w.PackScroll.TranslatePoint(new Point(), w.Hub).Y <= 80,
                     "The first collection fits directly below the catalog toolbar");
                 Category(2);
                 Render("CompactTheme");
@@ -302,8 +303,8 @@ static partial class Checks
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
                 Press((Button)w.Swatches.Children[0]);
                 Press(w.CatalogButton);
-                Check(w.Packs.Children.Count == Catalog.Collections.Length && w.PackCount.Text == "1" &&
-                    w.Hub.IsVisible && !w.ColorPicker.IsVisible, "One card for all Hello Kitty colors");
+                Check(w.Packs.Children.Count == Catalog.Collections.Length && w.PackCount.Text == Catalog.Collections.Length.ToString() &&
+                    w.Hub.IsVisible && !w.ColorPicker.IsVisible, "One card per collection in the cursor catalog");
                 Check(((Button)((Grid)w.Packs.Children[0]).Children[0]).Tag == Catalog.Collections[0], "Collection card");
                 w.Search.Text = "Нет совпадения";
                 Check(w.Packs.Children.Count == 0 && w.EmptyHub.IsVisible, "Empty results");
@@ -419,7 +420,7 @@ static partial class Checks
                 Press(w.ConfirmCleanup); WaitForWork(w);
                 Check(!File.Exists(Path.Combine(folder, AppLanguage.FileName)) && AppLanguage.Choice == LanguageChoice.Windows &&
                     (string)w.SettingsButton.Content == "Настройки", "Cleanup returns the UI to the Windows language");
-                Check(cleanCount == 1 && w.Hub.IsVisible && w.PackCount.Text == "1", "Reset the open UI");
+                Check(cleanCount == 1 && w.Hub.IsVisible && w.PackCount.Text == Catalog.Collections.Length.ToString(), "Reset the open UI");
                 Category(0);
                 Check(w.PaletteName.Text == Palette.All[0].Name, "Reset the preview palette");
                 w.Close();
@@ -430,6 +431,8 @@ static partial class Checks
                 Press(w.OnlySaved);
                 Check(w.EmptyHub.IsVisible, "No favorites after reset");
                 Render("Empty");
+                CollectionUi(w, test, folder, manager, pet);
+                ClearTestData();
                 w.Close();
                 UpdateUi(Create, folder);
                 LanguageUi(Create, folder);
