@@ -59,7 +59,10 @@ namespace BowCursor
                 new Palette("ink", new Phrase("Тушь", "Ink"), "#FFFFFF", "#090909", "#EAEAEA", "#F8F8F8", "#FFFFFF", "#FFFFFF", "белый белая чёрный черный")),
 
             Collection.Pair("pixel-v1", new Phrase("Пиксель", "Pixel Quest"), new PixelArt(), "ретро 8-bit 8bit аркада игра слайм пиксели pixelart arcade slime retro game",
-                new Palette("lime", new Phrase("Лайм", "Lime"), "#A2FA78", "#27866B", "#D1FF99", "#A7FAE7", "#EEFFF4", "#FF85CD", "зелёный зеленый неон green neon"))
+                new Palette("lime", new Phrase("Лайм", "Lime"), "#A2FA78", "#27866B", "#D1FF99", "#A7FAE7", "#EEFFF4", "#FF85CD", "зелёный зеленый неон green neon")),
+
+            Collection.Pair("honey-v1", new Phrase("Пчёлка", "Honeybee"), new HoneyArt(), "пчелка пчела пчёлы пчелы пчёлки мёд мед соты ромашки цветы луг bee honeycomb daisy flowers meadow",
+                new Palette("nectar", new Phrase("Нектар", "Nectar"), "#FFCF43", "#B67825", "#FFE991", "#FFF1B8", "#FFFBE6", "#88EAC3", "жёлтый желтый золотой yellow gold"))
         };
 
         public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();

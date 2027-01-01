@@ -29,6 +29,7 @@
 | --- | --- |
 | [Моно](docs/previews/mono.png) | Тушь |
 | [Пиксель](docs/previews/pixel.png) | Лайм |
+| [Пчёлка](docs/previews/honey.png) | Нектар |
 
 ## Как выбрать язык
 

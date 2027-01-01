@@ -29,6 +29,7 @@ These sets provide matching cursors and icons. Open either pack directly from th
 | --- | --- |
 | [Mono](docs/previews/mono.png) | Ink |
 | [Pixel Quest](docs/previews/pixel.png) | Lime |
+| [Honeybee](docs/previews/honey.png) | Nectar |
 
 ## Choose your language
 
