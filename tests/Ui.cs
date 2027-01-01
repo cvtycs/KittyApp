@@ -389,7 +389,7 @@ static partial class Checks
                 Check(!w.RestoreButton.IsEnabled && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Restore from UI");
                 w.Close();
                 string favorites = Path.Combine(folder, "favorites.txt");
-                File.WriteAllLines(favorites, new[] { "kitty-v1-berry", "kitty-v1-lilac" });
+                File.WriteAllLines(favorites, new[] { "kitty-v1-berry", "kitty-v1-lilac", "koi-v1", "orbit-v1" });
                 w = Create();
                 Press(w.OnlySaved);
                 Check(w.Packs.Children.Count == 1, "Legacy favorites merge");

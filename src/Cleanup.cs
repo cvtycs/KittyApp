@@ -57,19 +57,19 @@ namespace BowCursor
             var backups = new[] { Path.Combine(profile, "original.bak"), Path.Combine(icons, "original.bak") };
             foreach (var dir in new[] { profile, app, themes, icons }) CheckPath(dir);
             foreach (var file in backups) CheckPath(file);
-            foreach (var palette in Palette.All)
+            foreach (var key in Catalog.InstalledKeys)
             {
-                CheckPath(Path.Combine(themes, palette.Key));
-                CheckPath(Path.Combine(icons, palette.Key));
+                CheckPath(Path.Combine(themes, key));
+                CheckPath(Path.Combine(icons, key));
             }
             restore();
             if (backups.Any(File.Exists))
                 throw new IOException(Strings.IncompleteRestore);
 
-            foreach (var palette in Palette.All)
+            foreach (var key in Catalog.InstalledKeys)
             {
-                ClearFolder(Path.Combine(themes, palette.Key), Role.All.Select(r => r.FileName));
-                ClearFolder(Path.Combine(icons, palette.Key), IconArt.Roles.Select(r => r + ".ico"), ".ico");
+                ClearFolder(Path.Combine(themes, key), Role.All.Select(r => r.FileName));
+                ClearFolder(Path.Combine(icons, key), IconArt.Roles.Select(r => r + ".ico"), ".ico");
             }
             Installation.RemoveEmpty(themes);
             ClearFolder(icons, Array.Empty<string>(), ".lnk", "original.bak");

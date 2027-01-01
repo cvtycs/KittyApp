@@ -7,9 +7,9 @@ namespace BowCursor
 {
     internal sealed class DotaArt : PackArt
     {
-        public DotaArt() : base("#1D1830") { }
+        public DotaArt() : base("#21171C") { }
         public override bool Angular => true;
-        static readonly Brush Brass = Color("#AD7F38");
+        static readonly Brush Brass = Color("#B56A31");
         static readonly Brush High = Color("#FFF4B1");
 
         public override Brush Enamel(Palette p) => Fade(p.Main, p.Dark, 65);
@@ -101,7 +101,7 @@ namespace BowCursor
         {
             var p = d.P;
             var dc = d.Dc;
-            dc.DrawRectangle(Fade(Color("#17151B"), Color("#211C33")), null, new Rect(0, 0, 936, 200));
+            dc.DrawRectangle(Fade(Color("#17151B"), Color("#2B1D21")), null, new Rect(0, 0, 936, 200));
             d.Oval(711, 148, 370, 277, new RadialGradientBrush(((SolidColorBrush)p.Dark).Color, Colors.Transparent));
             // The crest is backlit between two broken ancient towers.
             dc.PushOpacity(.58);

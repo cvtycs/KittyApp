@@ -125,6 +125,22 @@ static partial class Checks
                     string next = "\"" + path + "\" --companion v2 " + p.Key + " ";
                     var accent = Palette.All[2];
                     var previouslyStarted = starts;
+                    string prior = "\"" + store.AppPath(new Version(0, 7, 10)) + "\" --companion v2 ";
+                    foreach (var key in Catalog.RetiredKeys)
+                    {
+                        startup.SetValue("KittyApp", prior + key + " 63 " + key);
+                        pet.Refresh();
+                        Check(startup.GetValue("KittyApp") == null && pet.Active == null, "Remove retired startup art " + key);
+                        startup.SetValue("KittyApp", prior + key + " 63 " + p.Key);
+                        pet.Refresh();
+                        Check((string)startup.GetValue("KittyApp") == next + "48 " + p.Key,
+                            "Keep independent icon selection when decoration is retired");
+                        startup.SetValue("KittyApp", prior + p.Key + " 63 " + key);
+                        pet.Refresh();
+                        Check((string)startup.GetValue("KittyApp") == next + "15",
+                            "Keep active window and taskbar decorations when icon set is retired");
+                    }
+                    Check(starts == previouslyStarted, "Migrating retired keys must not launch a stopped helper");
                     foreach (int retired in new[] { 32, 64, 96 })
                     {
                         startup.SetValue("KittyApp", legacy + retired + " " + accent.Key);

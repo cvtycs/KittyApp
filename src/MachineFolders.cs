@@ -39,7 +39,7 @@ namespace BowCursor
             using (var identity = WindowsIdentity.GetCurrent()) return identity.User.Value;
         }
 
-        static string FileName(string directory, Palette p) => Path.Combine(directory, "folder-" + p.Key + ".ico");
+        static string FileName(string directory, string key) => Path.Combine(directory, "folder-" + key + ".ico");
         static object Value(RegistryKey key, string name) =>
             key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
 
@@ -69,7 +69,7 @@ namespace BowCursor
                 if (palette == null || !(Value(shell, "3") is string icon) || !icon.EndsWith(",0", StringComparison.Ordinal)) return null;
                 string path = icon.Substring(0, icon.Length - 2);
                 return path.Length > 3 && path[1] == ':' && path[2] == '\\' && Value(shell, "4") as string == icon &&
-                    Path.GetFileName(path) == FileName("", palette) && File.Exists(path) ? palette : null;
+                    Path.GetFileName(path) == FileName("", palette.Key) && File.Exists(path) ? palette : null;
             }
         }
 
@@ -121,11 +121,11 @@ namespace BowCursor
                 if (prior == null && palette == null) return;
                 var before = Slots.Select(n => Read(shell, n)).ToArray();
                 var original = prior == null ? before : Slots.Select(n => Read(state, n, true)).ToArray();
-                var paths = Palette.All.Select(p => FileName(directory, p)).ToArray();
+                var paths = Catalog.InstalledKeys.Select(key => FileName(directory, key)).ToArray();
                 bool Ours(string value) => paths.Any(path => string.Equals(path + ",0", value, StringComparison.OrdinalIgnoreCase));
                 if (prior == null && before.Any(v => Ours(v.Text)))
                     throw new IOException(Strings.OriginalIconsMissing);
-                string file = palette == null ? null : FileName(directory, palette);
+                string file = palette == null ? null : FileName(directory, palette.Key);
                 if (file != null)
                 {
                     if (prior != null && before.Where((v, i) => !Ours(v.Text) && v != original[i]).Any())
@@ -176,14 +176,14 @@ namespace BowCursor
                 if (file == null)
                 {
                     // Preserve externally replaced files and icon assignments.
-                    foreach (var p in Palette.All)
+                    foreach (var key in Catalog.InstalledKeys)
                     {
-                        string path = FileName(directory, p);
+                        string path = FileName(directory, key);
                         if (!File.Exists(path)) continue;
                         Cleanup.CheckPath(path);
                         if (shell.GetValueNames().Any(name => Value(shell, name) is string s &&
                             s.TrimStart(' ', '"').StartsWith(path, StringComparison.OrdinalIgnoreCase))) continue;
-                        if (Value(state, p.Key) as string == Releases.Digest(File.ReadAllBytes(path))) File.Delete(path);
+                        if (Value(state, key) as string == Releases.Digest(File.ReadAllBytes(path))) File.Delete(path);
                     }
                     root.DeleteSubKey(Backup, false);
                 }

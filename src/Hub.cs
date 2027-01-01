@@ -34,7 +34,8 @@ namespace BowCursor
                     {
                         // Versions through 1.0.2 saved a key for each color.
                         var old = Catalog.Palettes.FirstOrDefault(p => p.Key == line);
-                        favorites.Add(old?.Owner.Id ?? line);
+                        var id = old?.Owner.Id ?? line;
+                        if (Catalog.Collections.Any(c => c.Id == id)) favorites.Add(id);
                     }
             }
             catch (IOException) { }

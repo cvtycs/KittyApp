@@ -12,10 +12,10 @@ static partial class Checks
     {
         const int width = 1220, gap = 20, margin = 32, cardHeight = 194;
         const int cardWidth = (width - 2 * margin - gap) / 2;
-        var packs = Catalog.Collections.Where(c => !(c.Art is HelloKittyArt)).ToArray();
+        var packs = Catalog.Collections;
         var groups = packs.GroupBy(c => c.HasTheme).OrderByDescending(g => g.Key)
-            .Select(g => (Theme: g.Key, Colors: g.SelectMany(c => c.Variants).ToArray())).ToArray();
-        int height = margin * 2 + 56 + groups.Sum(g => 70 + (g.Colors.Length + 1) / 2 * (cardHeight + gap));
+            .Select(g => (Theme: g.Key, Packs: g.ToArray())).ToArray();
+        int height = margin * 2 + 56 + groups.Sum(g => 70 + (g.Packs.Length + 1) / 2 * (cardHeight + gap));
         var visual = new DrawingVisual();
         var muted = Ink.Color("#BFCADE");
         var surface = Ink.Color("#1D202C");
@@ -46,17 +46,22 @@ static partial class Checks
                     (english ? "Cursor and icon sets" : "Наборы курсоров и иконок");
                 Label(title, margin, top + 16, 25, Brushes.White);
                 top += 70;
-                for (int i = 0; i < group.Colors.Length; i++)
+                for (int i = 0; i < group.Packs.Length; i++)
                 {
-                    var color = group.Colors[i];
+                    var pack = group.Packs[i];
+                    var color = pack.Variants[0];
                     int x = margin + i % 2 * (cardWidth + gap), y = top + i / 2 * (cardHeight + gap);
                     var rect = new Rect(x, y, cardWidth, cardHeight);
                     dc.PushClip(new RectangleGeometry(rect, 18, 18));
                     dc.DrawRectangle(surface, null, rect);
                     dc.DrawImage(color.Cover, new Rect(x, y, cardWidth, 122));
-                    Label(english ? color.Owner.Name.English : color.Owner.Name.Russian, x + 24, y + 24, 31, Brushes.White);
-                    dc.DrawEllipse(color.Main, null, new Point(x + 32, y + 83), 7, 7);
-                    Label(english ? color.ColorName.English : color.ColorName.Russian, x + 49, y + 68, 20, muted);
+                    Label(english ? pack.Name.English : pack.Name.Russian, x + 24, y + 24, 31, Brushes.White);
+                    int count = pack.Variants.Length;
+                    for (int j = 0; j < count; j++)
+                        dc.DrawEllipse(pack.Variants[j].Main, null, new Point(x + 32 + 20 * j, y + 83), 7, 7);
+                    string caption = count == 1 ? (english ? color.ColorName.English : color.ColorName.Russian)
+                        : count + (english ? " colors" : count == 2 ? " цвета" : " цветов");
+                    Label(caption, x + 29 + 20 * count, y + 68, 20, muted);
                     dc.DrawLine(border, new Point(x, y + 122), new Point(x + cardWidth, y + 122));
                     for (int j = 0; j < roles.Length; j++)
                         dc.DrawImage(roles[j].Draw(color), new Rect(x + 20 + j * 59, y + 135, 46, 46));
@@ -66,7 +71,7 @@ static partial class Checks
                     dc.Pop();
                     dc.DrawRoundedRectangle(null, border, rect, 18, 18);
                 }
-                top += (group.Colors.Length + 1) / 2 * (cardHeight + gap);
+                top += (group.Packs.Length + 1) / 2 * (cardHeight + gap);
             }
         }
         Png(visual, english ? "artifacts/CatalogPreview-en.png" : "artifacts/CatalogPreview.png", width, height);

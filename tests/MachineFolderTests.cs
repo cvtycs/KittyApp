@@ -99,6 +99,26 @@ static partial class Checks
             Set(null);
             Restored(closed, open);
 
+            // Recreate the folder icon record from a release with a retired theme.
+            foreach (var key in Catalog.RetiredKeys)
+            {
+                Set(first);
+                var previous = Path.Combine(directory, "folder-" + key + ".ico");
+                File.Copy(Icon("3"), previous);
+                using (var root = Registry.CurrentUser.OpenSubKey(sandbox, true))
+                using (var state = root.OpenSubKey(@"SOFTWARE\KittyApp\FolderIcons", true))
+                using (var shell = root.OpenSubKey(MachineFolders.ShellPath, true))
+                {
+                    state.SetValue("Palette", key);
+                    state.SetValue(key, Releases.Digest(File.ReadAllBytes(previous)));
+                    shell.SetValue("3", previous + ",0");
+                    shell.SetValue("4", previous + ",0");
+                }
+                Check(Current() == null, "Retired folder art cannot be selected");
+                Set(null);
+                Restored(closed, open);
+            }
+
             Set(second);
             using (var root = Registry.CurrentUser.OpenSubKey(sandbox, true))
             using (var key = root.OpenSubKey(MachineFolders.ShellPath, true))

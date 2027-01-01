@@ -268,11 +268,11 @@ namespace BowCursor
             try
             {
                 if (journal.CreatedFolder) RemoveEmpty(Extra);
-                foreach (var p in Palette.All)
+                foreach (var key in Catalog.InstalledKeys)
                 {
-                    string dir = Path.Combine(storage, p.Key);
+                    string dir = Path.Combine(storage, key);
                     if (!Local(dir)) continue;
-                    foreach (var role in IconArt.Roles) File.Delete(IconPath(p, role));
+                    foreach (var role in IconArt.Roles) File.Delete(Path.Combine(dir, role + ".ico"));
                     RemoveEmpty(dir);
                 }
             }

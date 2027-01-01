@@ -164,9 +164,9 @@ namespace BowCursor
         {
             if (string.IsNullOrEmpty(location) || !location.EndsWith(".ico,0", StringComparison.OrdinalIgnoreCase))
                 return null;
-            foreach (var palette in Palette.All)
+            foreach (var paletteKey in Catalog.InstalledKeys)
             {
-                string prefix = Path.Combine(storage, palette.Key) + Path.DirectorySeparatorChar;
+                string prefix = Path.Combine(storage, paletteKey) + Path.DirectorySeparatorChar;
                 if (!location.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
                 string key = location.Substring(prefix.Length, location.Length - prefix.Length - ".ico,0".Length);
                 return IconArt.Roles.FirstOrDefault(role => role.Equals(key, StringComparison.OrdinalIgnoreCase));

@@ -8,7 +8,7 @@
     <ApplicationIcon>KittyApp.ico</ApplicationIcon>
     <Product>KittyApp</Product>
     <Description>KittyApp · Курсоры, иконки и темы для Windows</Description>
-    <Version>0.7.10</Version>
+    <Version>0.7.11</Version>
     <DebugType>embedded</DebugType>
     <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
   </PropertyGroup>

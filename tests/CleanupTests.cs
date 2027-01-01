@@ -40,6 +40,15 @@ static partial class Checks
                     var other = Path.Combine(Path.GetDirectoryName(cursor), "my-own.cur");
                     Directory.CreateDirectory(Path.GetDirectoryName(cursor));
                     File.WriteAllText(other, "keep");
+                    var obsolete = Catalog.RetiredKeys.SelectMany(key => new[] {
+                        Path.Combine(folder, "Themes", key, "Arrow.cur"),
+                        Path.Combine(folder, "Icons", key, "folder.ico")
+                    }).ToArray();
+                    foreach (string path in obsolete)
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(path));
+                        File.WriteAllText(path, "old art");
+                    }
                     void Clear() => app.Reset(() => Cleanup.Restore(companion, cursors, icons));
 
                     using (app.Enter(false)) ExpectFailure(Clear);
@@ -78,6 +87,7 @@ static partial class Checks
                     Check(icons.HasFolderDefault && icons.FolderDefault == palette, "Prepare a machine folder theme in the isolated hive");
                     Clear();
                     Check(!icons.HasFolderDefault && icons.FolderDefault == null, "Cleanup restores ordinary folder icons");
+                    Check(!obsolete.Any(File.Exists), "Cleanup removes old cursor and icon files after restore");
                     Check(refreshed == 1 && !data.Any(File.Exists) && !File.Exists(cursor) && !Directory.Exists(Path.Combine(folder, "Icons"))
                         && !cursors.ReadState().CanRestore && !icons.CanRestore && companion.Active == null,
                         "Reset must remove saved data and decorations");

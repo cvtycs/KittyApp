@@ -16,11 +16,18 @@ static partial class Checks
     static void CollectionUi(MainWindow w, RegistryKey hive, string folder, SchemeManager manager, CompanionStartup pet)
     {
         var original = RegistrySnapshot.Capture(hive).Encode();
+        Check(Catalog.Collections.Where(c => c.HasTheme).Select(c => c.Id)
+            .SequenceEqual(new[] { "kitty-v1", "kittyapp-v1", "dota-v1", "valorant-v1" }), "Desktop theme lineup");
+        Check(!Catalog.Palettes.Any(p => Catalog.RetiredKeys.Contains(p.Key)), "No retired packs in exports");
+        foreach (var query in new[] { "красный", "red" })
+            Check(Catalog.Search(query, _ => true).SelectMany(g => g).Select(p => p.Key)
+                .SequenceEqual(new[] { "dota-v1-dire", "valorant-v1-spike" }), "Red game themes " + query);
         foreach (var query in new[] { "розовый", "pink" })
         {
             var matches = Catalog.Search(query, _ => true).ToArray();
-            foreach (string key in new[] { "kittyapp-v1-ruby", "valorant-v1-spike", "koi-v1-vermilion", "mixtape-v1-neon" })
+            foreach (string key in new[] { "kittyapp-v1-ruby", "mixtape-v1-neon" })
                 Check(matches.SelectMany(group => group).Any(p => p.Key == key), "Find updated " + key + " with " + query);
+            Check(!matches.Any(g => g.Key.Art is ValorantArt || g.Key.Art is DotaArt), "Game themes are no longer pink");
         }
         foreach (var query in new[] { "чб", "минимализм", "черно-белый", "чёрно-белый", "black and white" })
             Check(Catalog.Search(query, _ => true).Any(g => g.Key.Id == "mono-v1"), "Find Mono with " + query);
@@ -100,7 +107,7 @@ static partial class Checks
                     new IconManager(hive, folder).Active == target, "Apply all parts " + target.Key);
                 Console.WriteLine("OK    UI: all eight parts applied for " + target.Label);
             }
-            if (pack.Id == "kittyapp-v1")
+            if (pack.Art is KittyAppArt || pack.Art is DotaArt || pack.Art is ValorantArt)
             {
                 var arrow = Role.All[0];
                 var file = manager.PathFor(color, arrow);

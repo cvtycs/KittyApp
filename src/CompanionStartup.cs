@@ -107,45 +107,44 @@ namespace BowCursor
         static object Read(RegistryKey key) => key?.GetValue(Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
 
         // Never run or trust executable paths read from startup settings.
-        Palette Parse(object value, out Version version, out Decorations options) =>
-            Parse(value, out version, out options, out _);
-
-        Palette Parse(object value, out Version version, out Decorations options, out Palette icons)
+        bool TryParse(object value, out Version version,
+            out (Palette Color, Decorations Options, Palette Icons) selection)
         {
-            icons = null;
+            selection = default;
             version = null;
-            options = Decorations.None;
             const string separator = "\" " + Argument + " ";
             string prefix = "\"" + store.Root + Path.DirectorySeparatorChar;
-            if (!(value is string text) || !text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+            if (!(value is string text) || !text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
             int end = text.IndexOf(Path.DirectorySeparatorChar, prefix.Length);
-            if (end < 0 || !Releases.ValidVersion(text.Substring(prefix.Length, end - prefix.Length), out version)) return null;
+            if (end < 0 || !Releases.ValidVersion(text.Substring(prefix.Length, end - prefix.Length), out version)) return false;
             string command = "\"" + store.AppPath(version) + separator;
-            if (!text.StartsWith(command, StringComparison.OrdinalIgnoreCase)) return null;
+            if (!text.StartsWith(command, StringComparison.OrdinalIgnoreCase)) return false;
             string payload = text.Substring(command.Length);
             if (version >= VersionedArguments)
             {
-                if (!payload.StartsWith("v2 ", StringComparison.Ordinal)) return null;
+                if (!payload.StartsWith("v2 ", StringComparison.Ordinal)) return false;
                 payload = payload.Substring(3);
             }
             string[] fields = payload.Split(' ');
             bool legacy = version == LegacyVersion;
             int allowed = (int)All | (legacy ? LegacyHome : 0);
             if (fields.Length < 2 || !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out int bits)
-                || bits == 0 || (bits & ~allowed) != 0) return null;
+                || bits == 0 || (bits & ~allowed) != 0) return false;
             bool extended = (bits & ((int)Decorations.Icons | LegacyHome)) != 0;
-            if (fields.Length != (extended ? 3 : 2)) return null;
-            if (extended)
-            {
-                icons = Palette.All.FirstOrDefault(item => item.Key == fields[2]);
-                if (icons == null) return null;
-            }
+            if (fields.Length != (extended ? 3 : 2)) return false;
+            // An obsolete palette still identifies an entry written by KittyApp.
+            // Keep the other part of a mixed selection if it is still available.
+            var color = Palette.All.FirstOrDefault(item => item.Key == fields[0]);
+            var icons = extended ? Palette.All.FirstOrDefault(item => item.Key == fields[2]) : null;
+            if (color == null && !Catalog.RetiredKeys.Contains(fields[0])) return false;
+            if (extended && icons == null && !Catalog.RetiredKeys.Contains(fields[2])) return false;
             if (legacy) bits &= ~(LegacyHome | (int)Decorations.TaskIcons);
-            if ((bits & (int)Decorations.Icons) == 0) icons = null;
-            var p = Palette.All.FirstOrDefault(item => item.Key == fields[0]);
-            if (p != null) options = (Decorations)bits;
-            else icons = null;
-            return p;
+            var options = (Decorations)bits;
+            if (icons == null) options &= ~Decorations.Icons;
+            if (color == null) options &= Decorations.Icons;
+            if ((options & Decorations.Icons) == 0) icons = null;
+            if (options != Decorations.None) selection = (color ?? icons, options, icons);
+            return true;
         }
 
         object Command()
@@ -157,14 +156,14 @@ namespace BowCursor
         // change can otherwise look like an opt-out to a running companion.
         internal (Palette Color, Decorations Options, Palette Icons) Selection()
         {
-            var color = Parse(Command(), out _, out var flags, out var icons);
-            return (color, flags, icons);
+            TryParse(Command(), out _, out var selection);
+            return selection;
         }
 
         (Palette Color, Decorations Options, Palette Icons) ForThisVersion()
         {
-            var color = Parse(Command(), out var version, out var flags, out var icons);
-            return version == UpdateStore.Current ? (color, flags, icons) : default;
+            return TryParse(Command(), out var version, out var selection) && version == UpdateStore.Current
+                ? selection : default;
         }
 
         // A locked startup key should not stop the rest of the catalog from
@@ -238,7 +237,7 @@ namespace BowCursor
             using (var startup = hive.CreateSubKey(RunKey))
             {
                 object old = Read(startup);
-                if (old != null && Parse(old, out _, out _) == null)
+                if (!TryParse(old, out var previous, out _) && old != null)
                     throw new IOException(Strings.StartupConflict);
                 var version = store.Installed() ?? throw new IOException(Strings.ReopenInstaller);
                 var path = store.AppPath(version);
@@ -251,7 +250,7 @@ namespace BowCursor
                     Save(startup, command);
                     // Do not override a decision in Windows Startup Apps.
                     if (Permission != Approval.Allowed) return;
-                    if (old != null && Parse(old, out var previous, out _) != null && previous != version)
+                    if (old != null && previous != version)
                         WaitForExit();
                     if (!Running && Equals(Read(startup), command)) Start(path, args);
                 }
@@ -268,8 +267,8 @@ namespace BowCursor
         {
             if (Elevated) return;
             var value = Command();
-            var p = Parse(value, out var old, out var flags, out var icons);
-            if (p == null || old >= UpdateStore.Current) return;
+            if (!TryParse(value, out var old, out var selection) || old >= UpdateStore.Current) return;
+            var (p, flags, icons) = selection;
             if (flags == Decorations.None)
             {
                 using (var startup = hive.OpenSubKey(RunKey, true))
@@ -307,18 +306,18 @@ namespace BowCursor
         {
             if (Elevated || Running || Permission != Approval.Allowed) return;
             object value = Command();
-            var color = Parse(value, out var version, out var flags, out var icons);
-            if (color == null || flags == Decorations.None || version != UpdateStore.Current) return;
+            if (!TryParse(value, out var version, out var selection) || version != UpdateStore.Current ||
+                selection.Options == Decorations.None) return;
             if (store.Installed() != version) throw new IOException(Strings.ReopenInstaller);
             if (Equals(Command(), value) && !Running && Permission == Approval.Allowed)
-                Start(store.AppPath(version), Args(color, flags, icons));
+                Start(store.AppPath(version), Args(selection.Color, selection.Options, selection.Icons));
         }
 
         public void Disable() => Disable(true);
         void Disable(bool wait)
         {
             var value = Command();
-            if (Parse(value, out _, out _) != null)
+            if (TryParse(value, out _, out _))
                 using (var startup = hive.OpenSubKey(RunKey, true))
                     if (startup != null && Equals(Read(startup), value)) Save(startup, null);
             if (wait) WaitForExit();
