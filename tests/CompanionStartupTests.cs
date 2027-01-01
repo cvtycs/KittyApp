@@ -125,7 +125,7 @@ static partial class Checks
                     string next = "\"" + path + "\" --companion v2 " + p.Key + " ";
                     var accent = Palette.All[2];
                     var previouslyStarted = starts;
-                    string prior = "\"" + store.AppPath(new Version(0, 7, 10)) + "\" --companion v2 ";
+                    string prior = "\"" + store.AppPath(new Version(0, 7, 11)) + "\" --companion v2 ";
                     foreach (var key in Catalog.RetiredKeys)
                     {
                         startup.SetValue("KittyApp", prior + key + " 63 " + key);

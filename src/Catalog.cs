@@ -51,19 +51,7 @@ namespace BowCursor
                 new Palette("ink", new Phrase("Тушь", "Ink"), "#FFFFFF", "#090909", "#EAEAEA", "#F8F8F8", "#FFFFFF", "#FFFFFF", "белый белая чёрный черный")),
 
             Collection.Pair("pixel-v1", new Phrase("Пиксель", "Pixel Quest"), new PixelArt(), "ретро 8-bit 8bit аркада игра слайм пиксели pixelart arcade slime retro game",
-                new Palette("lime", new Phrase("Лайм", "Lime"), "#A2FA78", "#27866B", "#D1FF99", "#A7FAE7", "#EEFFF4", "#FF85CD", "зелёный зеленый неон green neon")),
-
-            Collection.Pair("honey-v1", new Phrase("Пчёлка", "Honeybee"), new HoneyArt(), "пчелка пчела пчёлы пчелы пчёлки мёд мед соты ромашки цветы луг bee honeycomb daisy flowers meadow",
-                new Palette("nectar", new Phrase("Нектар", "Nectar"), "#FFCF43", "#B67825", "#FFE991", "#FFF1B8", "#FFFBE6", "#88EAC3", "жёлтый желтый золотой yellow gold")),
-
-            Collection.Pair("frost-v1", new Phrase("Иней", "Frost"), new FrostArt(), "льдинка лёд лед ледяной снежинка снег зима кристалл север сияние ice snow winter crystal snowflake glacier aurora",
-                new Palette("polar", new Phrase("Полярная ночь", "Polar Night"), "#68DAFF", "#265AA8", "#D1F8FF", "#C0EAFF", "#F4FEFF", "#C6ABFF", "синий голубой бирюзовый blue cyan")),
-
-            Collection.Pair("mixtape-v1", new Phrase("Микстейп", "Mixtape"), new MixtapeArt(), "музыка винил плёнка пленка кассета аудио ретро синтвейв наушники плеер эквалайзер synthwave tape cassette player vinyl music audio",
-                new Palette("neon", new Phrase("Неон", "Neon"), "#F780F1", "#803CC8", "#FFCAFC", "#E8D6FF", "#FFF3FF", "#5CF3EF", "розовый pink фиолетовый фуксия сиреневый purple fuchsia")),
-
-            Collection.Pair("panda-v1", new Phrase("Панда", "Panda"), new PandaArt(), "панда мишка бамбук листва лапки лес мята bear forest paws bamboo mint leaves",
-                new Palette("matcha", new Phrase("Матча", "Matcha"), "#91E3AA", "#2B7758", "#E0FFB1", "#C7F1DC", "#F5FFF3", "#FFABDA", "зелёный зеленый мятный green sage"))
+                new Palette("lime", new Phrase("Лайм", "Lime"), "#A2FA78", "#27866B", "#D1FF99", "#A7FAE7", "#EEFFF4", "#FF85CD", "зелёный зеленый неон green neon"))
         };
 
         public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();
@@ -71,7 +59,8 @@ namespace BowCursor
         // Restore and cleanup must still recognize files written by earlier releases.
         // These keys have no artwork, search results or export entries.
         internal static readonly string[] RetiredKeys = {
-            "koi-v1-vermilion", "koi-v1-indigo", "orbit-v1-nebula", "orbit-v1-eclipse"
+            "koi-v1-vermilion", "koi-v1-indigo", "orbit-v1-nebula", "orbit-v1-eclipse",
+            "honey-v1-nectar", "frost-v1-polar", "mixtape-v1-neon", "panda-v1-matcha"
         };
         internal static readonly string[] InstalledKeys = Palettes.Select(p => p.Key).Concat(RetiredKeys).ToArray();
 

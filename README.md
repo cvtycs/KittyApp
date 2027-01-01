@@ -14,7 +14,7 @@
 
 Each collection includes **17 cursors and 41 icons**. Customize a few folders, try a cursor set, or put together a desktop theme. You can mix cursors and icons from different collections and restore them separately.
 
-[Compare the four themes and six cursor and icon sets](docs/previews/collections.png)
+[Compare the four themes and two standalone cursor and icon sets](docs/previews/collections.png)
 
 | Full theme | Colors |
 | --- | --- |
@@ -29,10 +29,6 @@ These sets provide matching cursors and icons. Open either pack directly from th
 | --- | --- |
 | [Mono](docs/previews/mono.png) | Ink |
 | [Pixel Quest](docs/previews/pixel.png) | Lime |
-| [Honeybee](docs/previews/honey.png) | Nectar |
-| [Frost](docs/previews/frost.png) | Polar Night |
-| [Mixtape](docs/previews/mixtape.png) | Neon |
-| [Panda](docs/previews/panda.png) | Matcha |
 
 ## Choose your language
 

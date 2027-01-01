@@ -13,24 +13,36 @@ using BowCursor;
 
 static partial class Checks
 {
-    static void CollectionUi(MainWindow w, RegistryKey hive, string folder, SchemeManager manager, CompanionStartup pet)
+    static void CollectionLineup()
     {
-        var original = RegistrySnapshot.Capture(hive).Encode();
         Check(Catalog.Collections.Where(c => c.HasTheme).Select(c => c.Id)
             .SequenceEqual(new[] { "kitty-v1", "kittyapp-v1", "dota-v1", "valorant-v1" }), "Desktop theme lineup");
+        Check(Catalog.Collections.Where(c => !c.HasTheme).SelectMany(c => c.Variants).Select(p => p.Key)
+            .SequenceEqual(new[] { "mono-v1-ink", "pixel-v1-lime" }), "Standalone cursor and icon sets");
         Check(!Catalog.Palettes.Any(p => Catalog.RetiredKeys.Contains(p.Key)), "No retired packs in exports");
+        foreach (var key in new[] { "honey-v1-nectar", "frost-v1-polar", "mixtape-v1-neon", "panda-v1-matcha" })
+            Check(Catalog.RetiredKeys.Contains(key), "Keep restore support for " + key);
+        foreach (var query in new[] { "Пчёлка", "Honeybee", "Иней", "Frost", "Микстейп", "Mixtape", "Панда", "Panda" })
+            Check(!Catalog.Search(query, _ => true).Any(), "Retired search result for " + query);
         foreach (var query in new[] { "красный", "red" })
             Check(Catalog.Search(query, _ => true).SelectMany(g => g).Select(p => p.Key)
                 .SequenceEqual(new[] { "dota-v1-dire", "valorant-v1-spike" }), "Red game themes " + query);
         foreach (var query in new[] { "розовый", "pink" })
         {
             var matches = Catalog.Search(query, _ => true).ToArray();
-            foreach (string key in new[] { "kittyapp-v1-ruby", "mixtape-v1-neon" })
-                Check(matches.SelectMany(group => group).Any(p => p.Key == key), "Find updated " + key + " with " + query);
+            Check(matches.SelectMany(group => group).Any(p => p.Key == "kittyapp-v1-ruby"), "Find Rose Quartz with " + query);
             Check(!matches.Any(g => g.Key.Art is ValorantArt || g.Key.Art is DotaArt), "Game themes are no longer pink");
         }
         foreach (var query in new[] { "чб", "минимализм", "черно-белый", "чёрно-белый", "black and white" })
             Check(Catalog.Search(query, _ => true).Any(g => g.Key.Id == "mono-v1"), "Find Mono with " + query);
+        foreach (var query in new[] { "Пиксель", "Pixel Quest", "8-bit" })
+            Check(Catalog.Search(query, _ => true).Any(g => g.Key.Id == "pixel-v1"), "Find Pixel Quest with " + query);
+        Console.WriteLine("OK    Catalog: four desktop themes, Mono and Pixel Quest, retired pack search and restore keys.");
+    }
+
+    static void CollectionUi(MainWindow w, RegistryKey hive, string folder, SchemeManager manager, CompanionStartup pet)
+    {
+        var original = RegistrySnapshot.Capture(hive).Encode();
         Grid Card(Collection pack) => w.Packs.Children.Cast<Grid>().Single(c => ((Button)c.Children[0]).Tag == pack);
         foreach (var section in new[] { w.HomeTab, w.IconTab, w.CursorTab, w.ThemeTab })
         {

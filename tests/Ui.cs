@@ -51,6 +51,16 @@ static partial class Checks
         Png(w.Frame, "artifacts/" + name + ".png", (int)Math.Round(w.Frame.ActualWidth), (int)Math.Round(w.Frame.ActualHeight));
     }
 
+    // Fit all six collection cards into the catalog screenshot.
+    static void RenderCatalog(MainWindow w, string name)
+    {
+        double width = w.Width, height = w.Height;
+        w.Width = 1420; w.Height = 780;
+        RenderFrame(w, name);
+        w.Width = width; w.Height = height;
+        ProcessUi();
+    }
+
     static void UpdateUi(Func<Action, MainWindow> create, string folder)
     {
         // No real process, scheduler or network, even when running as administrator.
@@ -160,7 +170,7 @@ static partial class Checks
                 }
                 Check(w.Hub.IsVisible && !w.RestoreButton.IsEnabled && w.Logo.Source == Brand.Logo, "Initial catalog");
                 TaskbarSettingsUi(w, pet, test, original);
-                Render("KittyApp");
+                RenderCatalog(w, "KittyApp");
                 w.Width = 1480; w.Height = 894;
                 Render("WideCatalog");
                 w.Width = 755; w.Height = 565;
@@ -389,7 +399,8 @@ static partial class Checks
                 Check(!w.RestoreButton.IsEnabled && original.SequenceEqual(RegistrySnapshot.Capture(test).Encode()), "Restore from UI");
                 w.Close();
                 string favorites = Path.Combine(folder, "favorites.txt");
-                File.WriteAllLines(favorites, new[] { "kitty-v1-berry", "kitty-v1-lilac", "koi-v1", "orbit-v1" });
+                File.WriteAllLines(favorites, new[] { "kitty-v1-berry", "kitty-v1-lilac", "koi-v1", "orbit-v1",
+                    "honey-v1", "frost-v1", "mixtape-v1", "panda-v1" });
                 w = Create();
                 Press(w.OnlySaved);
                 Check(w.Packs.Children.Count == 1, "Legacy favorites merge");

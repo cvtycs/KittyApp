@@ -57,7 +57,7 @@ static partial class Checks
             w = create(null);
             Check(w.HubTitle.Text == "Collections" && w.Title == "KittyApp — Catalog" &&
                 (string)w.CollapseMenu.Content == "Collapse menu", "English interface survives reopening on Russian Windows");
-            Shot("catalog");
+            RenderCatalog(w, "English-catalog");
             foreach (string word in new[] { "Клубника", "Strawberry", "berry" })
                 Check(Catalog.Search(word, _ => true).Single().Single() == Palette.All[0], "Find the same color in either language");
             Press(w.PaletteButton);

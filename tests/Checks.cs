@@ -125,6 +125,7 @@ static partial class Checks
             if (args.Length == 1 && args[0] == "--ui") { Ui(); return 0; }
             bool headless = args.Contains("--headless");
             Updates(args.Contains("--live"));
+            CollectionLineup();
             Artwork();
             IconArtChecks();
             IconManagement();
