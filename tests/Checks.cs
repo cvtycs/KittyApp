@@ -107,6 +107,12 @@ static partial class Checks
                 return 0;
             }
             Directory.CreateDirectory("artifacts");
+            if (args.Length == 1 && args[0] == "--catalog")
+            {
+                CatalogPreview(false);
+                CatalogPreview(true);
+                return 0;
+            }
             if (args.Length == 2 && (args[0] == "--sheet" || args[0] == "--collection"))
             {
                 foreach (var color in Catalog.Collections.Single(c => c.Id == args[1]).Variants)

@@ -14,6 +14,8 @@
 
 Each collection includes **17 cursors and 41 icons**. Customize a few folders, try a cursor set, or put together a desktop theme. You can mix cursors and icons from different collections and restore them separately.
 
+[Compare all 16 new colorways in one image](docs/previews/collections.png)
+
 | Full theme | Colors |
 | --- | --- |
 | Hello Kitty | Strawberry, Cherry, Peach, Mint, Sky, Lilac |
@@ -32,6 +34,7 @@ These sets provide matching cursors and icons. Open either pack directly from th
 | [Honeybee](docs/previews/honey.png) | Nectar |
 | [Frost](docs/previews/frost.png) | Polar Night |
 | [Mixtape](docs/previews/mixtape.png) | Neon |
+| [Panda](docs/previews/panda.png) | Matcha |
 
 ## Choose your language
 

@@ -19,9 +19,11 @@ static partial class Checks
         foreach (var query in new[] { "розовый", "pink" })
         {
             var matches = Catalog.Search(query, _ => true).ToArray();
-            foreach (string key in new[] { "kittyapp-v1-ruby", "valorant-v1-spike", "koi-v1-vermilion" })
+            foreach (string key in new[] { "kittyapp-v1-ruby", "valorant-v1-spike", "koi-v1-vermilion", "mixtape-v1-neon" })
                 Check(matches.SelectMany(group => group).Any(p => p.Key == key), "Find updated " + key + " with " + query);
         }
+        foreach (var query in new[] { "чб", "минимализм", "черно-белый", "чёрно-белый", "black and white" })
+            Check(Catalog.Search(query, _ => true).Any(g => g.Key.Id == "mono-v1"), "Find Mono with " + query);
         Grid Card(Collection pack) => w.Packs.Children.Cast<Grid>().Single(c => ((Button)c.Children[0]).Tag == pack);
         foreach (var section in new[] { w.HomeTab, w.IconTab, w.CursorTab, w.ThemeTab })
         {
@@ -86,10 +88,18 @@ static partial class Checks
             Press((Button)w.ThemeTools.Children[0]);
             Check(w.Parts.Children.Count == 8 && w.GalleryCount.Text == "8 из 8", "Full theme " + pack.Title);
             RenderFrame(w, pack.Id + "-theme");
-            Press(w.ApplyButton); WaitForWork(w);
-            Press(w.ConfirmApply); WaitForWork(w);
-            Check(pet.Active == color && manager.ReadState().Active == color &&
-                new IconManager(hive, folder).Active == color, "Apply all parts " + color.Key);
+            // Recolor an already applied theme. Restoring afterwards must
+            // return to the original desktop, not the previous variant.
+            foreach (var target in pack.Variants)
+            {
+                Press(w.Swatches.Children.OfType<Button>().Single(b => b.Tag == target));
+                Check(w.Banner.ImageSource == target.Cover, "Theme cover " + target.Key);
+                Press(w.ApplyButton); WaitForWork(w);
+                Press(w.ConfirmApply); WaitForWork(w);
+                Check(pet.Active == target && manager.ReadState().Active == target && manager.HasCurrentArrow(target) &&
+                    new IconManager(hive, folder).Active == target, "Apply all parts " + target.Key);
+                Console.WriteLine("OK    UI: all eight parts applied for " + target.Label);
+            }
             if (pack.Id == "kittyapp-v1")
             {
                 var arrow = Role.All[0];

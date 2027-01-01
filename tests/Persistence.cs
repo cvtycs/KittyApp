@@ -162,6 +162,8 @@ static partial class Checks
         Verify(oldIcons, original, false);
         Verify(allPointers, Palette.All, true);
         Verify(allIcons, Palette.All, false);
+        CatalogPreview(false);
+        CatalogPreview(true);
         File.WriteAllLines("artifacts/collections.txt", Catalog.Collections
             .Where(c => c.Id != "kitty-v1").Select(c => c.Variants[0].Key));
     }

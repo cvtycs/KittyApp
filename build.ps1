@@ -33,6 +33,8 @@ try {
     Copy-Item -LiteralPath .\artifacts\Cleanup.png -Destination .\docs\screenshots\cleanup.png
     Copy-Item -LiteralPath .\artifacts\Surfaces.png -Destination .\docs\screenshots\surfaces.png
     Copy-Item -LiteralPath .\artifacts\IconArt.png -Destination .\docs\previews\icons.png
+    Copy-Item -LiteralPath .\artifacts\CatalogPreview.png -Destination .\docs\previews\collections-ru.png
+    Copy-Item -LiteralPath .\artifacts\CatalogPreview-en.png -Destination .\docs\previews\collections.png
     foreach ($key in Get-Content -LiteralPath .\artifacts\collections.txt) {
         $name = $key.Split('-')[0]
         Copy-Item -LiteralPath ".\artifacts\$key.png" -Destination ".\docs\previews\$name.png"

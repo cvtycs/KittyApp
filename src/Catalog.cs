@@ -55,7 +55,7 @@ namespace BowCursor
                 new Palette("nebula", new Phrase("Туманность", "Nebula"), "#A77AFE", "#5534AD", "#E0BBFF", "#D5D5FF", "#F8F1FF", "#75F8FA", "фиолетовый violet purple"),
                 new Palette("eclipse", new Phrase("Затмение", "Eclipse"), "#FFCC53", "#AA7029", "#FFE79C", "#FFEABC", "#FFF4DB", "#99F5FF", "жёлтый желтый золотой yellow gold")),
 
-            Collection.Pair("mono-v1", new Phrase("Моно", "Mono"), new MonoArt(), "минимализм минималистичный минимал чб чёрно-белый черно-белый монохром minimal minimalist monochrome b&w black white",
+            Collection.Pair("mono-v1", new Phrase("Моно", "Mono"), new MonoArt(), "минимализм минималистичный минимал чб чёрно-белый черно-белый монохром minimal minimalist monochrome b&w black and white black-and-white",
                 new Palette("ink", new Phrase("Тушь", "Ink"), "#FFFFFF", "#090909", "#EAEAEA", "#F8F8F8", "#FFFFFF", "#FFFFFF", "белый белая чёрный черный")),
 
             Collection.Pair("pixel-v1", new Phrase("Пиксель", "Pixel Quest"), new PixelArt(), "ретро 8-bit 8bit аркада игра слайм пиксели pixelart arcade slime retro game",
@@ -68,7 +68,10 @@ namespace BowCursor
                 new Palette("polar", new Phrase("Полярная ночь", "Polar Night"), "#68DAFF", "#265AA8", "#D1F8FF", "#C0EAFF", "#F4FEFF", "#C6ABFF", "синий голубой бирюзовый blue cyan")),
 
             Collection.Pair("mixtape-v1", new Phrase("Микстейп", "Mixtape"), new MixtapeArt(), "музыка винил плёнка пленка кассета аудио ретро синтвейв наушники плеер эквалайзер synthwave tape cassette player vinyl music audio",
-                new Palette("neon", new Phrase("Неон", "Neon"), "#F780F1", "#803CC8", "#FFCAFC", "#E8D6FF", "#FFF3FF", "#5CF3EF", "розовый pink фиолетовый фуксия сиреневый purple fuchsia"))
+                new Palette("neon", new Phrase("Неон", "Neon"), "#F780F1", "#803CC8", "#FFCAFC", "#E8D6FF", "#FFF3FF", "#5CF3EF", "розовый pink фиолетовый фуксия сиреневый purple fuchsia")),
+
+            Collection.Pair("panda-v1", new Phrase("Панда", "Panda"), new PandaArt(), "панда мишка бамбук листва лапки лес мята bear forest paws bamboo mint leaves",
+                new Palette("matcha", new Phrase("Матча", "Matcha"), "#91E3AA", "#2B7758", "#E0FFB1", "#C7F1DC", "#F5FFF3", "#FFABDA", "зелёный зеленый мятный green sage"))
         };
 
         public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();
