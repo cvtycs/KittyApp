@@ -31,6 +31,7 @@
 | [Пиксель](docs/previews/pixel.png) | Лайм |
 | [Пчёлка](docs/previews/honey.png) | Нектар |
 | [Иней](docs/previews/frost.png) | Полярная ночь |
+| [Микстейп](docs/previews/mixtape.png) | Неон |
 
 ## Как выбрать язык
 

@@ -31,6 +31,7 @@ These sets provide matching cursors and icons. Open either pack directly from th
 | [Pixel Quest](docs/previews/pixel.png) | Lime |
 | [Honeybee](docs/previews/honey.png) | Nectar |
 | [Frost](docs/previews/frost.png) | Polar Night |
+| [Mixtape](docs/previews/mixtape.png) | Neon |
 
 ## Choose your language
 
