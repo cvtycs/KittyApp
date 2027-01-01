@@ -37,7 +37,11 @@ namespace BowCursor
 
             new Collection("dota-v1", "Dota 2", new DotaArt(), "dota2 дота дота2 древние руны ancients defense",
                 new Palette("dire", new Phrase("Силы Тьмы", "Dire"), "#FF5636", "#9B1C1B", "#FFB381", "#FFD2A0", "#FFF4D9", "#F8B24D"),
-                new Palette("radiant", new Phrase("Силы Света", "Radiant"), "#3CDBB0", "#126856", "#AEFFCF", "#BFFFE0", "#EFFFF4", "#F5C561"))
+                new Palette("radiant", new Phrase("Силы Света", "Radiant"), "#3CDBB0", "#126856", "#AEFFCF", "#BFFFE0", "#EFFFF4", "#F5C561")),
+
+            new Collection("valorant-v1", "VALORANT", new ValorantArt(), "валорант валик valo riot райот агент agent прицел",
+                new Palette("spike", new Phrase("Спайк", "Spike"), "#FF4655", "#B32646", "#FFB9AD", "#FFDBD5", "#FFF4EC", "#5BF8E2"),
+                new Palette("wind", new Phrase("Попутный ветер", "Tailwind"), "#44E4DF", "#14698A", "#ADFFF5", "#CDFAFF", "#F1FEFF", "#FF5C74"))
         };
 
         public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();
