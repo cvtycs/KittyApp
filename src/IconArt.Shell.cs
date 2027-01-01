@@ -48,7 +48,7 @@ namespace BowCursor
                         {
                             Card(-38, -39, 76, 78, 7, milk);
                             Card(-30, -31, 60, 53, 4, Fade(p.Tint, p.Soft, 70), false);
-                            d.Oval(14, -17, 7, 7, Gold, line, 2.8);
+                            d.Oval(14, -17, 7, 7, Highlight, line, 2.8);
                             d.Path("M-30 6 L-13 -13 L5 7 L14 -3 L30 14 V22 H-30Z", candy, line, pen);
                         });
                         Mark(71, 70, 50, 12);
@@ -64,14 +64,14 @@ namespace BowCursor
                     case "music":
                         Shape("M30 64 V28 Q30 22 36 21 L80 10 Q86 9 86 15 V66 C86 81 53 89 53 72 Q53 58 74 57 V34 L42 42 V77 C42 93 8 100 8 82 Q8 67 30 64Z", candy);
                         Gloss("M39 29 L77 19");
-                        if (classic) d.Heart(15, 42, 16, -18, Gold, line, 5);
+                        if (classic) d.Heart(15, 42, 16, -18, Highlight, line, 5);
                         else d.Sparkle(15, 42, 16, -10, p.Accent, line);
                         Charm(65, 53, 39, 20);
                         break;
                     case "control":
                         Card(7, 13, 86, 74, 12, milk);
                         d.Stroke("M20 33 H80 M20 51 H80 M20 69 H80", line, pen);
-                        d.Oval(34, 33, 7, 7, Gold, line, pen);
+                        d.Oval(34, 33, 7, 7, Highlight, line, pen);
                         d.Oval(66, 51, 7, 7, p.Soft, line, pen);
                         Charm(40, 69, 37, -8);
                         break;
@@ -83,7 +83,7 @@ namespace BowCursor
                         break;
                     case "windows":
                         Card(8, 8, 38, 38, 6, candy);
-                        Card(54, 8, 38, 38, 6, Fade(Lemon, Gold, 68));
+                        Card(54, 8, 38, 38, 6, Fade(Lemon, Highlight, 68));
                         Card(8, 54, 38, 38, 6, Fade(Sky, Blue, 68));
                         Card(54, 54, 38, 38, 6, Fade(p.Soft, p.Dark, 68));
                         Mark(50, 50, 57);
@@ -107,7 +107,7 @@ namespace BowCursor
                         Shape("M8 52 C7 24 29 8 51 9 C76 9 94 29 93 49 C92 61 86 67 75 66 C59 64 55 68 60 79 C63 87 55 95 39 90 C21 85 9 71 8 52Z", milk);
                         d.Oval(26, 61, 8, 8, Violet, line, 3.2);
                         d.Oval(27, 38, 8, 8, Lagoon, line, 3.2);
-                        d.Oval(46, 26, 8, 8, Gold, line, 3.2);
+                        d.Oval(46, 26, 8, 8, Highlight, line, 3.2);
                         d.Oval(68, 32, 8, 8, p.Main, line, 3.2);
                         Mark(60, 63, 53, -11);
                         break;
@@ -115,7 +115,7 @@ namespace BowCursor
                         Card(16, 7, 68, 86, 10, candy);
                         Card(25, 16, 50, 22, 4, milk, false);
                         for (int i = 0; i < 9; i++)
-                            d.Oval(32 + i % 3 * 18, 50 + i / 3 * 15, 5, 5, i % 3 == 2 ? Gold : White, line, 2.5);
+                            d.Oval(32 + i % 3 * 18, 50 + i / 3 * 15, 5, 5, i % 3 == 2 ? Highlight : White, line, 2.5);
                         Charm(72, 24, 39, 17);
                         break;
                     case "mail":

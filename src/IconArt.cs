@@ -91,6 +91,7 @@ namespace BowCursor
             Brush Wine => classic ? Pastel.Wine : p.Dark;
             Brush Cream => classic ? Pastel.Cream : p.Mist;
             Brush Coral => classic ? Pastel.Coral : p.Accent;
+            Brush Highlight => classic ? Gold : p.Accent;
             readonly Ink d;
             readonly Palette p;
             readonly Brush line, candy, milk;

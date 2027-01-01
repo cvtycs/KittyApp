@@ -32,20 +32,24 @@ namespace BowCursor
             new Palette("lilac", Strings.Lilac, "#AC7BFF", "#7C42D3", "#D1B3FF", "#E0D2FF", "#F5EFFF")),
 
             new Collection("kittyapp-v1", "KittyApp", new KittyAppArt(), "kittyex playerok котёнок котенок котик киттиапп маскот kitten cat chrome gothic готика",
-                new Palette("silver", new Phrase("Серебро", "Silver"), "#C1CEE4", "#61718F", "#F8FCFF", "#E2E9F5", "#F8FAFF", "#F32946"),
-                new Palette("ruby", new Phrase("Рубин", "Ruby"), "#FF3556", "#AB103A", "#FF9FA9", "#FFD3DD", "#FFF4F6", "#E2EBFF")),
+                new Palette("silver", new Phrase("Серебро", "Silver"), "#C1CEE4", "#61718F", "#F8FCFF", "#E2E9F5", "#F8FAFF", "#FF91D5"),
+                new Palette("ruby", new Phrase("Розовый кварц", "Rose Quartz"), "#FF94D8", "#B4459A", "#FFDBF5", "#FFE1F4", "#FFFAFD", "#E2EBFF", "pink розовый пинк")),
 
             new Collection("dota-v1", "Dota 2", new DotaArt(), "dota2 дота дота2 древние руны ancients defense",
-                new Palette("dire", new Phrase("Силы Тьмы", "Dire"), "#FF5636", "#9B1C1B", "#FFB381", "#FFD2A0", "#FFF4D9", "#F8B24D"),
-                new Palette("radiant", new Phrase("Силы Света", "Radiant"), "#3CDBB0", "#126856", "#AEFFCF", "#BFFFE0", "#EFFFF4", "#F5C561")),
+                new Palette("dire", new Phrase("Силы Тьмы", "Dire"), "#BA74FF", "#682CAA", "#EDC2FF", "#F0D8FF", "#FCF2FF", "#FFCF68", "фиолетовый violet purple"),
+                new Palette("radiant", new Phrase("Силы Света", "Radiant"), "#3CDBB0", "#126856", "#AEFFCF", "#BFFFE0", "#EFFFF4", "#F5C561", "зелёный зеленый green")),
 
             new Collection("valorant-v1", "VALORANT", new ValorantArt(), "валорант валик valo riot райот агент agent прицел",
-                new Palette("spike", new Phrase("Спайк", "Spike"), "#FF4655", "#B32646", "#FFB9AD", "#FFDBD5", "#FFF4EC", "#5BF8E2"),
-                new Palette("wind", new Phrase("Попутный ветер", "Tailwind"), "#44E4DF", "#14698A", "#ADFFF5", "#CDFAFF", "#F1FEFF", "#FF5C74")),
+                new Palette("spike", new Phrase("Спайк", "Spike"), "#FF70CE", "#B43993", "#FFB6EA", "#FFDEF3", "#FFF2FB", "#5BF8E2", "pink розовый пинк"),
+                new Palette("wind", new Phrase("Попутный ветер", "Tailwind"), "#44E4DF", "#14698A", "#ADFFF5", "#CDFAFF", "#F1FEFF", "#FF95D8", "бирюзовый cyan teal")),
 
             new Collection("koi-v1", new Phrase("Сад кои", "Koi Garden"), new KoiArt(), "рыба карп пруд япония лотос сад fish carp japan lotus pond",
-                new Palette("vermilion", new Phrase("Киноварь", "Vermilion"), "#FF7553", "#BC3337", "#FFB48C", "#FFD3B8", "#FFF4E4", "#45D9BD"),
-                new Palette("indigo", new Phrase("Индиго", "Indigo"), "#6F89EF", "#374690", "#B6CDFF", "#D0DFFF", "#F2F5FF", "#FFB444"))
+                new Palette("vermilion", new Phrase("Сакура", "Sakura"), "#FF9DD4", "#BE529C", "#FFD1EE", "#FFDDF0", "#FFF2FB", "#45D9BD", "pink розовый пинк"),
+                new Palette("indigo", new Phrase("Индиго", "Indigo"), "#6F89EF", "#374690", "#B6CDFF", "#D0DFFF", "#F2F5FF", "#FFCB64", "синий blue")),
+
+            new Collection("orbit-v1", new Phrase("Орбита", "Orbit"), new OrbitArt(), "космос планета звёзды звезды космонавт ракета космический space astronaut stars rocket saturn",
+                new Palette("nebula", new Phrase("Туманность", "Nebula"), "#A77AFE", "#5534AD", "#E0BBFF", "#D5D5FF", "#F8F1FF", "#75F8FA", "фиолетовый violet purple"),
+                new Palette("eclipse", new Phrase("Затмение", "Eclipse"), "#FFCC53", "#AA7029", "#FFE79C", "#FFEABC", "#FFF4DB", "#99F5FF", "жёлтый желтый золотой yellow gold"))
         };
 
         public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();
@@ -56,7 +60,7 @@ namespace BowCursor
             return Collections.Where(include).SelectMany(c => c.Variants)
                 .Where(p => words.All(word =>
                     (p.Owner.Name.Russian + " " + p.Owner.Name.English + " " + p.Owner.Keywords + " " +
-                     p.ColorName.Russian + " " + p.ColorName.English + " " + p.Key).IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0))
+                     p.ColorName.Russian + " " + p.ColorName.English + " " + p.Keywords + " " + p.Key).IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0))
                 .GroupBy(p => p.Owner).ToArray();
         }
     }

@@ -11,7 +11,7 @@ namespace BowCursor
         static readonly Brush Jade = Color("#46B49B");
         static readonly Brush Leaf = Color("#186D68");
         static readonly Brush Foam = Color("#91F3E2");
-        static readonly Brush Blush = Color("#FFC9CC");
+        static readonly Brush Blush = Color("#FFD1EB");
         static readonly Brush Pearl = Color("#FFFAE9");
 
         // A curved spine, forked tail and two overlapping fins.
@@ -136,7 +136,7 @@ namespace BowCursor
             d.At(877, 160, 1.13, -24, () => Pad(d));
             d.At(920, 121, .62, 33, () => Pad(d));
             d.At(728, 74, 1.36, -42, () => Fish(d, p.Main, p.Dark, true));
-            d.At(666, 124, 1.19, 138, () => Fish(d, Gold, Color("#B75829"), true));
+            d.At(666, 124, 1.19, 138, () => Fish(d, Gold, Color("#996B2E"), true));
             d.At(495, 41, .67, -10, () => Lotus(d, Blush, p.Main));
             d.At(869, 143, .66, 18, () => Lotus(d, Blush, p.Main));
             d.At(564, 160, .38, -20, () => Lotus(d, Blush, p.Main));

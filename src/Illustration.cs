@@ -6,7 +6,7 @@ namespace BowCursor
 {
     internal sealed class Palette
     {
-        public readonly string Id;
+        public readonly string Id, Keywords;
         internal readonly Phrase ColorName;
         public string Name => ColorName.Text;
         public readonly Brush Main, Dark, Soft, Tint, Mist, Accent;
@@ -14,14 +14,16 @@ namespace BowCursor
         public Collection Owner { get; internal set; }
         public PackArt Art => Owner.Art;
         public string Key => Owner.Id + "-" + Id;
-        public string Folder => Owner.Name.English + " - " + Id + "/";
+        // The published keys stay stable even when a color is renamed.
+        public string Folder => Owner.Name.English + " - " + (Art is HelloKittyArt ? Id : ColorName.English) + "/";
         public string Label => Owner.Title + " · " + Name;
         readonly Lazy<ImageSource> cover;
         public ImageSource Cover => cover.Value;
 
-        internal Palette(string id, Phrase name, string main, string dark, string soft, string tint, string mist, string accent = "#FFCE45")
+        internal Palette(string id, Phrase name, string main, string dark, string soft, string tint, string mist,
+            string accent = "#FFCE45", string keywords = "")
         {
-            Id = id; ColorName = name;
+            Id = id; ColorName = name; Keywords = keywords;
             Main = Ink.Color(main); Dark = Ink.Color(dark); Soft = Ink.Color(soft);
             Tint = Ink.Color(tint); Mist = Ink.Color(mist);
             Accent = Ink.Color(accent);

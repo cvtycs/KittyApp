@@ -17,10 +17,11 @@ Each collection includes **17 cursors and 41 icons**. Customize a few folders, t
 | Collection | Colors |
 | --- | --- |
 | Hello Kitty | Strawberry, Cherry, Peach, Mint, Sky, Lilac |
-| [KittyApp](docs/previews/kittyapp.png) | Silver, Ruby |
+| [KittyApp](docs/previews/kittyapp.png) | Silver, Rose Quartz |
 | [Dota 2](docs/previews/dota.png) | Dire, Radiant |
 | [VALORANT](docs/previews/valorant.png) | Spike, Tailwind |
-| [Koi Garden](docs/previews/koi.png) | Vermilion, Indigo |
+| [Koi Garden](docs/previews/koi.png) | Sakura, Indigo |
+| [Orbit](docs/previews/orbit.png) | Nebula, Eclipse |
 
 ## Choose your language
 
@@ -41,7 +42,7 @@ Want more room for the gallery? Choose **Collapse menu** at the bottom of the si
 ## Get started
 
 1. Run [KittyApp.exe](https://github.com/cvtycs/KittyApp/releases/latest/download/KittyApp.exe) from your regular Windows account. Choose **Install and open** to install it for your account and add shortcuts to the desktop and Start menu.
-2. Open **Catalog**, press **Ctrl+F**, and try searching for `lilac` or `strawberry`. Open the matching collection to see that color selected. Click the heart to save the collection to **Favorites**.
+2. Open **Catalog**, press **Ctrl+F**, and try searching for `pink`, `lilac` or `strawberry`. Open the matching collection to see that color selected. Click the heart to save the collection to **Favorites**.
 3. Pick a section under the cover. You can browse colors and previews without changing Windows. For example, **Apply cursors** applies the cursor set.
 
 | Open | What you can do |

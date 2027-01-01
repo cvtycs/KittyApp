@@ -50,6 +50,7 @@ namespace BowCursor
         readonly List<Cursor> cursors = new List<Cursor>();
         readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         DesktopState desktop;
+        bool currentArrow;
         Palette selected;
         int baseSize, pendingSize, detail;
         bool dark = true, hotspots, busy, ready;
@@ -372,7 +373,12 @@ namespace BowCursor
 
         DesktopState GetDesktop()
         {
-            try { return manager.ReadState(); }
+            try
+            {
+                var state = manager.ReadState();
+                currentArrow = state.Active != null && manager.HasCurrentArrow(state.Active);
+                return state;
+            }
             catch (Exception e)
             {
                 Info(Strings.ReadWindowsFailed, e.Message);
@@ -391,7 +397,7 @@ namespace BowCursor
             if (WithIcons) { DisplayIconStatus(); return; }
             bool installed = desktop?.Active != null;
             bool saved = desktop?.CanRestore == true;
-            bool matches = desktop?.Active == selected && desktop.Size == baseSize && desktop.SavedForLogin;
+            bool matches = desktop?.Active == selected && desktop.Size == baseSize && desktop.SavedForLogin && currentArrow;
             string current = desktop?.Scheme ?? Strings.NoAccess;
             if (current == "Windows Default" || current == "Windows Aero") current = Strings.DefaultCursors;
             if (installed) current = desktop.Active.Label;

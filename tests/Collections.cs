@@ -15,6 +15,12 @@ static partial class Checks
     static void CollectionUi(MainWindow w, RegistryKey hive, string folder, SchemeManager manager, CompanionStartup pet)
     {
         var original = RegistrySnapshot.Capture(hive).Encode();
+        foreach (var query in new[] { "розовый", "pink" })
+        {
+            var matches = Catalog.Search(query, _ => true).ToArray();
+            foreach (string key in new[] { "kittyapp-v1-ruby", "valorant-v1-spike", "koi-v1-vermilion" })
+                Check(matches.SelectMany(group => group).Any(p => p.Key == key), "Find updated " + key + " with " + query);
+        }
         Grid Card(Collection pack) => w.Packs.Children.Cast<Grid>().Single(c => ((Button)c.Children[0]).Tag == pack);
         foreach (var pack in Catalog.Collections.Where(c => c.Id != "kitty-v1"))
         {
@@ -53,6 +59,15 @@ static partial class Checks
             Press(w.ConfirmApply); WaitForWork(w);
             Check(pet.Active == color && manager.ReadState().Active == color &&
                 new IconManager(hive, folder).Active == color, "Apply all parts " + color.Key);
+            if (pack.Id == "kittyapp-v1")
+            {
+                var arrow = Role.All[0];
+                var file = manager.PathFor(color, arrow);
+                File.WriteAllBytes(file, CursorFiles.Encode(arrow, Palette.All[1]));
+                Check(manager.ReadState().Active == color && !manager.HasCurrentArrow(color), "Recognize earlier artwork under the same key");
+                manager.Apply(color, 32, CursorFiles.Pack(color));
+                Check(manager.HasCurrentArrow(color), "Reapply the updated artwork without changing its key");
+            }
             Press(w.RestoreButton); WaitForWork(w);
             Check(!w.RestoreButton.IsEnabled && pet.Active == null && original.SequenceEqual(RegistrySnapshot.Capture(hive).Encode()),
                 "Restore " + color.Key);

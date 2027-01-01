@@ -13,7 +13,7 @@ namespace BowCursor
         static readonly DrawingGroup Necklace = Draw(NecklaceArt);
         static readonly DrawingGroup Edge = Draw(EdgeArt);
         internal static readonly DrawingGroup Cross = Draw(CrossArt);
-        internal static readonly DrawingGroup Heart = Draw(HeartArt);
+        static readonly DrawingGroup Heart = Draw(HeartArt);
         internal static readonly DrawingGroup Star = Draw(StarArt);
         readonly VisualCollection children;
         readonly DrawingVisual strands = new DrawingVisual();

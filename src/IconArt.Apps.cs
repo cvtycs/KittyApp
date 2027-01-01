@@ -61,7 +61,7 @@ namespace BowCursor
                     case "chrome":
                         Disc(candy);
                         // The three arms meet tangentially under the centre portrait.
-                        d.Path("M50 28 H87 A43 43 0 0 1 50.5 93 L69 61 L50 50Z", Fade(Lemon, Gold, 80));
+                        d.Path("M50 28 H87 A43 43 0 0 1 50.5 93 L69 61 L50 50Z", Fade(Lemon, Highlight, 80));
                         d.Path("M69 61 L50.5 93 A43 43 0 0 1 12.5 29 L31 61 L50 50Z", Fade(Lagoon, Sky, 80));
                         d.Stroke("M12.5 29 L31 61 M50 28 H87 M69 61 L50.5 93", line, pen);
                         d.Oval(50, 50, 43, 43, null, line, pen);
@@ -105,7 +105,7 @@ namespace BowCursor
                         d.Oval(65, 51, 7.5, 10, White, line, 3.4);
                         if (classic)
                         {
-                            d.Oval(50, 60, 4.5, 3, Gold, line, 2.2);
+                            d.Oval(50, 60, 4.5, 3, Highlight, line, 2.2);
                             if (detail) d.Stroke("M15 54 L21 55 M16 64 L22 62 M85 54 L79 55 M84 64 L78 62", line, 3);
                         }
                         Charm(67, 24, 42, 16);

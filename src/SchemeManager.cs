@@ -58,6 +58,21 @@ namespace BowCursor
         string ThemeDir(Palette p) => Path.Combine(folder, "Themes", p.Key);
         internal string PathFor(Palette p, Role r) => Path.Combine(ThemeDir(p), r.FileName);
 
+        // A palette can receive new artwork without changing the saved scheme
+        // or its file paths. Let the user reapply it after an update.
+        internal bool HasCurrentArrow(Palette p)
+        {
+            try
+            {
+                var arrow = Role.All[0];
+                var file = new FileInfo(PathFor(p, arrow));
+                if (!file.Exists) return false;
+                var current = CursorFiles.Encode(arrow, p);
+                return file.Length == current.Length && File.ReadAllBytes(file.FullName).SequenceEqual(current);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return false; }
+        }
+
         public DesktopState ReadState()
         {
             var state = new DesktopState { CanRestore = File.Exists(BackupPath), Size = 32, Scheme = "Windows" };

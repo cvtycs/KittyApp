@@ -7,12 +7,12 @@ namespace BowCursor
     internal sealed class KittyAppArt : PackArt
     {
         public KittyAppArt() : base("#12131D") { }
-        static readonly Brush Stitch = Color("#ED071B");
+        static readonly Brush Stitch = Color("#FB60B9");
         static readonly Brush Shadow = Color("#E3E3E6");
         static Brush Steel => WindowJewelry.Steel;
 
         // Original paths from KittyExPlayerok's white-cat-regular.svg.
-        // Keep the stitched X red in both colorways, like the app icon.
+        // The theme uses a pink stitch while the app keeps its original icon.
         public override void Emblem(Ink d, bool detail)
         {
             d.At(-48, -50, 1.0 / 13, 0, () =>
@@ -59,7 +59,8 @@ namespace BowCursor
             d.At(308, 0, 1.7, 0, () =>
             {
                 WindowJewelry.Strand(dc, "M0 -18 Q91 95 177 -18 Q285 68 374 -13", "M26 -7 Q106 65 177 -18 Q286 53 372 -13", 65);
-                d.At(90, 38, 1.32, 0, () => dc.DrawDrawing(WindowJewelry.Heart));
+                d.Oval(90, 42, 3, 4, null, Steel, 1.6);
+                Charm(d, 90, 57, 32);
                 d.At(145, 15, 1.25, 0, () => dc.DrawDrawing(WindowJewelry.Cross));
                 d.At(279, 24, 1.2, 0, () => dc.DrawDrawing(WindowJewelry.Star));
             });
