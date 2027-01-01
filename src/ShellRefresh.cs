@@ -110,7 +110,7 @@ namespace BowCursor
             if (full || restoredRoles.Count != 0)
                 foreach (var path in Links(common, 6, true))
                 {
-                    var role = AppRole(Path.GetFileNameWithoutExtension(path));
+                    var role = ShortcutRole(path, Path.GetFileNameWithoutExtension(path));
                     if (role == "app" || (!full && !restoredRoles.Contains(role))) continue;
                     send(ShellChange.UpdateItem, path);
                     dirs.Add(Path.GetDirectoryName(path));

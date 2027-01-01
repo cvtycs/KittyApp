@@ -12,7 +12,9 @@
 
 ![KittyApp collections with direct links to cursors, icons and themes](docs/screenshots/en/catalog.png)
 
-Each collection includes **17 cursors and 41 icons**. Customize a few folders, try a cursor set, or put together a desktop theme. You can mix cursors and icons from different collections and restore them separately.
+Each collection includes **17 cursors and 60 icons**. Customize a few folders, try a cursor set, or put together a desktop theme. You can mix cursors and icons from different collections and restore them separately.
+
+On the confirmation screen, you can select folders on your desktop and Windows shortcuts up to two folders deep. KittyApp recognizes many renamed shortcuts by the program they point to. You can also create personal Start menu copies of shared shortcuts while keeping the originals intact.
 
 [Compare the four themes and two standalone cursor and icon sets](docs/previews/collections.png)
 

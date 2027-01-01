@@ -24,7 +24,13 @@ namespace BowCursor
             ("paint","Paint"), ("calculator",Strings.Calculator), ("mail",Strings.Mail),
             ("word","Word"), ("excel","Excel"), ("powerpoint","PowerPoint"), ("store","Microsoft Store"),
             ("clock",Strings.Clock), ("spotify","Spotify"), ("notion","Notion"), ("happ","Happ"),
-            ("xampp","XAMPP"), ("codex","Codex"), ("obs","OBS Studio"), ("chatgpt","ChatGPT"), ("app",Strings.Apps)
+            ("xampp","XAMPP"), ("codex","Codex"), ("obs","OBS Studio"), ("chatgpt","ChatGPT"), ("app",Strings.Apps),
+            ("epic","Epic Games Launcher"), ("riot","Riot Client"), ("valorant","VALORANT"), ("dota","Dota 2"),
+            ("roblox","Roblox"), ("genshin","Genshin Impact"), ("ubisoft","Ubisoft Connect"), ("faceit","FACEIT AC"),
+            ("exitlag","ExitLag"), ("flydigi","Flydigi Space Station"), ("nvidia","NVIDIA App"),
+            ("nvidia-control",new Phrase("Панель управления NVIDIA","NVIDIA Control Panel")),
+            ("rave","Rave"), ("zoom","Zoom Workplace"), ("git","Git"), ("python","Python"),
+            ("visualstudio","Visual Studio"), ("winrar","WinRAR"), ("netbird","NetBird")
         };
         public static readonly string[] Roles = Catalog.Select(pair => pair.Key).ToArray();
         public static string Label(string role) => role == "hub" ? "KittyApp" :

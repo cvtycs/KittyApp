@@ -21,6 +21,12 @@ namespace BowCursor
             if (package > 0 && key.IndexOf('!', package) > 0) key = key.Substring(0, package);
             if (key.StartsWith("msedge.", StringComparison.Ordinal)) return "edge";
             if (key.StartsWith("chrome.", StringComparison.Ordinal)) return "chrome";
+            if (key.StartsWith("visualstudio.", StringComparison.Ordinal) && key.Length == 21 &&
+                uint.TryParse(key.Substring(13), System.Globalization.NumberStyles.HexNumber,
+                    System.Globalization.CultureInfo.InvariantCulture, out _)) return "visualstudio";
+            const string python = "pythonsoftwarefoundation.python.";
+            if (key.StartsWith(python, StringComparison.Ordinal) && Version.TryParse(key.Substring(python.Length), out _))
+                return "python";
             string known = Match(key);
             if (known != null || string.IsNullOrEmpty(label)) return known;
             string name = label.Split('\n', '\r')[0].Trim().ToLowerInvariant();
@@ -34,6 +40,34 @@ namespace BowCursor
         {
             switch (value)
             {
+                case "epicgameslauncher": case "epic games launcher": return "epic";
+                case "riotclientservices": case "riot client": return "riot";
+                case "valorant": case "valorant-win64-shipping": return "valorant";
+                case "dota": case "dota 2": case "dota2": return "dota";
+                case "roblox": case "com.roblox.player": case "robloxplayerbeta": case "roblox player":
+                case "robloxcorporation.roblox": return "roblox";
+                case "genshin impact": case "genshinimpact": return "genshin";
+                case "ubisoftconnect": case "ubisoft connect": case "upc": return "ubisoft";
+                case "faceit ac": case "faceitclient": case "faceit anti-cheat": return "faceit";
+                case "exitlag": return "exitlag";
+                case "flydigispacestation": case "flydigi space station": return "flydigi";
+                case "com.nvidia.nvapp": case "nvidia app": case "nvidiaapp": return "nvidia";
+                case "nvidiacorp.nvidiacontrolpanel": case "nvidia control panel":
+                case "панель управления nvidia": case "nvcplui": return "nvidia-control";
+                case "rave": case "io.rave.desktop": return "rave";
+                case "zoom": case "zoom workplace": case "zoom.us.zoom video meetings": return "zoom";
+                case "git": case "git gui": case "git-gui": case "git bash": case "git-bash": case "git cmd":
+                case "git-cmd": return "git";
+                case "python": case "pythonw": return "python";
+                case "visual studio": case "visual studio 2019": case "visual studio 2022":
+                case "visual studio 2026": case "devenv": return "visualstudio";
+                case "winrar": case "winrar.exe": return "winrar";
+                case "netbird": case "netbird-ui": return "netbird";
+                case "calc": return "calculator";
+                case "wt": case "cmd": case "pwsh": case "powershell": case "windows powershell": return "terminal";
+                case "control": case "control panel": case "панель управления": return "control";
+                case "discordptb": case "discordcanary": case "discord ptb": case "discord canary": return "discord";
+                case "code - insiders": case "visual studio code - insiders": return "vscode";
                 case "microsoft.windows.explorer": case "explorer": case "file explorer": case "проводник": return "explorer";
                 case "systemsettings": case "windows.immersivecontrolpanel": case "settings": case "параметры": return "settings";
                 case "microsoft.windowsstore": case "microsoft store": case "магазин microsoft": return "store";

@@ -138,6 +138,27 @@ static partial class Checks
                     "Restore the original shortcut after moving it back");
                 PinnedFolderIcons(test, folder, simulation, palette, pack);
                 KnownFolderIcons(test, folder, simulation, palette, pack);
+                var nested = Link(@"Desktop\Games\Online", "Play", @"C:\Games\RobloxPlayerBeta.exe", "");
+                var duplicate = Link(@"Desktop\Games", "Play", @"C:\Games\WinRAR.exe", "");
+                var customStart = Link("Programs", "My IDE", @"C:\Editor\devenv.exe", "");
+                var beforeNested = File.ReadAllBytes(nested);
+                var untouched = File.ReadAllBytes(duplicate);
+                var initialStart = File.ReadAllBytes(customStart);
+                var choices = manager.DescribeTargets();
+                var games = choices.Single(s => s.EndsWith(@"Desktop\Games"));
+                var play = choices.Single(s => s.EndsWith(@"Games\Online\Play"));
+                Check(manager.NeedsOptIn(games) && manager.NeedsOptIn(play) &&
+                    choices.Any(s => s.EndsWith(@"Games\Play")), "Nested labels and optional desktop folders");
+                var gamesIni = Path.Combine(simulation, @"Desktop\Games\desktop.ini");
+                Check(manager.ApplySelected(palette, new HashSet<string> { games, play, "Пуск · My IDE" }) == 3 &&
+                    File.Exists(gamesIni) && untouched.SequenceEqual(File.ReadAllBytes(duplicate)), "Only selected nested links");
+                using (var game = new ShellShortcut(nested))
+                using (var ide = new ShellShortcut(customStart))
+                    Check(game.IconLocation.EndsWith("roblox.ico,0") && ide.IconLocation.EndsWith("visualstudio.ico,0"),
+                        "Renamed desktop and Start targets");
+                new IconManager(test, folder).Restore();
+                Check(!File.Exists(gamesIni) && beforeNested.SequenceEqual(File.ReadAllBytes(nested)) &&
+                    initialStart.SequenceEqual(File.ReadAllBytes(customStart)), "Restore nested selection after restart");
                 var renamedPin = Link("Taskbar", "My custom pin");
                 var originalPin = File.ReadAllBytes(renamedPin);
                 string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
@@ -251,7 +272,7 @@ static partial class Checks
             && File.ReadAllText(added).Contains("folder.ico,0") && File.ReadAllText(config).Contains("FolderType=Generic"),
             "Shell attributes, Unicode and existing sections");
         var reopened = new IconManager(test, folder); // user has unpinned both and restarted
-        Check(!reopened.DescribeTargets().Any(s => s.Contains("Example")), "Former pins are restore-only");
+        Check(!reopened.DescribeTargets().Any(s => s.EndsWith(plain) || s.EndsWith(custom)), "Former pins are restore-only");
         reopened.Restore();
         Check(!File.Exists(added) && File.GetAttributes(plain) == flags && File.GetAttributes(config) == iniFlags &&
             File.ReadAllBytes(config).SequenceEqual(bytes), "Restore unpinned folders and exact file flags");
@@ -289,7 +310,7 @@ static partial class Checks
         using (var key = test.CreateSubKey(Key("Downloads")))
             key.SetValue("", @"%WINDIR%\previous.ico,0", RegistryValueKind.ExpandString);
         var manager = new IconManager(test, folder);
-        var selection = new HashSet<string>(manager.DescribeTargets(IconManager.Group.Folders));
+        var selection = new HashSet<string>(manager.DescribeTargets(IconManager.Group.Folders).Where(s => !manager.NeedsOptIn(s)));
         Check(selection.Count == 6 && manager.Apply(palette, pack, selection) == 6, "One choice per physical and virtual folder pair");
         foreach (var name in folders.Keys)
         {

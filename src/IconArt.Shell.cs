@@ -11,6 +11,7 @@ namespace BowCursor
             public void Draw(string role)
             {
                 iconRole = role;
+                if (DrawAdditionalApp(role)) return;
                 if (p.Art.DrawIcon(d, role, detail)) return;
                 switch (role)
                 {

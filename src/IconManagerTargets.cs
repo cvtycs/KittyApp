@@ -158,7 +158,7 @@ namespace BowCursor
             return ShellIconMap.Role(id);
         }
 
-        // A renamed pin can still point directly at a known program. Read
+        // A renamed shortcut can still point directly at a known program. Read
         // its raw target without launching it or resolving missing targets.
         static string ShortcutRole(string path, string name)
         {
@@ -202,7 +202,7 @@ namespace BowCursor
             return file.Exists && file.Length <= 512 * 1024 && (includeReadOnly || !file.IsReadOnly);
         }
 
-        static IEnumerable<string> Links(string directory, int depth, bool includeReadOnly = false)
+        static IEnumerable<string> Links(string directory, int depth, bool includeReadOnly = false, bool visibleOnly = false)
         {
             if (!Local(directory)) yield break;
             string[] files, subdirs;
@@ -222,7 +222,15 @@ namespace BowCursor
             {
                 var name = Path.GetFileName(sub).ToLowerInvariant();
                 if (name == "startup" || name == "автозагрузка" || name == "kittyapp") continue;
-                foreach (string file in Links(sub, depth - 1, includeReadOnly)) yield return file;
+                if (visibleOnly)
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(sub) & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { continue; }
+                }
+                foreach (string file in Links(sub, depth - 1, includeReadOnly, visibleOnly)) yield return file;
             }
         }
 
@@ -249,7 +257,8 @@ namespace BowCursor
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             void Personal(string location, string dir, int depth = 0, bool taskbar = false, bool implicitPins = false)
             {
-                var files = Links(dir, depth, checkReferences);
+                bool onDesktop = dir == desktop;
+                var files = Links(dir, depth, checkReferences, onDesktop && !checkReferences);
                 if (implicitPins) files = files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase);
                 foreach (var path in files)
                 {
@@ -260,6 +269,8 @@ namespace BowCursor
                     if (!seen.Add(path)) continue;
                     var name = Path.GetFileNameWithoutExtension(path);
                     var label = location + " · " + name;
+                    bool nested = onDesktop && !string.Equals(Path.GetDirectoryName(path), dir, StringComparison.OrdinalIgnoreCase);
+                    if (nested) label = location + " · " + Path.ChangeExtension(path.Substring(dir.Length + 1), null);
                     if (implicitPins)
                     {
                         string prefix = label + " (дополнительный ярлык";
@@ -267,10 +278,10 @@ namespace BowCursor
                         for (int n = 2; targets.Any(t => t.Label == label); n++) label = prefix + " " + n + ")";
                     }
                     targets.Add(new Target { Type = Kind.Link, Path = path, Taskbar = taskbar,
-                        Role = taskbar ? ShortcutRole(path, name) : AppRole(name), Label = label });
+                        Role = checkReferences ? AppRole(name) : ShortcutRole(path, name), Label = label, Frequent = nested });
                 }
             }
-            Personal("Рабочий стол", desktop);
+            Personal("Рабочий стол", desktop, 2);
             Personal("Пуск", Programs, 6);
             var existing = new HashSet<string>(targets.Where(t => t.Type == Kind.Link).Select(t => t.Role));
             var pins = testRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -282,7 +293,7 @@ namespace BowCursor
             foreach (string path in Links(Extra, 0, checkReferences))
             {
                 string name = Path.GetFileNameWithoutExtension(path);
-                var link = new Target { Type = Kind.Extra, Path = path, Role = AppRole(name), Label = "Пуск / KittyApp · " + name };
+                var link = new Target { Type = Kind.Extra, Path = path, Role = checkReferences ? AppRole(name) : ShortcutRole(path, name), Label = "Пуск / KittyApp · " + name };
                 existing.Add(link.Role);
                 if (checkReferences || journal?.Entries.ContainsKey(link.Id) == true) targets.Add(link);
             }
@@ -327,7 +338,7 @@ namespace BowCursor
                 .Concat(Links(Folder("CommonDesktop", Environment.SpecialFolder.CommonDesktopDirectory), 0)))
             {
                 var name = Path.GetFileNameWithoutExtension(path);
-                var role = AppRole(name);
+                var role = ShortcutRole(path, name);
                 if (role != "app") Add(name, role, path);
             }
             return targets;

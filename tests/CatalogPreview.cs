@@ -36,7 +36,7 @@ static partial class Checks
             var mascot = packs.Single(c => c.Art is KittyAppArt).Variants[0];
             dc.DrawImage(Companion.Badge(mascot), new Rect(margin, margin, 56, 52));
             Label("KittyApp", margin + 66, margin - 2, 39, Brushes.White);
-            Label(english ? "17 cursors and 41 icons in every color" : "17 курсоров и 41 иконка в каждом цвете",
+            Label(english ? "17 cursors and 60 icons in every color" : "17 курсоров и 60 иконок в каждом цвете",
                 width - margin, margin + 14, 20, muted, true);
 
             int top = margin + 56;

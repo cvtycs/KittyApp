@@ -144,7 +144,7 @@ static partial class Checks
         var light = Ink.Color("#F1F4F9");
         using (var dc = visual.RenderOpen())
         {
-            dc.DrawRectangle(dark, null, new Rect(0, 0, width, 970));
+            dc.DrawRectangle(dark, null, new Rect(0, 0, width, 1200));
             dc.DrawImage(p.Cover, new Rect(0, 0, width, 200));
             dc.DrawImage(Companion.Badge(p), new Rect(30, 71, 62, 58));
             void Title(string text, double y, int size, Brush brush) =>
@@ -153,7 +153,7 @@ static partial class Checks
             Title(p.Owner.Name.English, 60, 33, Brushes.White);
             Title(p.ColorName.English, 109, 20, p.Main);
             dc.DrawRectangle(light, null, new Rect(0, 360, width, 54));
-            dc.DrawRectangle(light, null, new Rect(0, 778, width, 64));
+            dc.DrawRectangle(light, null, new Rect(0, 954, width, 96));
             int i = 0;
             foreach (var role in Role.Gallery)
             {
@@ -166,13 +166,13 @@ static partial class Checks
             foreach (var name in IconArt.Roles)
             {
                 dc.DrawImage(IconArt.Preview(name, p, 70), new Rect(13 + i % 11 * 85, 426 + i / 11 * 88, 70, 70));
-                dc.DrawImage(IconArt.Preview(name, p, 32), new Rect(14 + i % 21 * 44, 778 + i / 21 * 32, 32, 32));
-                dc.DrawImage(IconArt.Preview(name, p, 16), new Rect(10 + i * 22, 852, 16, 16));
+                dc.DrawImage(IconArt.Preview(name, p, 32), new Rect(14 + i % 21 * 44, 954 + i / 21 * 32, 32, 32));
+                dc.DrawImage(IconArt.Preview(name, p, 16), new Rect(8 + i % 30 * 31, 1060 + i / 30 * 24, 16, 16));
                 i++;
             }
-            dc.DrawImage(TaskbarTrim.Preview(p, width, 80, true), new Rect(0, 890, width, 80));
+            dc.DrawImage(TaskbarTrim.Preview(p, width, 80, true), new Rect(0, 1120, width, 80));
         }
-        Png(visual, "artifacts/" + p.Key + ".png", width, 970);
+        Png(visual, "artifacts/" + p.Key + ".png", width, 1200);
     }
 
     static void CheckCursorFile(string path, Role role, byte[] bytes)

@@ -19,6 +19,14 @@ static partial class Checks
         Check(ShellIconMap.Role("StartButton", "Microsoft Store, pinned") == "store" &&
             ShellIconMap.Role("", "Калькулятор (закреплено)") == "calculator", "App labels with pin suffixes");
         Check(ShellIconMap.Role("unknown", "Chrome tutorial") == null, "No substring guessing");
+        foreach (var role in new[] { "epic", "riot", "valorant", "dota", "roblox", "genshin", "ubisoft", "faceit",
+            "exitlag", "flydigi", "nvidia", "nvidia-control", "rave", "zoom", "git", "python", "visualstudio", "winrar", "netbird" })
+            Check(ShellIconMap.Role("", IconArt.Label(role) + ", pinned") == role, "Start tile " + role);
+        Check(ShellIconMap.Role("Appid: VisualStudio.1234abcd") == "visualstudio" &&
+            ShellIconMap.Role("Appid: PythonSoftwareFoundation.Python.3.13_test!Python") == "python" &&
+            ShellIconMap.Role("Appid: com.Roblox.Player") == "roblox" &&
+            ShellIconMap.Role("Appid: io.rave.desktop") == "rave" &&
+            ShellIconMap.Role("", "WinRAR help") == null, "Exact shell IDs for additional applications");
         Check(ShellIconMap.Role("Microsoft.WindowsStore_8wekyb3d8bbwe!App") == "store" &&
             ShellIconMap.Role("", "Параметры") == "settings" && ShellIconMap.Role("", "Калькулятор") == "calculator" &&
             ShellIconMap.Role("", "Clock") == "clock", "Pinned app identities");

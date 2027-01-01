@@ -141,6 +141,16 @@ namespace BowCursor
             foreach (var path in testFrequent ?? recent)
                 Add(path, "folder", "Частые папки · " + path, frequent: true);
 
+            if (Local(desktop))
+            {
+                try
+                {
+                    foreach (var dir in Directory.GetDirectories(desktop))
+                        Add(dir, "folder", "Папки · " + dir, frequent: true);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            }
+
             // Unpinning must not strand the customization. Original() will
             // leave an already-restored or replaced desktop.ini untouched.
             if (journal == null) return;
