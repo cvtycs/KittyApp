@@ -71,6 +71,7 @@ static partial class Checks
         using (var finish = new System.Threading.ManualResetEventSlim())
         {
             var hub = create(() => finish.Wait());
+            CheckUpdateDisplay(hub);
             hub.StartUpdates(store, () =>
             {
                 // Simulate another restart request while the first one is launching.

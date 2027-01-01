@@ -18,7 +18,7 @@ namespace BowCursor
         internal async void StartUpdates(UpdateStore userStore, Func<bool> launch = null)
         {
             store = userStore;
-            launchUpdate = launch ?? (() => store.StartNewer(false, repairReady));
+            launchUpdate = launch ?? (() => store.StartNewer(false, repairReady, this));
             if (UpdateStore.Elevated) return;
             // Avoid hashing the entire EXE on every focus change.
             Activated += (_, __) => { if (UpdatesPanel.IsVisible) RefreshUpdates(); };
@@ -124,6 +124,7 @@ namespace BowCursor
         {
             notice?.Close();
             var popup = new UpdateNotice(version, RestartForUpdate) { Owner = this, Opacity = Opacity };
+            UpdateDisplay.Notice(popup, this);
             prepare?.Invoke(popup);
             notice = popup;
             popup.Closed += (_, __) => notice = null;

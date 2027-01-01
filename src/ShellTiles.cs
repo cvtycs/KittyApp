@@ -56,6 +56,7 @@ namespace BowCursor
         readonly List<Window> surfaces = new List<Window>();
         Tile[] shown = Empty;
         Task<Layout> query;
+        Task slowQuery;
         Layout stable;
         IntPtr owner;
         Rect last = Rect.Empty;
@@ -195,13 +196,15 @@ namespace BowCursor
                 lastDpi = dpi;
                 next = now;
             }
+            const int limit = 800;
+            if (ShellProbe.Retire(ref query, ref slowQuery, now, requestedAt + limit)) next = now;
             if (query != null && query.IsCompleted)
             {
                 // An unavailable provider is not an empty layout. Keep the
                 // last valid result over brief failures, but clear immediately
                 // on a real layout change or when focus leaves Start.
                 if (generation == requested && !query.IsFaulted && !query.IsCanceled &&
-                    now - requestedAt <= 800 && query.Result != null)
+                    now - requestedAt <= limit && query.Result != null)
                 {
                     var sample = query.Result;
                     if (stable != null && stable.HoldFor(sample, now - lastSuccess))

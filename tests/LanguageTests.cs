@@ -44,6 +44,7 @@ static partial class Checks
             Shot("settings");
             Press(w.SettingsTaskbar);
             Check(w.TaskbarPanel.IsVisible && w.DialogTitle.Text == "Taskbar" && w.TaskbarStatus.Text == "Decorations are off" &&
+                w.TaskbarIconHint.Text.Contains("Taskbar · Other apps") &&
                 (string)w.RepairTaskbar.Content == "Turn on and start at sign-in", "English taskbar recovery");
             Shot("taskbar");
             Press(w.TaskbarBack);

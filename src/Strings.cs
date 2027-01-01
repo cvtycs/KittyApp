@@ -128,6 +128,9 @@ namespace BowCursor
         internal static string DecorStopped => AppLanguage.Pick("Помощник не запущен", "Companion is stopped");
         internal static string DecorStoppedHint => AppLanguage.Pick("Выбор сохранён. Нажмите «Восстановить декор», чтобы вернуть узор на панель задач.", "Your selection is saved. Choose Restore decorations to bring back the pattern on the taskbar.");
         internal static string DecorOff => AppLanguage.Pick("Декор выключен", "Decorations are off");
+        internal static string PatternOff => AppLanguage.Pick("Узор выключен", "The pattern is off");
+        internal static string OtherIconsOff => AppLanguage.Pick("Для замены значков отметьте «Панель задач · другие приложения» при применении темы.", "To change app icons, select “Taskbar · Other apps” when applying a theme.");
+        internal static string OtherIconsSelected(string label) => AppLanguage.Pick("Для значков других приложений выбран набор «" + label + "».", "You chose " + label + " for other app icons.");
         internal static string DecorOffHint => AppLanguage.Pick("Добавьте узор из выбранного набора на панель задач. Значки, курсоры и другие части темы сохранятся.", "Add the pattern from the selected pack to your taskbar. Your icons, cursors and other theme choices will stay the same.");
         internal static string DecorOn => AppLanguage.Pick("Декор на панели задач", "Taskbar decorations are on");
         internal static string DecorOnHint => AppLanguage.Pick("Если вы не видите узор, обновите декор. Закрывать приложения не нужно.", "If you can’t see the pattern, refresh the decorations. You can keep your apps open.");

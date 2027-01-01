@@ -48,6 +48,37 @@ static partial class Checks
         CheckOverlaySizing();
     }
 
+    static void CheckUpdateDisplay(Window hub)
+    {
+        var display = TestDisplay();
+        var args = UpdateDisplay.Arguments(hub).Split(' ');
+        Check(args.Length == 2 && args[1] == display.DeviceName && UpdateDisplay.Arguments(null) == "",
+            "Only an interactive update should carry a monitor");
+        var replacement = new Window { Width = 900, Height = 620, ShowInTaskbar = false };
+        var popup = new Window { Width = 394, Height = 132, ShowInTaskbar = false };
+        try
+        {
+            replacement.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            UpdateDisplay.Restore(replacement, new[] { args[0], "not-a-display" });
+            Check(replacement.WindowStartupLocation == WindowStartupLocation.CenterScreen,
+                "A disconnected monitor must not leave the hub offscreen");
+            UpdateDisplay.Restore(replacement, args);
+            UpdateDisplay.Notice(popup, hub);
+            foreach (var window in new[] { replacement, popup })
+            {
+                var handle = new WindowInteropHelper(window).EnsureHandle();
+                Check(!window.ShowActivated && !window.IsActive && !IsWindowVisible(handle) &&
+                    Screen.FromHandle(handle).DeviceName == display.DeviceName,
+                    "Keep the notification and new hub on the same display without activating them");
+                var area = display.WorkingArea;
+                Check(GetWindowRect(handle, out var r) && r.Left >= area.Left - 1 && r.Top >= area.Top - 1 &&
+                    r.Right <= area.Right + 1 && r.Bottom <= area.Bottom + 1, "Keep update windows inside the work area");
+            }
+        }
+        finally { popup.Close(); replacement.Close(); }
+        Console.WriteLine("OK    Update windows: same display, no activation, disconnected display fallback.");
+    }
+
     static void CheckOverlaySizing()
     {
         var area = TestDisplay().WorkingArea;

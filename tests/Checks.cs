@@ -121,6 +121,7 @@ static partial class Checks
                 return 0;
             }
             if (args.Length == 1 && args[0] == "--display") { CheckTestDisplay(); return 0; }
+            if (args.Length == 1 && args[0] == "--taskbar") { TaskbarTrimTests(); TaskbarBackdropTests(); return 0; }
             if (args.Length == 1 && args[0] == "--login") { CompanionStartupTests(); DecorationLoginTests(); return 0; }
             if (args.Length == 1 && args[0] == "--ui") { Ui(); return 0; }
             bool headless = args.Contains("--headless");
@@ -137,6 +138,7 @@ static partial class Checks
             if (!headless) DecorationLoginTests();
             CompanionTests();
             TaskbarTrimTests();
+            TaskbarBackdropTests();
             MachineFolderTests();
             Persistence();
             SeparateProcesses();

@@ -376,6 +376,7 @@
                             </Border>
                             <TextBlock x:Name="TaskbarStatus" Style="{StaticResource Subtitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <TextBlock x:Name="TaskbarHint" Style="{StaticResource Paragraph}"/>
+                            <TextBlock x:Name="TaskbarIconHint" Style="{StaticResource Paragraph}" Margin="0,8,0,0"/>
                             <TextBlock x:Name="TaskbarLogin" Style="{StaticResource Paragraph}" Margin="0,10,0,0"/>
                             <StackPanel x:Name="TaskbarActions">
                                 <Button x:Name="RepairTaskbar" Style="{StaticResource Action}" Margin="0,20,0,0" Click="RepairTaskbarClick"/>

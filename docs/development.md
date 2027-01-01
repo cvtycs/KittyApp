@@ -18,6 +18,12 @@ The project version in `src/KittyApp.csproj` sets the release line. A push to `m
 
 To check the version calculation locally, run `.\.github\next-release.ps1 -LatestTag v0.7.0`. Keep the three-part tag in the GitHub download URL and `update.json`. Earlier clients require it to find and verify the EXE.
 
+## Taskbar checks
+
+Run `.\tests\bin\Release\net48\Tests.exe --taskbar` for compact buttons, icon alignment, partial layouts, DPI, fallback colors and slow shell responses. The color tests use a memory surface with known values.
+
+With **Taskbar · Other apps** enabled, the companion draws an opaque center behind each recognized overlay. It samples one pixel from the side of each visible button to match the taskbar and its focus highlight. A worker reads the colors in a clipped row, excluding the pixels between sample points. Colors stay in memory and are discarded with the layer. Obscured buttons keep the last valid tone or fall back to the Windows light or dark setting. Native themed pins, unknown apps, indicators and exported icons are separate from this layer.
+
 ## Sign-in regression checks
 
 After building, run `.\tests\bin\Release\net48\Tests.exe --login` to repeat the interrupted-apply and companion tests. The full build also exercises the taskbar window geometry and recovery controls. Tests use disposable profiles. They do not install the application, elevate, restart Explorer, or reboot the computer.

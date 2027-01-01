@@ -10,7 +10,7 @@ namespace BowCursor
     public partial class MainWindow
     {
         DispatcherTimer taskbarTimer;
-        Palette previewColor;
+        Palette previewColor, previewIcons;
 
         internal async void ResumeDecorations()
         {
@@ -91,24 +91,28 @@ namespace BowCursor
             {
                 var choice = companion.Selection();
                 bool enabled = (choice.Options & Decorations.Taskbar) != 0;
+                var buttonColor = (choice.Options & Decorations.TaskIcons) != 0 ? choice.Icons ?? choice.Color : null;
                 bool running = enabled && companion.Running;
                 var state = running ? companion.State : TrimState.Idle;
                 var permission = companion.Permission;
                 bool allowed = permission == CompanionStartup.Approval.Allowed;
                 var color = choice.Color ?? themeColor ?? icons.Active ?? desktop?.Active ?? selected;
-                if (color != previewColor)
+                if (color != previewColor || previewIcons != buttonColor)
                 {
-                    TaskbarPreview.Source = TaskbarTrim.Preview(color, 660, 80, replaceIcons: true);
+                    TaskbarPreview.Source = TaskbarTrim.Preview(color, 660, 80,
+                        replaceIcons: buttonColor != null, iconPalette: buttonColor);
                     previewColor = color;
+                    previewIcons = buttonColor;
                 }
                 TaskbarPalette.Text = color.Label;
-                TaskbarStatus.Text = !enabled ? Strings.DecorOff : !running ? Strings.DecorStopped :
+                TaskbarIconHint.Text = buttonColor == null ? Strings.OtherIconsOff : Strings.OtherIconsSelected(buttonColor.Label);
+                TaskbarStatus.Text = !enabled ? (buttonColor == null ? Strings.DecorOff : Strings.PatternOff) : !running ? Strings.DecorStopped :
                     state == TrimState.Visible ? Strings.DecorOn : Strings.DecorPending;
                 TaskbarHint.Text = !enabled ? Strings.DecorOffHint : running ? Detail(state) :
                     allowed ? Strings.DecorStoppedHint : "";
                 TaskbarLogin.Text = companion.Elevated ? Strings.OpenAsUser :
                     !allowed ? (permission == CompanionStartup.Approval.Disabled
-                        ? Strings.DecorWindows : LoginWarning()) : enabled ? Strings.DecorLogin : Strings.CompanionStart;
+                        ? Strings.DecorWindows : LoginWarning()) : choice.Options != Decorations.None ? Strings.DecorLogin : Strings.CompanionStart;
                 RepairTaskbar.Content = !enabled ? Strings.DecorEnable : running ? Strings.DecorRefresh : Strings.DecorRestore;
                 RepairTaskbar.IsEnabled = !companion.Elevated && (allowed || choice.Color == null || running);
                 RemoveTaskbar.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
@@ -120,6 +124,7 @@ namespace BowCursor
                 TaskbarStatus.Text = Strings.Taskbar.Text;
                 RepairTaskbar.Content = Strings.DecorRestore;
                 TaskbarHint.Text = ex.Message;
+                TaskbarIconHint.Text = "";
                 TaskbarLogin.Text = Strings.DecorCheck;
                 RemoveTaskbar.Visibility = Visibility.Collapsed;
                 StartupSettings.Visibility = Visibility.Visible;

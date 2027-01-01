@@ -176,7 +176,7 @@ namespace BowCursor
             }
         }
 
-        public bool StartNewer(bool daily, string approvedDigest = null)
+        public bool StartNewer(bool daily, string approvedDigest = null, System.Windows.Window owner = null)
         {
             if (Elevated) return false;
             var installed = Installed(out var digest);
@@ -185,7 +185,7 @@ namespace BowCursor
             using (var child = Process.Start(new ProcessStartInfo
             {
                 FileName = AppPath(installed),
-                Arguments = daily ? "--daily-check" : "",
+                Arguments = daily ? "--daily-check" : UpdateDisplay.Arguments(owner),
                 WorkingDirectory = Path.GetDirectoryName(AppPath(installed)),
                 UseShellExecute = false
             }))

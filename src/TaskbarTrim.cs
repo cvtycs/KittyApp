@@ -137,6 +137,7 @@ namespace BowCursor
 
         // Only the opt-in icon mode requests shell IDs. Some IDs are paths,
         // so resolve them locally and retain only a role, never IDs or titles.
+        const string AppButton = "Taskbar.TaskListButtonAutomationPeer";
         internal readonly struct ButtonInfo
         {
             public readonly Rect Bounds;
@@ -147,7 +148,7 @@ namespace BowCursor
             public ButtonInfo(Rect bounds, string controlClass, string id = null, ISet<string> native = null)
             {
                 Bounds = bounds;
-                App = controlClass == "Taskbar.TaskListButtonAutomationPeer";
+                App = controlClass == AppButton;
                 Identified = App && !string.IsNullOrEmpty(id);
                 Role = Identified ? ShellIconMap.Role(id) : null;
                 // A shortcut for a browser is not proof that Windows is using
@@ -229,17 +230,14 @@ namespace BowCursor
                 var root = AutomationElement.FromHandle(taskbar);
                 var request = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
                 request.Add(AutomationElement.BoundingRectangleProperty);
-                request.Add(AutomationElement.ClassNameProperty);
                 request.Add(AutomationElement.AutomationIdProperty);
-                var controls = new[] { ControlType.Button, ControlType.SplitButton, ControlType.ListItem,
-                    ControlType.TabItem, ControlType.CheckBox, ControlType.RadioButton, ControlType.Edit,
-                    ControlType.Text, ControlType.MenuItem, ControlType.ComboBox, ControlType.Hyperlink };
-                var filter = new OrCondition(controls.Select(c => (System.Windows.Automation.Condition)new PropertyCondition(
-                    AutomationElement.ControlTypeProperty, c)).ToArray());
+                // Ask the provider for app buttons only. The clock, widgets,
+                // search and notification area are never replacement targets.
+                var filter = new PropertyCondition(AutomationElement.ClassNameProperty, AppButton);
                 using (request.Activate())
                 {
                     return root.FindAll(TreeScope.Descendants, filter).Cast<AutomationElement>()
-                        .Select(e => new ButtonInfo(e.Cached.BoundingRectangle, e.Cached.ClassName,
+                        .Select(e => new ButtonInfo(e.Cached.BoundingRectangle, AppButton,
                             e.Cached.AutomationId, native))
                         .Where(b => !b.Bounds.IsEmpty && b.Bounds.Width > 0 && b.Bounds.Height > 0).ToArray();
                 }
@@ -267,9 +265,8 @@ namespace BowCursor
                 .Select(b =>
                 {
                     var box = b.Bounds;
-                    // The drawing has its own transparent inset. Its 28-DIP
-                    // canvas covers a 24-DIP circular logo without a backplate.
-                    double side = Math.Round(Math.Min(28 * scale, box.Height - 10 * scale));
+                    // Keep the 28-DIP canvas centered over the 24-DIP logo.
+                    double side = Math.Round(Math.Max(26 * scale, Math.Min(28 * scale, box.Height - 10 * scale)));
                     double x = Math.Round(box.Left + (box.Width - side) / 2 - bar.Left);
                     double y = Math.Round(box.Top + (box.Height - side) / 2 - bar.Top);
                     bool native = b.Native && !apps.Any(other => other.Native && other.Role == b.Role && other.Bounds != box);
@@ -319,7 +316,7 @@ namespace BowCursor
         }
 
         public static DrawingImage Preview(Palette p, double width = 660, double height = 48,
-            bool replaceIcons = false, bool lace = true)
+            bool replaceIcons = false, bool lace = true, Palette iconPalette = null)
         {
             double extra = lace ? 32 : 0;
             double logicalWidth = width * (48 + extra) / height;
@@ -328,13 +325,13 @@ namespace BowCursor
             double start = (logicalWidth - count * 44) / 2 + 8;
             var sample = roles.Take(count).Select((role, i) =>
                 (new Rect(start + i * 44, 10, 28, 28), role)).ToArray();
-            var art = Draw(p, logicalWidth, 48, Rect.Empty, false, sample, replaceIcons, lace, extra);
+            var art = Draw(p, logicalWidth, 48, Rect.Empty, false, sample, replaceIcons, lace, extra, iconPalette);
             return Ink.Picture(p, width, height, ink => ink.Dc.DrawImage(art, new Rect(0, 0, width, height)));
         }
 
         internal static DrawingImage Draw(Palette p, double width, double height, Rect space, bool top = false,
             (Rect Icon, string Role)[] slots = null, bool replaceIcons = false, bool lace = true,
-            double extra = 0)
+            double extra = 0, Palette iconPalette = null)
         {
             return Ink.Picture(p, width, height + extra, ink =>
             {
@@ -365,7 +362,7 @@ namespace BowCursor
                 if (slots != null && replaceIcons)
                     foreach (var slot in slots)
                         if (slot.Role != null)
-                            dc.DrawImage(ShellIconMap.Preview(slot.Role, p, (int)Math.Round(slot.Icon.Width)), slot.Icon);
+                            dc.DrawImage(ShellIconMap.Preview(slot.Role, iconPalette ?? p, (int)Math.Round(slot.Icon.Width)), slot.Icon);
                 dc.Pop();
                 dc.Pop();
             });
@@ -404,10 +401,23 @@ namespace BowCursor
         {
             public readonly Window Window;
             readonly Image image = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill };
+            readonly Image backdrop = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill };
             readonly Image buttonsLayer = new Image { IsHitTestVisible = false, Stretch = Stretch.Fill };
-            readonly NativePins pins = new NativePins();
-            Task<ButtonInfo[]> probe;
+            readonly Func<IntPtr, ButtonInfo[]> readButtons;
+            NativePins pins = new NativePins();
+            sealed class Sample
+            {
+                public (Rect Icon, string Role)[] Marks;
+                public Color[] Tones;
+                public bool ColorOnly;
+            }
+
+            Task<Sample> probe;
+            Task slowProbe;
             (Rect Icon, string Role)[] slots = Array.Empty<(Rect, string)>();
+            Color[] tones = Array.Empty<Color>();
+            long nextColor;
+            int hovered = -1;
             long nextProbe, freshUntil, earliestProbe, probeExpires, settlingUntil;
             OrderCheck order;
             IntPtr lastForeground, handle;
@@ -418,15 +428,26 @@ namespace BowCursor
             Palette color, buttonColor;
             bool icons, lace, suspended, retryPartial;
 
-            public Layer(Window window)
+            public Layer(Window window, Func<IntPtr, ButtonInfo[]> readButtons)
             {
                 Window = window;
+                this.readButtons = readButtons;
                 Companion.Configure(Window, true);
                 Window.IsHitTestVisible = false;
-                Window.Content = new Grid { Children = { image, buttonsLayer } };
+                Window.Content = new Grid { Children = { image, backdrop, buttonsLayer } };
             }
 
-            public bool ProbeReady => !suspended && probe != null && probe.IsCompleted;
+            public bool ProbeReady
+            {
+                get
+                {
+                    if (suspended) return false;
+                    if (probe != null) return probe.IsCompleted;
+                    if (!icons || position.Height >= position.Width) return false;
+                    long now = clock.ElapsedMilliseconds;
+                    return now >= settlingUntil && (now >= nextProbe || (nextColor != 0 && now >= nextColor));
+                }
+            }
 
             // WPF can still consider an overlay visible after Explorer, a
             // monitor or a virtual desktop transition moves its native HWND.
@@ -443,6 +464,7 @@ namespace BowCursor
 
             public void Suspend()
             {
+                if (!suspended) Recheck();
                 suspended = true;
                 if (Window.IsVisible) Window.Hide();
             }
@@ -463,11 +485,19 @@ namespace BowCursor
 
             public bool OverApp(Point pointer)
             {
-                if (suspended || !position.Contains(pointer)) return false;
-                var local = new Point((pointer.X - position.Left) / dpi, (pointer.Y - position.Top) / dpi);
-                foreach (var slot in slots)
-                    if (Rect.Inflate(slot.Icon, 6, 8).Contains(local)) return true;
-                return false;
+                int hit = -1;
+                if (!suspended && position.Contains(pointer))
+                {
+                    var local = new Point((pointer.X - position.Left) / dpi, (pointer.Y - position.Top) / dpi);
+                    for (int i = 0; i < slots.Length; ++i)
+                        if (Rect.Inflate(slots[i].Icon, 6, 8).Contains(local)) { hit = i; break; }
+                }
+                if (hovered != hit)
+                {
+                    hovered = hit;
+                    nextColor = clock.ElapsedMilliseconds + 120;
+                }
+                return hit >= 0;
             }
 
             // A probe that was already running must never repaint old icons
@@ -476,6 +506,7 @@ namespace BowCursor
             {
                 probedBar = Rect.Empty;
                 nextProbe = 0;
+                nextColor = 0;
                 order = default;
             }
 
@@ -483,6 +514,8 @@ namespace BowCursor
             {
                 probedBar = Rect.Empty;
                 freshUntil = nextProbe = -1;
+                nextColor = 0;
+                hovered = -1;
                 settlingUntil = 0;
                 retryPartial = false;
             }
@@ -494,8 +527,29 @@ namespace BowCursor
                 // Only button coordinates are invalid while rearranging pins.
                 // Keep the trim and the non-interactive surface in place.
                 slots = Array.Empty<(Rect, string)>();
-                buttonsLayer.Source = null;
+                tones = Array.Empty<Color>();
+                backdrop.Source = buttonsLayer.Source = null;
                 if (!lace) Window.Hide();
+            }
+
+            static Sample ReadButtons(Func<IntPtr, ButtonInfo[]> read, NativePins pins,
+                IntPtr tray, Rect bar, double scale, (Rect Icon, string Role)[] previous,
+                Color[] oldTones, bool layout)
+            {
+                var marks = previous;
+                if (layout)
+                {
+                    var buttons = read != null ? read(tray) : Buttons(tray, pins);
+                    marks = Slots(bar, scale, buttons);
+                    if (!Ready(buttons, marks)) return null;
+                }
+                bool same = marks == previous || marks.SequenceEqual(previous);
+                return new Sample
+                {
+                    Marks = same ? previous : marks,
+                    Tones = TaskbarBackdrop.Read(tray, bar, scale, marks, same ? oldTones : null),
+                    ColorOnly = !layout
+                };
             }
 
             public void Update(IntPtr tray, Rect bar, Rect monitor, double scale, Palette palette,
@@ -510,6 +564,7 @@ namespace BowCursor
                 bool resized = bounds != surface;
                 if (moved || icons != replaceIcons) Invalidate();
                 var marks = slots;
+                var shades = tones;
                 long now = clock.ElapsedMilliseconds;
                 if (transition && now <= freshUntil)
                 {
@@ -519,43 +574,74 @@ namespace BowCursor
                     nextProbe = settlingUntil;
                     probedBar = Rect.Empty;
                 }
-                if (ProbeReady)
+                if (ShellProbe.Retire(ref probe, ref slowProbe, now, probeExpires))
                 {
-                    if (bar == probedBar && !probe.IsFaulted && now <= probeExpires)
+                    // The retired worker still owns its mutable shortcut cache.
+                    pins = new NativePins();
+                    nextProbe = 0;
+                }
+                if (probe != null && probe.IsCompleted)
+                {
+                    if (bar == probedBar && !probe.IsFaulted && !probe.IsCanceled && now <= probeExpires)
                     {
-                        var buttons = probe.Result;
-                        var next = Slots(bar, scale, buttons);
-                        if (!retryPartial && Ready(buttons, next) && Incomplete(slots, next))
+                        var sample = probe.Result;
+                        if (sample == null) nextProbe = Math.Min(nextProbe, now + 500);
+                        else if (sample.ColorOnly)
+                        {
+                            // Never extend a stale UI Automation snapshot with color reads.
+                            if (sample.Marks == slots) shades = sample.Tones;
+                        }
+                        else if (!retryPartial && Incomplete(slots, sample.Marks))
                         {
                             retryPartial = true;
                             nextProbe = now + 250;
                         }
-                        else if (Ready(buttons, next))
+                        else
                         {
                             retryPartial = false;
-                            marks = next;
+                            marks = sample.Marks;
+                            shades = sample.Tones;
                             // Allow transient UIA failures. Never reuse stale
                             // coordinates after a monitor or mode change.
                             freshUntil = now + 10000;
                         }
-                        else nextProbe = Math.Min(nextProbe, now + 500);
                     }
                     probe = null;
                 }
                 if (now > freshUntil && now >= settlingUntil)
-                    marks = Array.Empty<(Rect, string)>();
-                if (!vertical && replaceIcons && probe == null && now >= settlingUntil && (moved || now >= nextProbe ||
-                    (foreground != lastForeground && now >= earliestProbe)))
                 {
-                    lastForeground = foreground;
-                    probedBar = bar;
-                    probe = Task.Run(() => Buttons(tray, pins));
-                    probeExpires = now + 3000;
-                    earliestProbe = now + 500;
-                    nextProbe = now + 1500;
+                    marks = Array.Empty<(Rect, string)>();
+                    shades = Array.Empty<Color>();
+                }
+                if (!vertical && replaceIcons && probe == null && now >= settlingUntil)
+                {
+                    bool focus = foreground != lastForeground;
+                    bool layout = moved || now >= nextProbe || (focus && now >= earliestProbe);
+                    // The regular layout probe also tracks app notifications
+                    // that don't change focus or the order of the buttons.
+                    bool paint = nextColor != 0 && now >= nextColor;
+                    if (layout || (paint && marks.Length > 0))
+                    {
+                        probedBar = bar;
+                        var cache = pins;
+                        var read = readButtons;
+                        probe = Task.Run(() => ReadButtons(read, cache, tray, bar, scale, marks, shades, layout));
+                        probeExpires = now + 3000;
+                        if (paint) nextColor = 0;
+                        if (layout)
+                        {
+                            lastForeground = foreground;
+                            earliestProbe = now + 500;
+                            nextProbe = now + 1500;
+                            if (focus) nextColor = now + 250;
+                        }
+                    }
+                    else if (paint) nextColor = 0;
                 }
                 bool changed = moved || color != palette || lace != drawLace;
-                bool iconsChanged = changed || icons != replaceIcons || buttonColor != iconPalette || !slots.SequenceEqual(marks);
+                if (changed && replaceIcons) nextColor = now + 250;
+                bool iconsChanged = changed || icons != replaceIcons || buttonColor != iconPalette ||
+                    (slots != marks && !slots.SequenceEqual(marks));
                 double width = (vertical ? bar.Height : bar.Width) / scale;
                 double height = (vertical ? bar.Width : bar.Height) / scale;
                 double extra = (bounds.Height - bar.Height) / scale;
@@ -570,13 +656,18 @@ namespace BowCursor
                     color = palette;
                     image.Source = lace ? Draw(color, width, height, Rect.Empty, orient == 2, extra: extra) : null;
                 }
-                if (iconsChanged)
+                if (iconsChanged || (tones != shades && !tones.SequenceEqual(shades)))
                 {
                     slots = marks;
+                    tones = shades;
                     icons = replaceIcons;
                     buttonColor = iconPalette;
-                    buttonsLayer.Source = icons && marks.Any(s => s.Role != null)
-                        ? Draw(buttonColor, width, height, Rect.Empty, orient == 2, marks, true, false, extra) : null;
+                    bool any = icons && marks.Any(s => s.Role != null);
+                    backdrop.Source = any ? TaskbarBackdrop.Picture(buttonColor, width, height + extra,
+                        orient == 2 ? 0 : extra, marks, tones) : null;
+                    if (iconsChanged)
+                        buttonsLayer.Source = any
+                            ? Draw(buttonColor, width, height, Rect.Empty, orient == 2, marks, true, false, extra) : null;
                 }
                 if (!lace && !slots.Any(s => s.Role != null))
                 {
@@ -660,13 +751,16 @@ namespace BowCursor
 
         readonly Func<IEnumerable<Tray>> detect;
         readonly Func<Window> createWindow;
+        readonly Func<IntPtr, ButtonInfo[]> readButtons;
         internal TrimState State { get; private set; } = TrimState.WaitingForExplorer;
         internal event Action<Exception> RecoveryError;
 
-        internal TaskbarTrim(Func<IEnumerable<Tray>> detect = null, Func<Window> createWindow = null)
+        internal TaskbarTrim(Func<IEnumerable<Tray>> detect = null, Func<Window> createWindow = null,
+            Func<IntPtr, ButtonInfo[]> readButtons = null)
         {
             this.detect = detect ?? Detect;
             this.createWindow = createWindow ?? (() => new Window());
+            this.readButtons = readButtons;
         }
 
         void Remove(IntPtr handle)
@@ -736,9 +830,8 @@ namespace BowCursor
                 // Sample only the primary mouse button while over a taskbar
                 // app or finishing its drag. No global input hooks.
                 bool sample = drag.Pressed;
-                if (!sample)
-                    foreach (var layer in layers.Values)
-                        if (layer.OverApp(pointer)) { sample = true; break; }
+                foreach (var layer in layers.Values)
+                    sample |= layer.OverApp(pointer);
                 if (sample)
                 {
                     const int swapButtons = 23, leftButton = 1, rightButton = 2;
@@ -841,7 +934,7 @@ namespace BowCursor
                                     ? TrimState.Fullscreen : TrimState.AutoHidden;
                             continue;
                         }
-                        if (!layers.TryGetValue(hwnd, out var layer)) layers[hwnd] = layer = new Layer(createWindow());
+                        if (!layers.TryGetValue(hwnd, out var layer)) layers[hwnd] = layer = new Layer(createWindow(), readButtons);
                         layer.Update(hwnd, tray.Bar, tray.Monitor, tray.Scale, color, buttons,
                             replace, lace, foreground, transition);
                         layer.MaintainOrder(hwnd, shell, transition);

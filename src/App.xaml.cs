@@ -35,6 +35,7 @@ namespace BowCursor
                 {
                     if (!Installation.Prepare(store, false)) return false;
                     var window = new MainWindow();
+                    UpdateDisplay.Restore(window, e.Args);
                     MainWindow = window;
                     ShutdownMode = ShutdownMode.OnMainWindowClose;
                     window.Show();

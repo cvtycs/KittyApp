@@ -75,7 +75,7 @@ For a matching cursor and folder set, open **Theme**, click **Deselect all**, th
 ![Eight theme options and a live preview of the taskbar in the selected color](docs/screenshots/en/customize.png)
 
 - **Window companion.** Enable it for File Explorer, Windows Settings, or Microsoft Store. Click the badge to [open the companion menu](docs/screenshots/en/companion.png), move it to another corner, or hide it until you switch windows.
-- **Taskbar.** Add a matching pattern to a horizontal taskbar and choose which pinned shortcuts to customize. The [extra icon overlays](docs/screenshots/en/surfaces.png) for Start and the taskbar are off by default. Windows may show its own icons while Start is open.
+- **Taskbar.** Add a pattern to a horizontal taskbar and choose which pinned shortcuts to customize. Turn on [**Taskbar · Other apps**](docs/screenshots/en/surfaces.png) to match supported running apps to your theme. Even fine designs like Vesper cover the original logos and leave the running indicators visible. This option and the matching Start menu icons are off by default. Windows may show its own icons while Start is open.
 - **Ordinary folders.** The optional **Standard folders on this PC** setting changes the default folder icon for every account. New folders use it too. Windows asks for confirmation after KittyApp saves your personal theme. Canceling keeps your other changes. Folders with custom icons or thumbnails may still look different.
 
 The companion runs at sign-in when you enable decorations. Applied cursor sets and regular icon changes work with the app closed.

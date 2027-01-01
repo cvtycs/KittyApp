@@ -169,17 +169,26 @@ namespace BowCursor
                     var drift = new TranslateTransform();
                     speck.RenderTransform = drift;
                     double seconds = 16 + random.NextDouble() * 17;
-                    drift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-y - 4, height - y, TimeSpan.FromSeconds(seconds))
+                    var fall = new DoubleAnimation(-y - 4, height - y, TimeSpan.FromSeconds(seconds))
                     {
                         BeginTime = TimeSpan.FromSeconds(-seconds * y / height), RepeatBehavior = RepeatBehavior.Forever
-                    });
+                    };
+                    // Bound only continuous background effects. Input, navigation
+                    // and window transitions keep the display's normal cadence.
+                    Timeline.SetDesiredFrameRate(fall, 60);
+                    drift.BeginAnimation(TranslateTransform.YProperty, fall);
                 }
-                else speck.BeginAnimation(OpacityProperty, new DoubleAnimation(.07, speck.Opacity + .16,
-                    TimeSpan.FromSeconds(1.7 + random.NextDouble() * 3.2))
+                else
                 {
-                    BeginTime = TimeSpan.FromSeconds(-i), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
-                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                });
+                    var glow = new DoubleAnimation(.07, speck.Opacity + .16,
+                        TimeSpan.FromSeconds(1.7 + random.NextDouble() * 3.2))
+                    {
+                        BeginTime = TimeSpan.FromSeconds(-i), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+                        EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+                    };
+                    Timeline.SetDesiredFrameRate(glow, 30);
+                    speck.BeginAnimation(OpacityProperty, glow);
+                }
             }
         }
     }
