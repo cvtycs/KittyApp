@@ -30,6 +30,7 @@
 | [Моно](docs/previews/mono.png) | Тушь |
 | [Пиксель](docs/previews/pixel.png) | Лайм |
 | [Пчёлка](docs/previews/honey.png) | Нектар |
+| [Иней](docs/previews/frost.png) | Полярная ночь |
 
 ## Как выбрать язык
 
