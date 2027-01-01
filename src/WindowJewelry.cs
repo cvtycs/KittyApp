@@ -12,15 +12,15 @@ namespace BowCursor
         internal static readonly Brush Steel = Metal();
         static readonly DrawingGroup Necklace = Draw(NecklaceArt);
         static readonly DrawingGroup Edge = Draw(EdgeArt);
-        internal static readonly DrawingGroup Cross = Draw(CrossArt);
+        internal static readonly DrawingGroup Crystal = Draw(CrystalArt);
         static readonly DrawingGroup Heart = Draw(HeartArt);
         internal static readonly DrawingGroup Star = Draw(StarArt);
         readonly VisualCollection children;
         readonly DrawingVisual strands = new DrawingVisual();
         readonly Charm[] charms =
         {
-            new Charm(Cross), new Charm(Heart), new Charm(Star), new Charm(Heart), new Charm(Cross),
-            new Charm(Cross, true), new Charm(Cross, true)
+            new Charm(Crystal), new Charm(Heart), new Charm(Star), new Charm(Heart), new Charm(Crystal),
+            new Charm(Crystal, true), new Charm(Crystal, true)
         };
         bool motionEnabled = true, showEdges = true;
         double lastX = double.NaN;
@@ -230,14 +230,15 @@ namespace BowCursor
             Glint(dc, 4, 90, .54);
         }
 
-        static void CrossArt(DrawingContext dc)
+        static void CrystalArt(DrawingContext dc)
         {
             dc.DrawEllipse(null, new Pen(Steel, 1.2), new Point(0, 1), 2, 2);
             dc.DrawLine(new Pen(Steel, 1.3), new Point(0, 3), new Point(0, 7));
             dc.PushTransform(new TranslateTransform(0, 6));
-            dc.DrawGeometry(Steel, new Pen(Ink.Color("#B2CFD5E4"), .48),
-                Geometry.Parse("M0 0 L2 3 1 7 5 6 7 8 5 10 1 9 2 16 0 20 -2 16 -1 9 -5 10 -7 8 -5 6 -1 7 -2 3Z"));
-            dc.DrawGeometry(Brushes.White, null, Geometry.Parse("M0 5.5 L1.6 8 0 11 -1.6 8Z"));
+            dc.DrawGeometry(Steel, new Pen(Ink.Color("#DFE3EC"), .7), Geometry.Parse("M0 0 L6 9 0 20 -6 9Z"));
+            dc.DrawGeometry(Ink.Color("#3C4051"), null, Geometry.Parse("M0 1 L2 9 0 19 -2 9Z"));
+            dc.DrawGeometry(Brushes.White, null, Geometry.Parse("M0 1 L-5 9 -2 8Z"));
+            dc.DrawGeometry(Ink.Color("#777F95"), null, Geometry.Parse("M2 9 L5 9 0 19Z"));
             dc.Pop();
         }
 

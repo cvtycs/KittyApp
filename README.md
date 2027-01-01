@@ -16,7 +16,7 @@ Each collection includes **17 cursors and 60 icons**. Customize a few folders, t
 
 On the confirmation screen, you can select folders on your desktop and Windows shortcuts up to two folders deep. KittyApp recognizes many renamed shortcuts by the program they point to. You can also create personal Start menu copies of shared shortcuts while keeping the originals intact.
 
-[Compare the four themes and two standalone cursor and icon sets](docs/previews/collections.png)
+[Compare the five themes and two standalone cursor and icon sets](docs/previews/collections.png)
 
 | Full theme | Colors |
 | --- | --- |
@@ -24,6 +24,7 @@ On the confirmation screen, you can select folders on your desktop and Windows s
 | [KittyApp](docs/previews/kittyapp.png) | Silver, Rose Quartz |
 | [Dota 2](docs/previews/dota.png) | Dire, Radiant |
 | [VALORANT](docs/previews/valorant.png) | Spike, Tailwind |
+| [Vesper](docs/previews/vesper.png) | Moon silver |
 
 These sets provide matching cursors and icons. Open either pack directly from the catalog.
 

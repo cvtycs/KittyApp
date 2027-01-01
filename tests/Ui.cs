@@ -51,11 +51,11 @@ static partial class Checks
         Png(w.Frame, "artifacts/" + name + ".png", (int)Math.Round(w.Frame.ActualWidth), (int)Math.Round(w.Frame.ActualHeight));
     }
 
-    // Fit all six collection cards into the catalog screenshot.
+    // Fit seven collection cards into the catalog screenshot.
     static void RenderCatalog(MainWindow w, string name)
     {
         double width = w.Width, height = w.Height;
-        w.Width = 1420; w.Height = 780;
+        w.Width = 1420; w.Height = 956;
         RenderFrame(w, name);
         w.Width = width; w.Height = height;
         ProcessUi();
@@ -224,7 +224,7 @@ static partial class Checks
                 Press(w.RestoreButton); WaitForWork(w);
                 Check(!w.RestoreButton.IsEnabled && pet.Active == null, "Icon restore");
                 Press(w.ThemeTab);
-                Render("Themes");
+                RenderCatalog(w, "Themes");
                 Press((Button)((Grid)w.Packs.Children[0]).Children[0]);
                 Check(w.Parts.Children.Count == 8, "Missing theme choices");
                 Press((Button)w.Parts.Children[4]);

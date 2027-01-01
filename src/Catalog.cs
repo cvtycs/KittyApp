@@ -47,6 +47,9 @@ namespace BowCursor
                 new Palette("spike", new Phrase("Спайк", "Spike"), "#FF4655", "#B32646", "#FFB9AD", "#FFDBD5", "#FFF4EC", "#5BF8E2", "красный алый red"),
                 new Palette("wind", new Phrase("Попутный ветер", "Tailwind"), "#44E4DF", "#14698A", "#ADFFF5", "#CDFAFF", "#F1FEFF", "#FF4655", "бирюзовый cyan teal")),
 
+            new Collection("vesper-v1", "Vesper", new VesperArt(), "веспер виспер уиспер whisper готика готический gothic silver минимализм кулон",
+                new Palette("silver", new Phrase("Лунное серебро", "Moon silver"), "#C3C4CF", "#2E2E37", "#F2F1FA", "#DFDFEA", "#FDFDFF", "#B5B1C7")),
+
             Collection.Pair("mono-v1", new Phrase("Моно", "Mono"), new MonoArt(), "минимализм минималистичный минимал чб чёрно-белый черно-белый монохром minimal minimalist monochrome b&w black and white black-and-white",
                 new Palette("ink", new Phrase("Тушь", "Ink"), "#FFFFFF", "#090909", "#EAEAEA", "#F8F8F8", "#FFFFFF", "#FFFFFF", "белый белая чёрный черный")),
 

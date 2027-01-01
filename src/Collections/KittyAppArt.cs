@@ -61,7 +61,7 @@ namespace BowCursor
                 WindowJewelry.Strand(dc, "M0 -18 Q91 95 177 -18 Q285 68 374 -13", "M26 -7 Q106 65 177 -18 Q286 53 372 -13", 65);
                 d.Oval(90, 42, 3, 4, null, Steel, 1.6);
                 Charm(d, 90, 57, 32);
-                d.At(145, 15, 1.25, 0, () => dc.DrawDrawing(WindowJewelry.Cross));
+                d.At(145, 15, 1.25, 0, () => dc.DrawDrawing(WindowJewelry.Crystal));
                 d.At(279, 24, 1.2, 0, () => dc.DrawDrawing(WindowJewelry.Star));
             });
             d.Sparkle(411, 118, 18, 8, Steel, d.Line);

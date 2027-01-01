@@ -16,7 +16,9 @@ static partial class Checks
     static void CollectionLineup()
     {
         Check(Catalog.Collections.Where(c => c.HasTheme).Select(c => c.Id)
-            .SequenceEqual(new[] { "kitty-v1", "kittyapp-v1", "dota-v1", "valorant-v1" }), "Desktop theme lineup");
+            .SequenceEqual(new[] { "kitty-v1", "kittyapp-v1", "dota-v1", "valorant-v1", "vesper-v1" }), "Desktop theme lineup");
+        foreach (var query in new[] { "Whisper", "Виспер", "Vesper", "Лунное серебро" })
+            Check(Catalog.Search(query, c => c.HasTheme).Single().Single().Key == "vesper-v1-silver", "Find Vesper " + query);
         Check(Catalog.Collections.Where(c => !c.HasTheme).SelectMany(c => c.Variants).Select(p => p.Key)
             .SequenceEqual(new[] { "mono-v1-ink", "pixel-v1-lime" }), "Standalone cursor and icon sets");
         Check(!Catalog.Palettes.Any(p => Catalog.RetiredKeys.Contains(p.Key)), "No retired packs in exports");
@@ -37,7 +39,7 @@ static partial class Checks
             Check(Catalog.Search(query, _ => true).Any(g => g.Key.Id == "mono-v1"), "Find Mono with " + query);
         foreach (var query in new[] { "Пиксель", "Pixel Quest", "8-bit" })
             Check(Catalog.Search(query, _ => true).Any(g => g.Key.Id == "pixel-v1"), "Find Pixel Quest with " + query);
-        Console.WriteLine("OK    Catalog: four desktop themes, Mono and Pixel Quest, retired pack search and restore keys.");
+        Console.WriteLine("OK    Catalog: five desktop themes, Mono and Pixel Quest, retired pack search and restore keys.");
     }
 
     static void CollectionUi(MainWindow w, RegistryKey hive, string folder, SchemeManager manager, CompanionStartup pet)
@@ -76,10 +78,13 @@ static partial class Checks
                 Check(w.Banner.ImageSource == p.Cover && p.Cover.IsFrozen, "Wrong cover " + p.Key);
                 RenderFrame(w, p.Key + "-cursors");
             }
-            if (!pack.HasTheme)
+            if (pack.Variants.Length == 1)
             {
                 Check(!w.Swatches.Children.OfType<Button>().Any() && w.Banner.ImageSource == color.Cover, "Single color preview");
                 RenderFrame(w, color.Key + "-cursors");
+            }
+            if (!pack.HasTheme)
+            {
                 Press(w.ApplyButton); WaitForWork(w);
                 Check(manager.ReadState().Active == color && pet.Active == null, "Standalone pointer pack " + color.Key);
             }
@@ -111,7 +116,12 @@ static partial class Checks
             // return to the original desktop, not the previous variant.
             foreach (var target in pack.Variants)
             {
-                Press(w.Swatches.Children.OfType<Button>().Single(b => b.Tag == target));
+                if (pack.Variants.Length > 1)
+                    Press(w.Swatches.Children.OfType<Button>().Single(b => b.Tag == target));
+                else
+                    Check(!w.Swatches.Children.OfType<Button>().Any() && w.PaletteName.Text == target.Name &&
+                        w.HeroSubtitle.Text == Strings.PickParts,
+                        "A single-color theme is ready without choosing a swatch");
                 Check(w.Banner.ImageSource == target.Cover, "Theme cover " + target.Key);
                 Press(w.ApplyButton); WaitForWork(w);
                 Press(w.ConfirmApply); WaitForWork(w);

@@ -89,7 +89,8 @@ namespace BowCursor
             GalleryScroll.Visibility = GalleryTools.Visibility = theme ? Visibility.Collapsed : Visibility.Visible;
             HeroTitle.Text = selected.Owner.Title;
             bool single = selected.Owner.Variants.Length == 1;
-            HeroSubtitle.Text = theme ? Strings.PickTheme : single ? Strings.FixedPack : Strings.PickPack;
+            HeroSubtitle.Text = theme ? (single ? Strings.PickParts : Strings.PickTheme)
+                : single ? Strings.FixedPack : Strings.PickPack;
             if (theme && !refreshLanguage) InitializeParts();
             FillSwatches();
             UpdatePalette();
