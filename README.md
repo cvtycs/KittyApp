@@ -20,6 +20,7 @@ Each collection includes **17 cursors and 41 icons**. Customize a few folders, t
 | [KittyApp](docs/previews/kittyapp.png) | Silver, Ruby |
 | [Dota 2](docs/previews/dota.png) | Dire, Radiant |
 | [VALORANT](docs/previews/valorant.png) | Spike, Tailwind |
+| [Koi Garden](docs/previews/koi.png) | Vermilion, Indigo |
 
 ## Choose your language
 

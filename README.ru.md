@@ -20,6 +20,7 @@
 | [KittyApp](docs/previews/kittyapp.png) | Серебро, Рубин |
 | [Dota 2](docs/previews/dota.png) | Силы Тьмы, Силы Света |
 | [VALORANT](docs/previews/valorant.png) | Спайк, Попутный ветер |
+| [Сад кои](docs/previews/koi.png) | Киноварь, Индиго |
 
 ## Как выбрать язык
 

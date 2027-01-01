@@ -41,7 +41,11 @@ namespace BowCursor
 
             new Collection("valorant-v1", "VALORANT", new ValorantArt(), "валорант валик valo riot райот агент agent прицел",
                 new Palette("spike", new Phrase("Спайк", "Spike"), "#FF4655", "#B32646", "#FFB9AD", "#FFDBD5", "#FFF4EC", "#5BF8E2"),
-                new Palette("wind", new Phrase("Попутный ветер", "Tailwind"), "#44E4DF", "#14698A", "#ADFFF5", "#CDFAFF", "#F1FEFF", "#FF5C74"))
+                new Palette("wind", new Phrase("Попутный ветер", "Tailwind"), "#44E4DF", "#14698A", "#ADFFF5", "#CDFAFF", "#F1FEFF", "#FF5C74")),
+
+            new Collection("koi-v1", new Phrase("Сад кои", "Koi Garden"), new KoiArt(), "рыба карп пруд япония лотос сад fish carp japan lotus pond",
+                new Palette("vermilion", new Phrase("Киноварь", "Vermilion"), "#FF7553", "#BC3337", "#FFB48C", "#FFD3B8", "#FFF4E4", "#45D9BD"),
+                new Palette("indigo", new Phrase("Индиго", "Indigo"), "#6F89EF", "#374690", "#B6CDFF", "#D0DFFF", "#F2F5FF", "#FFB444"))
         };
 
         public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();
