@@ -170,6 +170,7 @@ static partial class Checks
                     Press((Button)links.Children[index]);
                 }
                 Check(w.Hub.IsVisible && !w.RestoreButton.IsEnabled && w.Logo.Source == Brand.Logo, "Initial catalog");
+                PreviewSwitchingTests(folder, test, manager, pet);
                 TaskbarSettingsUi(w, pet, test, original);
                 RenderCatalog(w, "KittyApp");
                 w.Width = 1480; w.Height = 894;

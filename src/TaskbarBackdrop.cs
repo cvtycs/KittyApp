@@ -19,8 +19,6 @@ namespace BowCursor
         struct Bounds { public int Left, Top, Right, Bottom; }
         [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr window);
         [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr window, IntPtr dc);
-        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Pixel point);
-        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Bounds bounds);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         static extern int GetClassName(IntPtr window, StringBuilder name, int capacity);
@@ -122,9 +120,8 @@ namespace BowCursor
                 {
                     if (slots[i].Role == null) continue;
                     var point = Gutter(bar, scale, slots[i].Icon);
-                    const int root = 2;
                     if (point.X >= bar.Left && point.X < bar.Right && point.Y >= bar.Top &&
-                        point.Y < bar.Bottom && GetAncestor(WindowFromPoint(point), root) == tray)
+                        point.Y < bar.Bottom && TaskbarTrim.WindowAt(point.X, point.Y) == tray)
                         points.Add((point, i));
                 }
                 var dc = points.Count > 0 ? GetDC(IntPtr.Zero) : IntPtr.Zero;

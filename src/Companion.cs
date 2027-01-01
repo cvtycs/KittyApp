@@ -280,7 +280,8 @@ namespace BowCursor
             TrackWindow(track ? hwnd : IntPtr.Zero);
             // Events handle movement immediately. The timer checks preferences
             // and provides a fallback when a provider can't send events.
-            var interval = TimeSpan.FromMilliseconds(track && locationHook == IntPtr.Zero ? 16 : start ? 60 : 100);
+            bool quick = (track && locationHook == IntPtr.Zero) || bar.AwaitingIcons;
+            var interval = TimeSpan.FromMilliseconds(quick ? 16 : start ? 60 : 100);
             if (timer.Interval != interval) timer.Interval = interval;
 
             // A disappearing tray or a stale Start control must not reset

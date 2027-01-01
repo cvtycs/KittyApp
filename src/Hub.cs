@@ -76,6 +76,8 @@ namespace BowCursor
             if (hub)
             {
                 ReleaseCursors();
+                galleryArt = previousArt = null;
+                tileImages.Clear();
                 HubTitle.Text = savedOnly ? Strings.Favorites : section == Section.Catalog ? Strings.Collections :
                     section == Section.Themes ? Strings.ThemePacks : WithIcons ? Strings.IconPacks : Strings.CursorPacks;
                 ShowPacks();
@@ -127,10 +129,12 @@ namespace BowCursor
         {
             if (Packs == null) return;
             PackScroll.ScrollToTop();
-            ShowPacks();
+            ShowPacks(true);
         }
 
-        void ShowPacks()
+        Palette[] shownPacks;
+
+        void ShowPacks(bool searchOnly = false)
         {
             var results = Catalog.Search(Search.Text, pack =>
                 (section != Section.Themes || pack.HasTheme) && (!savedOnly || favorites.Contains(pack.Id)));
@@ -139,9 +143,11 @@ namespace BowCursor
             SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyHub.Visibility = results.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyCaption.Text = savedOnly && favorites.Count == 0 ? Strings.SaveFavoriteHint : Strings.NoResults;
+            var colors = results.Select(matches => matches.Contains(selected) ? selected : matches.First()).ToArray();
+            if (searchOnly && shownPacks != null && shownPacks.SequenceEqual(colors)) return;
+            shownPacks = colors;
             Packs.Children.Clear();
-            foreach (var matches in results)
-                Packs.Children.Add(PackCard(matches.Contains(selected) ? selected : matches.First()));
+            foreach (var color in colors) Packs.Children.Add(PackCard(color));
             FitPacks(Workspace.ActualWidth);
         }
 

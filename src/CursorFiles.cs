@@ -101,13 +101,21 @@ namespace BowCursor
                     output.Write(pair.Value, 0, pair.Value.Length);
         }
 
-        public static Cursor Preview(Role role, Palette p, int side)
+        public static Cursor Preview(Role role, Palette p, int side) =>
+            Preview(PreviewBytes(role, role.Draw(p), side), side);
+
+        internal static byte[] PreviewBytes(Role role, DrawingImage image, int side)
         {
-            var dib = Bitmap(role.Draw(p), side);
+            var dib = Bitmap(image, side);
             var bytes = new byte[4 + dib.Length];
             BitConverter.GetBytes((ushort)role.HotX(side)).CopyTo(bytes, 0);
             BitConverter.GetBytes((ushort)role.HotY(side)).CopyTo(bytes, 2);
             dib.CopyTo(bytes, 4);
+            return bytes;
+        }
+
+        internal static Cursor Preview(byte[] bytes, int side)
+        {
             var handle = CreateIconFromResourceEx(bytes, bytes.Length, false, 0x30000, side, side, 0);
             if (handle.IsInvalid) throw new Win32Exception();
             return CursorInteropHelper.Create(handle);

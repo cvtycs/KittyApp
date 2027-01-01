@@ -48,6 +48,8 @@ namespace BowCursor
         readonly string preferences;
         readonly Action cleanup;
         readonly List<Cursor> cursors = new List<Cursor>();
+        readonly List<Image> tileImages = new List<Image>();
+        GalleryArt galleryArt, previousArt;
         readonly DispatcherTimer toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         DesktopState desktop;
         bool currentArrow;
@@ -134,6 +136,8 @@ namespace BowCursor
 
         void WindowClosed(object sender, EventArgs e)
         {
+            ready = false;
+            FinishPreviewSave();
             FlushLook();
             updateGlass.Stop();
             GlassBorder.SetBackdrop(Frame, null, 0, 0);
@@ -142,23 +146,54 @@ namespace BowCursor
             ReleaseCursors();
         }
 
-        // Save on change. Closing an idle window should never overwrite a newer
-        // profile, or recreate preferences just removed by Cleanup.
-        bool SavePreferences()
+        string ViewSettings() => string.Join("\n", selected.Key, dark ? "dark" : "light", hotspots ? "show" : "hide", baseSize);
+
+        Exception WritePreferences(string text)
         {
-            if (preferences == null) return true;
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(preferences));
-                string text = string.Join("\n", selected.Key, dark ? "dark" : "light", hotspots ? "show" : "hide", baseSize);
                 LocalFiles.AtomicWrite(preferences, System.Text.Encoding.UTF8.GetBytes(text), true);
-                return true;
+                return null;
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                Info(Strings.SaveSettingsFailed, Strings.SaveSettingsHint + ex.Message);
-                return false;
-            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                ex is System.Security.SecurityException) { return ex; }
+        }
+
+        // Browsing colors must not wait on a disk flush. Take immutable
+        // snapshots on the UI thread, serialize writes on the pool, and
+        // skip intermediate choices that haven't begun writing yet.
+        int previewRevision;
+        Task<Exception> previewSave = Task.FromResult<Exception>(null);
+
+        async void SavePreview()
+        {
+            if (preferences == null) return;
+            string text = ViewSettings();
+            int revision = Interlocked.Increment(ref previewRevision);
+            previewSave = previewSave.ContinueWith(_ => Volatile.Read(ref previewRevision) == revision
+                ? WritePreferences(text) : null, TaskScheduler.Default);
+            var error = await previewSave;
+            if (error != null && revision == previewRevision && IsVisible)
+                Notify(Strings.SaveSettingsFailed + " " + error.Message);
+        }
+
+        // Only wait on independent file work. Never start a new write on
+        // close, or leave one behind after a reset or an explicit apply.
+        void FinishPreviewSave()
+        {
+            previewSave.GetAwaiter().GetResult();
+            Interlocked.Increment(ref previewRevision);
+        }
+
+        bool SavePreferences()
+        {
+            if (preferences == null) return true;
+            FinishPreviewSave();
+            var error = WritePreferences(ViewSettings());
+            if (error == null) return true;
+            Info(Strings.SaveSettingsFailed, Strings.SaveSettingsHint + error.Message);
+            return false;
         }
 
         void FillSwatches()
@@ -202,8 +237,8 @@ namespace BowCursor
                 {
                     if (selected == color) return;
                     selected = color;
-                    UpdatePalette();
-                    SavePreferences();
+                    UpdatePalette(true);
+                    SavePreview();
                 };
                 Swatches.Children.Add(button);
             }
@@ -215,7 +250,7 @@ namespace BowCursor
             return .299 * c.R + .587 * c.G + .114 * c.B > 165 ? Brushes.Black : Brushes.White;
         }
 
-        void UpdatePalette()
+        void UpdatePalette(bool recolor = false)
         {
             PaletteName.Text = selected.Name;
             HeroHeart.Stroke = selected.Main;
@@ -228,7 +263,15 @@ namespace BowCursor
                 ring.Background = active ? BrushFor("Surface") : Brushes.Transparent;
                 ((Border)ring.Child).Child.Visibility = active ? Visibility.Visible : Visibility.Hidden;
             }
-            RebuildGallery();
+            if (recolor && galleryArt != null && tileImages.Count == TotalCount)
+            {
+                var next = previousArt?.Color == selected ? previousArt : new GalleryArt(selected, WithIcons);
+                previousArt = galleryArt;
+                galleryArt = next;
+                for (int i = 0; i < tileImages.Count; i++) tileImages[i].Source = next.Images[i];
+                if (ready && WithCursors) RefreshCursors();
+            }
+            else RebuildGallery();
             DisplayStatus();
         }
 
@@ -236,7 +279,7 @@ namespace BowCursor
         {
             dark = sender == DarkMode;
             UpdateBackground();
-            SavePreferences();
+            SavePreview();
         }
 
         void UpdateBackground()
@@ -251,11 +294,12 @@ namespace BowCursor
             LightMode.Foreground = BrushFor(dark ? "Muted" : "Accent");
         }
 
-        void DrawPointer(Grid box, Role role)
+        Image DrawPointer(Grid box, Role role, DrawingImage drawing = null)
         {
             box.Children.Clear();
-            box.Children.Add(new Image { Source = role.Draw(selected), Stretch = Stretch.Fill });
-            if (!hotspots) return;
+            var image = new Image { Source = drawing ?? role.Draw(selected), Stretch = Stretch.Fill };
+            box.Children.Add(image);
+            if (!hotspots) return image;
             double radius = box.Width > 100 ? 5 : 3.5;
             var dot = new Ellipse
             {
@@ -270,11 +314,14 @@ namespace BowCursor
             Canvas.SetTop(dot, box.Width * role.Tip.Y / 64 - radius);
             layer.Children.Add(dot);
             box.Children.Add(layer);
+            return image;
         }
 
         void RebuildGallery()
         {
             ReleaseCursors();
+            galleryArt = previousArt = null;
+            tileImages.Clear();
             Gallery.Children.Clear();
             if (section == Section.Themes)
             {
@@ -282,6 +329,7 @@ namespace BowCursor
                 return;
             }
             GalleryTitle.Text = Caption(section);
+            galleryArt = new GalleryArt(selected, WithIcons);
             GalleryCount.Text = TotalCount.ToString();
             GalleryTip.Text = WithIcons ? Strings.EnlargeIcon : Strings.TryCursor;
             if (WithIcons)
@@ -289,7 +337,9 @@ namespace BowCursor
                 foreach (var key in IconArt.Roles)
                 {
                     var content = new StackPanel();
-                    content.Children.Add(new Image { Width = 54, Height = 54, Source = IconArt.Preview(key, selected, 54) });
+                    var image = new Image { Width = 54, Height = 54, Source = galleryArt.Images[tileImages.Count] };
+                    tileImages.Add(image);
+                    content.Children.Add(image);
                     content.Children.Add(new TextBlock { Text = IconArt.Label(key), HorizontalAlignment = HorizontalAlignment.Center,
                         Margin = new Thickness(0, 3, 0, 0) });
                     var tile = new Button { Style = (Style)FindResource("Tile"), Tag = key, Content = content };
@@ -302,7 +352,7 @@ namespace BowCursor
             if (WithCursors) foreach (var role in Role.Gallery)
             {
                 var box = new Grid { Width = 49, Height = 49 };
-                DrawPointer(box, role);
+                tileImages.Add(DrawPointer(box, role, galleryArt.Images[tileImages.Count]));
                 var content = new StackPanel();
                 content.Children.Add(box);
                 content.Children.Add(new TextBlock { Text = role.Caption, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0) });
@@ -343,6 +393,7 @@ namespace BowCursor
         void ReleaseCursors()
         {
             Trial.Cursor = null;
+            if (cursors.Count == 0) return;
             foreach (Button tile in Gallery.Children) tile.ClearValue(CursorProperty);
             foreach (var cursor in cursors) cursor.Dispose();
             cursors.Clear();
@@ -357,13 +408,13 @@ namespace BowCursor
         void RefreshCursors()
         {
             ReleaseCursors();
-            if (section != Section.Cursors || inHub) return;
+            if (!ready || section != Section.Cursors || inHub || galleryArt == null) return;
             int pixels = Math.Min(256, (int)Math.Round(baseSize * VisualTreeHelper.GetDpi(this).DpiScaleX));
             try
             {
                 for (int i = 0; i < Role.Gallery.Length; i++)
                 {
-                    var cursor = CursorFiles.Preview(Role.Gallery[i], selected, pixels);
+                    var cursor = galleryArt.Pointer(i, pixels);
                     cursors.Add(cursor);
                     ((Button)Gallery.Children[IconCount + i]).Cursor = cursor;
                 }
@@ -523,6 +574,8 @@ namespace BowCursor
         {
             if (busy || cleanup == null || !CleanupPanel.IsVisible) return;
             Dismiss(sender, e);
+            FinishPreviewSave();
+            FlushLook();
             if (!await Perform(Strings.Clearing, cleanup, null)) return;
 
             RestoreLook(false);
@@ -573,7 +626,7 @@ namespace BowCursor
                 var role = Role.Gallery[i];
                 DialogTitle.Text = role.Description;
                 DetailTip.Text = Strings.TryArea;
-                DrawPointer(LargeIcon, role);
+                DrawPointer(LargeIcon, role, galleryArt?.Images[i]);
                 Trial.Cursor = cursors.Count == PointerCount ? cursors[i] : Cursors.Arrow;
             }
             Reveal(LargeIcon, 0, 6, 240);

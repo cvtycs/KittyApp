@@ -86,6 +86,16 @@ static partial class Checks
             }
         }
         Png(visual, "artifacts/Art.png", 936, 600);
+        var gallery = new GalleryArt(p, false);
+        foreach (int side in new[] { 32, 32, 48, 96, 128, 256, 64, 32 })
+        {
+            var role = Role.Gallery[0];
+            var data = CursorFiles.PreviewBytes(role, gallery.Images[0], side);
+            Check(BitConverter.ToInt32(data, 8) == side && BitConverter.ToInt32(data, 12) == side * 2 &&
+                BitConverter.ToUInt16(data, 0) == role.HotX(side) && BitConverter.ToUInt16(data, 2) == role.HotY(side),
+                "Preview size and hotspot at " + side);
+            using (var preview = gallery.Pointer(0, side)) Check(preview != null, "Rebuild preview after DPI change");
+        }
         Console.WriteLine("OK    All 17 roles loaded via Win32 at 8 sizes, exact hot spots and preview handles.");
     }
 

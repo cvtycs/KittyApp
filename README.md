@@ -84,7 +84,9 @@ The companion runs at sign-in when you enable decorations. Applied cursor sets a
 
 Open [**Settings → Taskbar**](docs/screenshots/en/taskbar.png). If decorations are off, choose **Turn on and start at sign-in**. If the companion has stopped, choose **Restore decorations**. You can also refresh the pattern without changing your icons or cursors.
 
-If Windows has disabled startup for KittyApp, use **Open Windows Startup apps** to turn it on, then return to KittyApp. Decorations pause in full screen and while a Windows contrast theme is active. If you hide the taskbar automatically, move the pointer over it to reveal the pattern.
+If Windows has disabled startup for KittyApp, use **Open Windows Startup apps** to turn it on, then return to KittyApp. If you hide the taskbar automatically, move the pointer over it to reveal the pattern. A Windows contrast theme pauses decorations on every display.
+
+Watching a video or playing a game in full screen? KittyApp hides the pattern and app icons on that display, even when you click another monitor. Your other taskbars keep their theme. Leaving full screen brings the decorations back automatically.
 
 <details>
 <summary>Preview the six Hello Kitty colors</summary>

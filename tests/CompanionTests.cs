@@ -40,6 +40,10 @@ static partial class Checks
 
     static void CompanionTests()
     {
+        using (var self = System.Diagnostics.Process.GetCurrentProcess())
+            Check(Companion.ProcessName(self.Id) == self.ProcessName &&
+                Companion.ProcessName(0).Length == 0 && Companion.ProcessName(-1).Length == 0,
+                "Identify the window owner without exposing a path or guessing missing processes");
         var work = new Rect(-2560, 40, 2560, 1400);
         foreach (var scale in new[] { 1, 1.25, 1.5, 2.0 })
         {

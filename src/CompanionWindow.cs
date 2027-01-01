@@ -1,11 +1,13 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Microsoft.Win32.SafeHandles;
 
 namespace BowCursor
 {
@@ -41,8 +43,29 @@ namespace BowCursor
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
 
-        static string ProcessName(int pid)
+        [DllImport("kernel32.dll")]
+        static extern SafeProcessHandle OpenProcess(int access, bool inherit, int pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        static extern bool QueryFullProcessImageName(SafeProcessHandle process, int flags,
+            StringBuilder name, ref int length);
+
+        // Process.GetProcessById on .NET Framework can build a system-wide
+        // snapshot. Query only the owner of the window being classified.
+        internal static string ProcessName(int pid)
         {
+            if (pid <= 0) return "";
+            const int queryLimitedInformation = 0x1000;
+            using (var process = OpenProcess(queryLimitedInformation, false, pid))
+            {
+                if (!process.IsInvalid)
+                {
+                    var path = new StringBuilder(512);
+                    int count = path.Capacity;
+                    if (QueryFullProcessImageName(process, 0, path, ref count))
+                        return Path.GetFileNameWithoutExtension(path.ToString());
+                }
+            }
+            // Protected apps and unusually long paths may have only a name.
             try { using (var app = Process.GetProcessById(pid)) return app.ProcessName; }
             catch (Exception e) when (e is ArgumentException || e is Win32Exception || e is InvalidOperationException) { return ""; }
         }

@@ -122,21 +122,34 @@ namespace BowCursor
         void ClearParts(object sender, RoutedEventArgs e) => ChooseAll(false);
         void ChooseAll(bool value)
         {
-            for (int i = 0; i < picked.Length; i++) picked[i] = value;
-            DrawParts();
+            for (int i = 0; i < picked.Length; i++)
+            {
+                if (picked[i] == value) continue;
+                picked[i] = value;
+                paintPart[i]();
+            }
+            RefreshPartCount();
+        }
+
+        readonly Action[] paintPart = new Action[choices.Length];
+        bool CanApplyParts => !WithCursors || (picked.Any(x => x) && (!picked[0] || desktop != null));
+        void RefreshPartCount()
+        {
+            GalleryCount.Text = picked.Count(b => b) + Strings.Of + picked.Length;
+            ApplyButton.IsEnabled = CanApplyParts;
         }
 
         Palette samplePalette;
         void DrawParts()
         {
             GalleryTitle.Text = Strings.ChooseParts;
-            GalleryCount.Text = picked.Count(b => b) + Strings.Of + picked.Length;
+            RefreshPartCount();
             Parts.Children.Clear();
+            var uncheckedBorder = Ink.Color("#65636B");
             for (int i = 0; i < choices.Length; i++)
             {
                 int index = i;
                 var entry = choices[i];
-                var selectedPart = picked[i];
                 var symbol = new Image { HorizontalAlignment = HorizontalAlignment.Left,
                     Source = i == 0 ? Role.All[0].Draw(selected) : IconArt.Preview(entry.role, selected, 48) };
                 symbol.SetResourceReference(WidthProperty, "PartIcon");
@@ -144,10 +157,9 @@ namespace BowCursor
                 var tick = new Border
                 {
                     Width = 18, Height = 18, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right,
-                    BorderBrush = selectedPart ? BrushFor("Accent") : Ink.Color("#65636B"),
-                    Background = selectedPart ? BrushFor("Accent") : Brushes.Transparent, BorderThickness = new Thickness(1)
+                    BorderThickness = new Thickness(1)
                 };
-                if (selectedPart) tick.Child = new System.Windows.Shapes.Path { Style = (Style)FindResource("Glyph"),
+                tick.Child = new System.Windows.Shapes.Path { Style = (Style)FindResource("Glyph"),
                     Data = (Geometry)FindResource("CheckIcon"), Stroke = BrushFor("CanvasBrush"), Width = 11, Height = 9, StrokeThickness = 2,
                     HorizontalAlignment = HorizontalAlignment.Center };
                 var header = new Grid();
@@ -164,15 +176,25 @@ namespace BowCursor
                 {
                     Style = (Style)FindResource("Part"), Content = content, ToolTip = entry.detail.Text,
                     HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(4), Padding = new Thickness(13,0,13,0),
-                    BorderThickness = new Thickness(1), Background = BrushFor(selectedPart ? "AccentWash" : "Surface"),
-                    BorderBrush = BrushFor(selectedPart ? "Accent" : "Hairline")
+                    BorderThickness = new Thickness(1)
                 };
                 HoverMotion(item);
-                AutomationProperties.SetName(item, entry.name.Text + (picked[i] ? Strings.Selected : Strings.NotSelected));
+                // Keep keyboard focus, layout and the other seven drawings intact.
+                paintPart[i] = () =>
+                {
+                    bool on = picked[index];
+                    tick.BorderBrush = on ? BrushFor("Accent") : uncheckedBorder;
+                    tick.Background = on ? tick.BorderBrush : Brushes.Transparent;
+                    tick.Child.Visibility = on ? Visibility.Visible : Visibility.Hidden;
+                    item.Background = BrushFor(on ? "AccentWash" : "Surface");
+                    item.BorderBrush = BrushFor(on ? "Accent" : "Hairline");
+                    AutomationProperties.SetName(item, entry.name.Text + (on ? Strings.Selected : Strings.NotSelected));
+                };
+                paintPart[i]();
                 item.Click += (_, __) => {
                     picked[index] = !picked[index];
-                    DrawParts();
-                    ((Button)Parts.Children[index]).Focus();
+                    paintPart[index]();
+                    RefreshPartCount();
                 };
                 Parts.Children.Add(item);
             }
@@ -203,7 +225,7 @@ namespace BowCursor
             RestoreButton.IsEnabled = icons.CanRestore || icons.HasFolderDefault || decor.Icons != null ||
                 (WithCursors && (desktop?.CanRestore == true || decor.Color != null));
             RestoreButton.ToolTip = WithCursors ? Strings.RestoreAll : Strings.RestoreIcons;
-            ApplyButton.IsEnabled = !WithCursors || (picked.Any(x => x) && (!picked[0] || desktop != null));
+            ApplyButton.IsEnabled = CanApplyParts;
             ApplyLabel.Text = WithCursors ? Strings.ApplyTheme : Strings.ApplyIcons;
             ApplyButton.ToolTip = Strings.ConfirmHint;
         }

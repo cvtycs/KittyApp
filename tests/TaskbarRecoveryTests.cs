@@ -160,6 +160,10 @@ static partial class Checks
     static void TaskbarIconRecoveryTests()
     {
         var tray = TestTray(4);
+        bool playing = false;
+        var movie = new IntPtr(8803);
+        var coverage = new TaskbarTrim.Coverage((x, y) => playing ? movie : tray.Handle,
+            _ => tray.Monitor, _ => false);
         var palette = Palette.All.Single(p => p.Key == "vesper-v1-silver");
         var windows = new List<Window>();
         int calls = 0;
@@ -181,7 +185,7 @@ static partial class Checks
                     "Taskbar.TaskListButtonAutomationPeer", n < 4 ? "Spotify" : "Telegram") };
             }
             using (var bar = new TaskbarTrim(() => new[] { tray },
-                () => { var w = new Window { Opacity = 0 }; windows.Add(w); return w; }, Read))
+                () => { var w = new Window { Opacity = 0 }; windows.Add(w); return w; }, Read, coverage))
             {
                 void Frame() { bar.Update(palette, true, false); ProcessUi(); }
                 Image Layer(int i) => (Image)((Grid)windows.Single().Content).Children[i];
@@ -213,6 +217,17 @@ static partial class Checks
                     Until(() => Volatile.Read(ref calls) >= 5, true);
                     for (int i = 0; i < 10; ++i) { Frame(); Thread.Sleep(10); }
                     Check(Layer(2).Source == fresh && !windows[0].IsActive, "Ignore late results and reuse unchanged art");
+                    playing = true;
+                    bar.ShellChanged();
+                    Frame();
+                    int suspendedAt = Volatile.Read(ref calls);
+                    for (int i = 0; i < 10; ++i) Frame();
+                    Check(!windows[0].IsVisible && !IsWindowVisible(new WindowInteropHelper(windows[0]).Handle) &&
+                        Volatile.Read(ref calls) == suspendedAt, "No floating app icons or new probes over a movie");
+                    playing = false;
+                    Frame();
+                    Check(windows.Count == 1 && windows[0].IsVisible && Layer(2).Source == fresh &&
+                        Layer(1).Source != null, "Bring back icons and masks together after a brief fullscreen switch");
                     bar.Update(palette, false, true);
                     Check(Layer(1).Source == null && Layer(2).Source == null && Layer(0).Source != null,
                         "Disabling other apps removes both layers and keeps the trim");
@@ -300,5 +315,6 @@ static partial class Checks
         Console.WriteLine("OK    Taskbar recovery: 2 monitors, late shell, native drift, hide, DPI, new handles and auto-hide.");
         ShellBroadcastTests();
         TaskbarIconRecoveryTests();
+        TaskbarFullscreenRecoveryTests();
     }
 }

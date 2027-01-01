@@ -22,6 +22,10 @@ To check the version calculation locally, run `.\.github\next-release.ps1 -Lates
 
 Run `.\tests\bin\Release\net48\Tests.exe --taskbar` for compact buttons, icon alignment, partial layouts, DPI, fallback colors and slow shell responses. The color tests use a memory surface with known values.
 
+Fullscreen detection checks each display separately. The companion checks which window occupies the taskbar and compares its visible bounds with that monitor. A second check catches a player with a separate control strip. These checks use window geometry only. The UI tests also exercise 300 focus and visibility combinations on two simulated displays, a display disconnect and a change of scale.
+
+For a two-monitor release check, enable both the pattern and app icons. Play a video in full screen on one display and click the desktop, a window and Start on the other. The video should stay clear. Exit full screen and check that both parts return. Repeat with the displays reversed and with only the icons enabled.
+
 With **Taskbar · Other apps** enabled, the companion draws an opaque center behind each recognized overlay. It samples one pixel from the side of each visible button to match the taskbar and its focus highlight. A worker reads the colors in a clipped row, excluding the pixels between sample points. Colors stay in memory and are discarded with the layer. Obscured buttons keep the last valid tone or fall back to the Windows light or dark setting. Native themed pins, unknown apps, indicators and exported icons are separate from this layer.
 
 ## Sign-in regression checks

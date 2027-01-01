@@ -133,10 +133,10 @@ namespace BowCursor
         internal static string OtherIconsSelected(string label) => AppLanguage.Pick("Для значков других приложений выбран набор «" + label + "».", "You chose " + label + " for other app icons.");
         internal static string DecorOffHint => AppLanguage.Pick("Добавьте узор из выбранного набора на панель задач. Значки, курсоры и другие части темы сохранятся.", "Add the pattern from the selected pack to your taskbar. Your icons, cursors and other theme choices will stay the same.");
         internal static string DecorOn => AppLanguage.Pick("Декор на панели задач", "Taskbar decorations are on");
-        internal static string DecorOnHint => AppLanguage.Pick("Если вы не видите узор, обновите декор. Закрывать приложения не нужно.", "If you can’t see the pattern, refresh the decorations. You can keep your apps open.");
+        internal static string DecorOnHint => AppLanguage.Pick("Узор скрывается только на мониторе, где приложение открыто на весь экран. Если узор не вернулся, обновите декор.", "A full-screen app hides the pattern on its display. If the pattern doesn’t come back, refresh the decorations.");
         internal static string DecorPending => AppLanguage.Pick("Помощник запущен", "Companion is running");
         internal static string DecorWaiting => AppLanguage.Pick("Жду появления панели задач. Когда Проводник будет готов, декор появится автоматически.", "Waiting for the taskbar. Decorations will appear when File Explorer is ready.");
-        internal static string DecorFullscreen => AppLanguage.Pick("Полноэкранное приложение временно скрывает декор. Он вернётся при выходе из полноэкранного режима.", "Decorations will return when you leave full screen.");
+        internal static string DecorFullscreen => AppLanguage.Pick("Декор вернётся на этот экран при выходе из полноэкранного режима.", "Decorations will return to this display when you leave full screen.");
         internal static string DecorHidden => AppLanguage.Pick("Панель задач скрыта. Наведите на неё указатель, чтобы увидеть декор.", "The taskbar is hidden. Move the pointer over it to see the decorations.");
         internal static string DecorContrast => AppLanguage.Pick("Декор приостановлен, пока включена контрастная тема Windows.", "Decorations are paused while a Windows contrast theme is active.");
         internal static string DecorRetry => AppLanguage.Pick("Восстанавливаю декор после изменения экрана или панели задач.", "Restoring decorations after a display or taskbar change.");

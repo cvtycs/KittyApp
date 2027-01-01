@@ -11,6 +11,7 @@ static partial class Checks
 {
     static void TaskbarTrimTests()
     {
+        TaskbarVisibilityTests();
         var monitor = new Rect(-1920, 0, 1920, 1080);
         var work = new Rect(-1920, 0, 1920, 1008);
         var bar = new Rect(-1920, 1008, 1920, 72);
