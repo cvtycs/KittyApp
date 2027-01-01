@@ -164,6 +164,11 @@ namespace BowCursor
         void FillSwatches()
         {
             Swatches.Children.Clear();
+            if (selected.Owner.Variants.Length == 1)
+            {
+                Swatches.Children.Add(new Ellipse { Width = 17, Height = 17, Fill = selected.Main, Margin = new Thickness(5, 6, 0, 6) });
+                return;
+            }
             foreach (var color in selected.Owner.Variants)
             {
                 var check = new ShapePath
@@ -215,7 +220,7 @@ namespace BowCursor
             PaletteName.Text = selected.Name;
             HeroHeart.Stroke = selected.Main;
             Banner.ImageSource = selected.Cover;
-            foreach (Button button in Swatches.Children)
+            foreach (var button in Swatches.Children.OfType<Button>())
             {
                 bool active = button.Tag == selected;
                 var ring = (Border)button.Content;

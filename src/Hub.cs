@@ -87,7 +87,8 @@ namespace BowCursor
             PartsPanel.Visibility = ThemeTools.Visibility = theme ? Visibility.Visible : Visibility.Collapsed;
             GalleryScroll.Visibility = GalleryTools.Visibility = theme ? Visibility.Collapsed : Visibility.Visible;
             HeroTitle.Text = selected.Owner.Title;
-            HeroSubtitle.Text = theme ? Strings.PickTheme : Strings.PickPack;
+            bool single = selected.Owner.Variants.Length == 1;
+            HeroSubtitle.Text = theme ? Strings.PickTheme : single ? Strings.FixedPack : Strings.PickPack;
             if (theme && !refreshLanguage) InitializeParts();
             FillSwatches();
             UpdatePalette();
@@ -129,7 +130,8 @@ namespace BowCursor
 
         void ShowPacks()
         {
-            var results = Catalog.Search(Search.Text, pack => !savedOnly || favorites.Contains(pack.Id));
+            var results = Catalog.Search(Search.Text, pack =>
+                (section != Section.Themes || pack.HasTheme) && (!savedOnly || favorites.Contains(pack.Id)));
             PackCount.Text = results.Length.ToString();
             ClearSearch.Visibility = Search.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -166,7 +168,7 @@ namespace BowCursor
         {
             var pack = color.Owner;
             bool overview = section == Section.Catalog;
-            var target = overview ? Section.Themes : section;
+            var target = !overview ? section : pack.HasTheme ? Section.Themes : Section.Cursors;
             var container = new Grid { Margin = new Thickness(6, 0, 6, 17) };
             container.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             container.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -179,9 +181,10 @@ namespace BowCursor
                     pack.Title,
                     Cover = color.Cover,
                     Colors = pack.Variants.Take(8).Select(p => p.Main),
-                    Summary = ColorCount(pack.Variants.Length)
+                    Summary = pack.Variants.Length == 1 ? color.Name : ColorCount(pack.Variants.Length)
                 },
-                ToolTip = target == Section.Themes ? Strings.CustomizeTheme : Strings.ChooseColor
+                ToolTip = target == Section.Themes ? Strings.CustomizeTheme :
+                    pack.Variants.Length == 1 ? Caption(target) : Strings.ChooseColor
             };
             open.SetResourceReference(HeightProperty, "CoverHeight");
             AutomationProperties.SetName(open, pack.Title + " · " + open.ToolTip);
@@ -214,7 +217,9 @@ namespace BowCursor
             var links = new UniformGrid { Rows = 1, Margin = new Thickness(-3, 6, -3, 0) };
             Grid.SetRow(links, 1);
             container.Children.Add(links);
-            foreach (var page in overview ? new[] { Section.Cursors, Section.Icons, Section.Themes } : new[] { target })
+            var pages = !overview ? new[] { target } : pack.HasTheme ?
+                new[] { Section.Cursors, Section.Icons, Section.Themes } : new[] { Section.Cursors, Section.Icons };
+            foreach (var page in pages)
             {
                 var preview = new Button
                 {
@@ -245,7 +250,7 @@ namespace BowCursor
         {
             var key = (color, page, overview);
             if (!samples.TryGetValue(key, out var images))
-                samples[key] = images = Samples(page, color, overview).Take(overview ? 3 : 8).ToArray();
+                samples[key] = images = Samples(page, color, overview).Take(!overview ? 8 : color.Owner.HasTheme ? 3 : 4).ToArray();
             return images;
         }
 

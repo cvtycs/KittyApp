@@ -14,7 +14,7 @@
 
 Each collection includes **17 cursors and 41 icons**. Customize a few folders, try a cursor set, or put together a desktop theme. You can mix cursors and icons from different collections and restore them separately.
 
-| Collection | Colors |
+| Full theme | Colors |
 | --- | --- |
 | Hello Kitty | Strawberry, Cherry, Peach, Mint, Sky, Lilac |
 | [KittyApp](docs/previews/kittyapp.png) | Silver, Rose Quartz |
@@ -22,6 +22,12 @@ Each collection includes **17 cursors and 41 icons**. Customize a few folders, t
 | [VALORANT](docs/previews/valorant.png) | Spike, Tailwind |
 | [Koi Garden](docs/previews/koi.png) | Sakura, Indigo |
 | [Orbit](docs/previews/orbit.png) | Nebula, Eclipse |
+
+These sets provide matching cursors and icons. Open either pack directly from the catalog.
+
+| Cursors and icons | Palette |
+| --- | --- |
+| [Mono](docs/previews/mono.png) | Ink |
 
 ## Choose your language
 

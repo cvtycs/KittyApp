@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
@@ -22,6 +23,14 @@ static partial class Checks
                 Check(matches.SelectMany(group => group).Any(p => p.Key == key), "Find updated " + key + " with " + query);
         }
         Grid Card(Collection pack) => w.Packs.Children.Cast<Grid>().Single(c => ((Button)c.Children[0]).Tag == pack);
+        foreach (var section in new[] { w.HomeTab, w.IconTab, w.CursorTab, w.ThemeTab })
+        {
+            Press(section);
+            ProcessUi();
+            var shown = w.Packs.Children.Cast<Grid>().Select(c => (Collection)((Button)c.Children[0]).Tag);
+            var expected = Catalog.Collections.Where(c => section != w.ThemeTab || c.HasTheme);
+            Check(shown.SequenceEqual(expected) && w.PackCount.Text == expected.Count().ToString(), "Pack count in " + section.Name);
+        }
         foreach (var pack in Catalog.Collections.Where(c => c.Id != "kitty-v1"))
         {
             Press(w.HomeTab);
@@ -39,17 +48,39 @@ static partial class Checks
             Check(w.PaletteName.Text == color.Name && w.Swatches.Children.Count == pack.Variants.Length &&
                 w.Gallery.Children.Count == 18 && w.Gallery.Children.Cast<Button>().Take(17).All(b => b.Cursor != null),
                 "Cursor previews " + pack.Id);
-            foreach (Button swatch in w.Swatches.Children)
+            foreach (var swatch in w.Swatches.Children.OfType<Button>())
             {
                 var p = (Palette)swatch.Tag;
                 Press(swatch);
                 Check(w.Banner.ImageSource == p.Cover && p.Cover.IsFrozen, "Wrong cover " + p.Key);
                 RenderFrame(w, p.Key + "-cursors");
             }
+            if (!pack.HasTheme)
+            {
+                Check(!w.Swatches.Children.OfType<Button>().Any() && w.Banner.ImageSource == color.Cover, "Single color preview");
+                RenderFrame(w, color.Key + "-cursors");
+                Press(w.ApplyButton); WaitForWork(w);
+                Check(manager.ReadState().Active == color && pet.Active == null, "Standalone pointer pack " + color.Key);
+            }
             Press(w.CatalogButton);
             Press(Quick(1));
             Check(w.Gallery.Children.Count == IconArt.Roles.Length + 1 && w.HeroTitle.Text == pack.Title, "Icon gallery " + pack.Title);
             RenderFrame(w, pack.Id + "-icons");
+            if (!pack.HasTheme)
+            {
+                Press(w.ApplyButton); WaitForWork(w);
+                Press(w.ConfirmApply); WaitForWork(w);
+                Check(new IconManager(hive, folder).Active == color && pet.Active == null, "Standalone icon pack " + color.Key);
+                Press(w.RestoreButton); WaitForWork(w);
+                Check(manager.ReadState().Active == color && !new IconManager(hive, folder).CanRestore, "Restore icons independently");
+                Press(w.CatalogButton);
+                Check(((UniformGrid)Card(pack).Children[2]).Children.Count == 2, "Pack has only two categories");
+                Press((Button)Card(pack).Children[0]);
+                Press(w.RestoreButton); WaitForWork(w);
+                Check(original.SequenceEqual(RegistrySnapshot.Capture(hive).Encode()), "Standalone restore " + color.Key);
+                Console.WriteLine("OK    UI: standalone cursor and icon packs " + pack.Title);
+                continue;
+            }
             Press(w.CatalogButton);
             Press(Quick(2));
             Press((Button)w.ThemeTools.Children[0]);
@@ -152,6 +183,8 @@ static partial class Checks
         ContactSheet(p);
         var pointers = CursorFiles.Pack(p);
         var images = IconArt.Pack(p);
+        if (p.Art is MonoArt)
+            foreach (var file in pointers.Values.Concat(images.Values)) CheckMonochrome(file);
         var keys = new HashSet<string>();
         var path = Path.Combine("artifacts", Guid.NewGuid().ToString("N"));
         try
@@ -180,5 +213,20 @@ static partial class Checks
             File.Delete(path + ".ico");
         }
         Console.WriteLine($"OK    {p.Label}: {pointers.Count} CUR x {CursorFiles.Sizes.Length}, {images.Count} ICO x {IconArt.Sizes.Length} via Win32.");
+    }
+
+    static void CheckMonochrome(byte[] file)
+    {
+        int frames = BitConverter.ToUInt16(file, 4);
+        for (int i = 0; i < frames; i++)
+        {
+            int offset = BitConverter.ToInt32(file, 6 + 16 * i + 12);
+            int header = BitConverter.ToInt32(file, offset);
+            int side = BitConverter.ToInt32(file, offset + 4);
+            Check(header == 40 && BitConverter.ToUInt16(file, offset + 14) == 32, "Expected BGRA icon or cursor");
+            int start = offset + header;
+            for (int k = start; k < start + side * side * 4; k += 4)
+                Check(file[k] == file[k + 1] && file[k] == file[k + 2], "Mono must contain only neutral pixels");
+        }
     }
 }

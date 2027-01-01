@@ -10,6 +10,10 @@ namespace BowCursor
         public string Title => Name.Text;
         public readonly Palette[] Variants;
         public readonly PackArt Art;
+        public bool HasTheme { get; private set; } = true;
+
+        public static Collection Pair(string id, Phrase name, PackArt art, string keywords, Palette color) =>
+            new Collection(id, name, art, keywords, color) { HasTheme = false };
 
         public Collection(string id, Phrase name, PackArt art, string keywords,
             params Palette[] variants)
@@ -49,7 +53,10 @@ namespace BowCursor
 
             new Collection("orbit-v1", new Phrase("Орбита", "Orbit"), new OrbitArt(), "космос планета звёзды звезды космонавт ракета космический space astronaut stars rocket saturn",
                 new Palette("nebula", new Phrase("Туманность", "Nebula"), "#A77AFE", "#5534AD", "#E0BBFF", "#D5D5FF", "#F8F1FF", "#75F8FA", "фиолетовый violet purple"),
-                new Palette("eclipse", new Phrase("Затмение", "Eclipse"), "#FFCC53", "#AA7029", "#FFE79C", "#FFEABC", "#FFF4DB", "#99F5FF", "жёлтый желтый золотой yellow gold"))
+                new Palette("eclipse", new Phrase("Затмение", "Eclipse"), "#FFCC53", "#AA7029", "#FFE79C", "#FFEABC", "#FFF4DB", "#99F5FF", "жёлтый желтый золотой yellow gold")),
+
+            Collection.Pair("mono-v1", new Phrase("Моно", "Mono"), new MonoArt(), "минимализм минималистичный минимал чб чёрно-белый черно-белый монохром minimal minimalist monochrome b&w black white",
+                new Palette("ink", new Phrase("Тушь", "Ink"), "#FFFFFF", "#090909", "#EAEAEA", "#F8F8F8", "#FFFFFF", "#FFFFFF", "белый белая чёрный черный"))
         };
 
         public static readonly Palette[] Palettes = Collections.SelectMany(c => c.Variants).ToArray();

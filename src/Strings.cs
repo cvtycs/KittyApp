@@ -170,6 +170,7 @@ namespace BowCursor
         internal static string CursorPacks => AppLanguage.Pick("Наборы курсоров", "Cursor packs");
         internal static string PickTheme => AppLanguage.Pick("Выберите цвет и части оформления", "Choose a color and what to customize");
         internal static string PickPack => AppLanguage.Pick("Выберите цвет набора", "Choose a color for this pack");
+        internal static string FixedPack => AppLanguage.Pick("Палитра набора", "Pack color");
         internal static string SaveFavoriteHint => AppLanguage.Pick("Нажмите на сердечко, чтобы сохранить коллекцию", "Click the heart to save a collection");
         internal static string NoResults => AppLanguage.Pick("Ничего не найдено", "No results");
         internal static string CustomizeTheme => AppLanguage.Pick("Настроить тему", "Customize theme");
